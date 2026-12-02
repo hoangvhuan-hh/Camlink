@@ -493,6 +493,17 @@ def tao_du_an_tu_lm(id_ct, ten_ct, log=print):
     return da
 
 
+def _so_cam(v):
+    """Số cam trong một ô: số nguyên / số thực / chữ số ("2", "2 cam"). Ô chữ khác (địa chỉ…) hoặc trống → None, không làm hỏng việc đọc file."""
+    if v is None or isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        return int(v) if v == v and 0 <= v < 100 else None
+    t = str(v).strip()
+    m = re.fullmatch(r"(\d{1,2})(?:[.,]0+)?(?:\s*(?:cam|camera|mắt|con))?", t, re.IGNORECASE)
+    return int(m.group(1)) if m else None
+
+
 def doc_file_ddns(duong_dan, toa_do_tu_link, log=print):
     """Đọc file của bên cấp DDNS: mỗi dòng có tên miền (bắt buộc), user/pass No-IP, tên vị trí, link bản đồ, số cam."""
     import openpyxl
@@ -518,6 +529,13 @@ def doc_file_ddns(duong_dan, toa_do_tu_link, log=print):
                       if any(re.search(r"goo\.gl|google\.[a-z.]+/maps|maps\.app|^-?\d{1,2}\.\d{3,}\s*,\s*-?\d{2,3}\.\d{3,}", str(ws.cell(x, c).value or "").strip())
                              for x in range(hang + 1, min(ws.max_row, hang + 15) + 1))), None)
         c_cam, c_bs = tim("camera"), tim("camera bs")
+        # cột "camera…" có thể chứa chữ (địa chỉ, ghi chú) thay vì số cam → chỉ dùng khi đa số ô là số; còn lại coi như không có
+        def la_cot_so(c):
+            if not c:
+                return None
+            v = [ws.cell(x, c).value for x in range(hang + 1, min(ws.max_row, hang + 40) + 1) if ws.cell(x, c).value not in (None, "")]
+            return c if (not v or sum(1 for z in v if _so_cam(z) is not None) * 2 >= len(v)) else None
+        c_cam, c_bs = la_cot_so(c_cam), la_cot_so(c_bs)
         c_dom, c_u, c_p = tim("domain", "tên miền", "ddns"), tim("user"), tim("pw", "pass")
         dong = []
         for rr in range(hang + 1, ws.max_row + 1):
@@ -536,8 +554,8 @@ def doc_file_ddns(duong_dan, toa_do_tu_link, log=print):
                 except Exception:
                     td = None
             dong.append({"no": str(g(c_no) or len(dong) + 1).strip(), "ten": str(g(c_ten) or "").strip(), "domain": dom,
-                         "u": str(g(c_u) or ""), "p": str(g(c_p) or ""), "so": int(g(c_cam) or 0) + int(g(c_bs) or 0),
-                         "bs": int(g(c_bs) or 0), "map": ln, "toa_do": td, "dung": ""})
+                         "u": str(g(c_u) or ""), "p": str(g(c_p) or ""), "so": (_so_cam(g(c_cam)) or 0) + (_so_cam(g(c_bs)) or 0),
+                         "bs": _so_cam(g(c_bs)) or 0, "map": ln, "toa_do": td, "dung": ""})
         if dong:
             log(f"File tên miền: {len(dong)} dòng, {sum(1 for d in dong if d['toa_do'])} dòng có toạ độ")
             return dong
