@@ -493,6 +493,9 @@ def tao_du_an_tu_lm(id_ct, ten_ct, log=print):
     return da
 
 
+KC_GAN_TOI_DA = 100   # m — dòng file có toạ độ: chỉ tự gán khi ≤ 100 m và là dòng DUY NHẤT trong 100 m quanh ghim; xa hơn thì loại khỏi danh sách chọn
+
+
 def _so_cam(v):
     """Số cam trong một ô: số nguyên / số thực / chữ số ("2", "2 cam"). Ô chữ khác (địa chỉ…) hoặc trống → None, không làm hỏng việc đọc file."""
     if v is None or isinstance(v, bool):
@@ -512,7 +515,10 @@ def doc_file_ddns(duong_dan, toa_do_tu_link, log=print):
     for ws in wb.worksheets:
         hang = None
         for r in range(1, min(ws.max_row, 15) + 1):
-            cot = {chuan(ws.cell(r, c).value): c for c in range(1, ws.max_column + 1) if ws.cell(r, c).value is not None}
+            cot = {}
+            for c in range(1, ws.max_column + 1):   # tiêu đề trùng (vd bảng phụ bên phải cũng có "STT"): lấy cột đứng ĐẦU, không để cột sau đè lên
+                if ws.cell(r, c).value is not None:
+                    cot.setdefault(chuan(ws.cell(r, c).value), c)
             if any(k.startswith("domain") or k.startswith("tên miền") or k == "ddns" for k in cot):
                 hang = r
                 break
@@ -525,6 +531,7 @@ def doc_file_ddns(duong_dan, toa_do_tu_link, log=print):
                     if k == t or k.startswith(t):
                         return v
         c_no, c_ten = tim("no", "stt"), tim("tên bản vẽ", "tên", "vị trí")
+        c_ma = tim("mã vị trí", "mã điểm", "mã")   # cột mã vị trí (vd TT46) — khoá ghép chắc nhất với tên ghim LiteMark
         c_map = next((c for c in range(1, ws.max_column + 1)
                       if any(re.search(r"goo\.gl|google\.[a-z.]+/maps|maps\.app|^-?\d{1,2}\.\d{3,}\s*,\s*-?\d{2,3}\.\d{3,}", str(ws.cell(x, c).value or "").strip())
                              for x in range(hang + 1, min(ws.max_row, hang + 15) + 1))), None)
@@ -535,6 +542,8 @@ def doc_file_ddns(duong_dan, toa_do_tu_link, log=print):
                 return None
             v = [ws.cell(x, c).value for x in range(hang + 1, min(ws.max_row, hang + 40) + 1) if ws.cell(x, c).value not in (None, "")]
             return c if (not v or sum(1 for z in v if _so_cam(z) is not None) * 2 >= len(v)) else None
+        if c_cam and not la_cot_so(c_cam) and not c_ten:   # cột "Camera" chứa tên chỗ (chữ) → dùng làm tên vị trí
+            c_ten = c_cam
         c_cam, c_bs = la_cot_so(c_cam), la_cot_so(c_bs)
         c_dom, c_u, c_p = tim("domain", "tên miền", "ddns"), tim("user"), tim("pw", "pass")
         dong = []
@@ -553,7 +562,7 @@ def doc_file_ddns(duong_dan, toa_do_tu_link, log=print):
                     td = toa_do_tu_link(ln)
                 except Exception:
                     td = None
-            dong.append({"no": str(g(c_no) or len(dong) + 1).strip(), "ten": str(g(c_ten) or "").strip(), "domain": dom,
+            dong.append({"no": str(g(c_no) or len(dong) + 1).strip(), "ma": str(g(c_ma) or "").strip(), "ten": str(g(c_ten) or "").strip(), "domain": dom,
                          "u": str(g(c_u) or ""), "p": str(g(c_p) or ""), "so": (_so_cam(g(c_cam)) or 0) + (_so_cam(g(c_bs)) or 0),
                          "bs": _so_cam(g(c_bs)) or 0, "map": ln, "toa_do": td, "dung": ""})
         if dong:
@@ -563,7 +572,7 @@ def doc_file_ddns(duong_dan, toa_do_tu_link, log=print):
 
 
 def ghep_ddns(da, dong, log=print):
-    """Ghép dòng file ↔ ghim theo toạ độ. Chỉ tự gán khi CHẮC (≤ 50 m và không có dòng khác cũng sát ghim đó).
+    """Ghép dòng file ↔ ghim theo toạ độ. Chỉ tự gán khi CHẮC (≤ 100 m và không có dòng khác cũng trong 100 m quanh ghim đó).
     Phần còn lại vào kho, chốt tại cột lúc cài. Không gán một tên miền cho hai điểm."""
     toa_do = da.get("toa_do", {})
     da_co = {d.get("domain") for d in da["diem"].values() if d.get("domain")}
@@ -584,7 +593,7 @@ def ghep_ddns(da, dong, log=print):
     for d in dong:
         if d["dung"]:
             continue
-        k = ma_vt(d["ten"]) or ma_vt(d["no"])
+        k = ma_vt(d.get("ma")) or ma_vt(d["ten"]) or ma_vt(d["no"])
         ghim_k = ma_ghim.get(k, []) if k else []
         if len(ghim_k) != 1:
             continue
@@ -617,7 +626,7 @@ def ghep_ddns(da, dong, log=print):
         ds.sort()
         if da["diem"][s].get("domain"):
             continue
-        sat = [x for x in ds if x[0] <= 50]
+        sat = [x for x in ds if x[0] <= KC_GAN_TOI_DA]
         if len(sat) == 1:
             m, i = sat[0]
             d = dong[i]
@@ -653,6 +662,8 @@ def ung_vien_ten_mien(da, stt):
         if d.get("dung"):
             continue
         kc = int(_khoang_cach(td[0], td[1], d["toa_do"][0], d["toa_do"][1])) if td and d.get("toa_do") else -1
+        if kc > KC_GAN_TOI_DA and not d.get("lech_ma"):   # dòng có toạ độ mà cách ghim > 100 m: loại, không cho chọn (trừ dòng CÙNG MÃ với ghim nhưng lệch chỗ — giữ để người dùng quyết)
+            continue
         out.append({"i": i, "no": d["no"], "ten": d["ten"], "domain": d["domain"], "kc": kc, "so": d.get("so", 0)})
     out.sort(key=lambda x: (x["kc"] < 0, x["kc"]))
     return out
