@@ -25,6 +25,21 @@ Lý do: từ 08/11 đến 25/11/2026 kho này ra 61 bản trong 18 ngày vì gia
    (b) có thêm thứ anh Huan KHÔNG yêu cầu làm màn hình rối hơn không — có thì bỏ. Giữ thành mục trong `tools/thu_nguoidung.py`.
    Code đúng mà logic sai / gây rối thì vẫn là hỏng: app để phục vụ người dùng, không phải để họ phải nghĩ thay nó.
 
+9. **Quy trình cài điểm anh Huan chốt (04/12/2026), cả nút "Cài điểm này" lẫn cài tự động:**
+   WiFi → đăng nhập modem → đăng nhập cam → cấu hình cam (IP, port, DDNS) → mở port modem → kiểm từ ngoài.
+   Lỗi bước nào thì DỪNG và báo/hỏi ngay bước đó (sai mật khẩu → hộp nhập lại riêng cho điểm, nhập xong chạy tiếp từ bước đó).
+   Không chạy hết lượt rồi mới gom lỗi. Mỗi thợ đặt mật khẩu modem một kiểu → app phải tự xử lý, không đẩy sang "yêu cầu nhà mạng".
+10. **Không ghi "✔ xong" khi kết quả thật chưa đạt.** Một việc chỉ ✔ khi đã đo được nó đạt (vd RTSP mở thật).
+11. **Kiểm đúng lúc.** Tên miền vừa nhập DDNS thì chờ tới khi về đúng IP của điểm (tối đa 5 phút, đếm ngược) rồi mới kết luận;
+    cổng vừa đổi thì chờ dịch vụ lên (RTSP lên chậm hơn web), không kết luận sau 3 giây.
+12. **Phân tích lỗi bằng dữ liệu thật trước khi nói.** Đọc nhật ký lượt cài (`camlink_<dự án>_diem<N>_<giờ>.txt`) và kiểm hiện trạng
+    (DNS, cam, modem) trước; chưa kiểm thì ghi rõ là GIẢ THUYẾT. Không suy nguyên nhân từ ảnh màn hình, không đổ cho "thiết bị khác".
+13. **Thiết bị giả trong bài thử dựng từ nhật ký / mẫu thật hiện trường**, không dựng theo tài liệu hay trí nhớ.
+14. **Mật khẩu người dùng đưa phải rõ của thiết bị nào** (WiFi ≠ quản trị modem ≠ cam). Chưa rõ thì hỏi một câu, không tự gán.
+15. **Đề xuất nằm trong phạm vi app.** Anh Huan đang làm app cho mọi thợ dùng: không đưa giải pháp ngoài app (phiếu yêu cầu nhà mạng,
+    đổi cách mở port anh đã chốt) thay cho việc làm app xử lý đúng tình huống thực tế.
+16. **Xin file trên điện thoại thì kiểm code trước để nói đúng tên file app đang sinh** và chỉ cách tìm bằng ô tìm kiếm.
+
 Quy trình chi tiết: bộ skill Superpowers trong `.claude/skills/` (brainstorming → writing-plans → test-driven-development →
 systematic-debugging → verification-before-completion). Dùng chúng cho mọi việc code trong kho này.
 
@@ -93,3 +108,6 @@ python3 tools/chay_test.py thu_hoiquy     # một bài
   Việc dọn dấu vết trên thiết bị bên khác cũng phải đi TRỌN đường trên cam giả có tác dụng thật (tạo → gỡ → đọc lại hết sạch), và luôn chừa đường báo "cam nào chưa xử lý được" thay vì nói suông "đã sạch".
 - 28/11/2026 — Nút gỡ tài khoản chỉ xem chạy nhưng không hiện tiến trình → anh Huan tưởng treo, bấm đi bấm lại. Thêm hộp tiến độ i/N (%) cập nhật liên tục + khoá chống bấm lại (_GO_TD, go_tien_do).
   Việc chạy nền lâu (quét / gỡ / sửa qua mạng) PHẢI hiện % và chặn thao tác trùng; "chạy im" là lỗi trải nghiệm.
+- 03–04/12/2026 — Điểm 44 Tân Triều: app cài xong phần cam Oryza thật (khai báo, DDNS, HTTP 8080, IP .200) nhưng modem sai mật khẩu vẫn chạy tiếp, RTSP chỉ chờ 3 giây mà nhật ký vẫn ghi "✔ Cam 1 xong",
+  và tôi kết luận vội "tên miền bị thiết bị khác dùng" — hỏi Google DNS sau đó thấy tên miền đã về đúng IP điểm (app kiểm quá sớm). Hai chuyến thật (Tà Lài 25/11, Tân Triều 03/12) đều kẹt đúng khâu đăng nhập modem.
+  Đọc nhật ký thật + kiểm hiện trạng trước khi nói; lỗi bước nào dừng bước đó (quy tắc 9–16).
