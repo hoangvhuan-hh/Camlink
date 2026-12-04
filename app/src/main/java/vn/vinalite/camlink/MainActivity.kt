@@ -566,6 +566,8 @@ class MainActivity : Activity() {
             val ma = r.optString("ma"); val stt = r.optString("stt")
             if (ma.isEmpty() || dangChay.isNotEmpty() || !dangHien) return@layViTri
             val diem = "$ma|$stt"
+            if (r.optString("tu_chon").isNotEmpty())      // 2.15.1: điểm chưa có tên miền → app tự lấy tên miền gần nhất theo GPS (trùng chắc)
+                nhatKy.ghi("✔ Tự chọn tên miền ${r.optString("tu_chon")} cho ${r.optString("ten")} — «${r.optString("tu_chon_ten")}» cách chỗ đứng ${r.optInt("tu_chon_kc")} m")
             if (!r.optBoolean("ok")) {
                 val daCai = r.optString("da_cai")
                 if (daCai.isNotEmpty()) {      // tới điểm đã cài: báo đã cài + tự mở hình các cam, không cài lại
@@ -764,53 +766,75 @@ class MainActivity : Activity() {
         val thieu = try { core.callAttr("ten_mien_diem", ma, stt).toString().isEmpty() } catch (_: Exception) { false }
         if (!can && !thieu) { xacNhanCaiThat(ma, stt, m, canhBao); return }
         val ten = core.callAttr("ten_diem", ma, stt).toString()
-        val ds = if (can) org.json.JSONArray(core.callAttr("ung_vien_ten_mien", ma, stt).toString()) else org.json.JSONArray()
-        if (ds.length() == 0) {      // chưa nạp file tên miền, hoặc kho của bên cấp đã dùng hết
-            val khung = LinearLayout(this)
-            khung.orientation = LinearLayout.VERTICAL
-            khung.setPadding(dp(20), dp(8), dp(20), dp(4))
-            val loiNhan = TextView(this)
-            loiNhan.textSize = 15f
-            loiNhan.text = "$ten\n\n" + (if (can) "Kho tên miền của dự án đã dùng hết." else "Dự án chưa có tên miền của bên cấp.") +
-                " Không có tên miền thì app không đặt được DDNS lên cam và không kiểm tra từ xa được điểm này.\n\nChọn một cách:"
-            khung.addView(loiNhan)
-            var hop: AlertDialog? = null
-            fun lua(chu: String, bam: () -> Unit) {
-                val b = Button(this)
-                b.text = chu
-                b.isAllCaps = false
-                b.setOnClickListener { hop?.dismiss(); bam() }
-                khung.addView(b, lpDoc(tren = 8))
-            }
-            if (can) lua("📚 Xem tất cả tên miền của dự án — chọn / chuyển cho điểm này") { tatCaTenMien(ma, stt, m, canhBao) }
-            lua("📋 Dán từ tin nhắn (Zalo…) — nhanh nhất") { danTenMien(ma, stt, m, canhBao) }
-            lua("📄 Nạp file tên miền (Excel)") { choDdns = arrayOf(ma, stt, m.toString(), canhBao ?: ""); moFileDdns() }
-            lua("⌨ Nhập tay tên miền cho điểm này") { nhapTenMien(ma, stt, m, canhBao, ten) }
-            lua("Cài không DDNS") {
-                xacNhanCaiThat(ma, stt, m, listOfNotNull(canhBao, "Điểm chưa có tên miền: chỉ đặt port, IP cam và mở port modem. DDNS bỏ trống — có tên miền thì chạy lại điểm này.").joinToString("\n⚠ "))
-            }
-            hop = AlertDialog.Builder(this).setTitle("Điểm này chưa có tên miền DDNS").setView(khung).setNegativeButton("Huỷ", null).show()
+        if (!can) { hopChuaCoTenMien(ma, stt, m, canhBao, false, ten); return }
+        // 2.15.1 (Huan 04/12): đi NGƯỢC — GPS chỗ đứng so với toạ độ từng tên miền; trùng chắc thì TỰ LẤY, không chắc thì chỉ ≤ 3 tên miền trong 100 m
+        val vt = viTriCuoi
+        val uv = try { org.json.JSONObject(core.callAttr("ung_vien_gps", ma, stt, vt?.latitude, vt?.longitude).toString()) } catch (_: Exception) { org.json.JSONObject() }
+        val ds = uv.optJSONArray("ds") ?: org.json.JSONArray()
+        val tuLay = uv.optInt("tu_lay", -1)
+        if (tuLay >= 0) {
+            val d0 = ds.getJSONObject(0)
+            core.callAttr("gan_ten_mien", ma, stt, tuLay)
+            nhatKy.ghi("✔ Tự chọn tên miền ${d0.optString("domain")} cho $ten — «${d0.optString("ten")}» cách chỗ đứng ${d0.optInt("kc")} m")
+            xacNhanCaiThat(ma, stt, m, listOfNotNull(canhBao, "App tự chọn tên miền ${d0.optString("domain")} («${d0.optString("ten")}», cách ${d0.optInt("kc")} m). Sai thì bấm Việc khác… → Đổi tên miền.").joinToString("\n⚠ "))
             return
         }
-        val nhan = (0 until minOf(ds.length(), 8)).map { i ->
-            val d = ds.getJSONObject(i); val kc = d.optInt("kc", -1)
-            "${d.optString("domain")}  ·  dòng ${d.optString("no")} ${d.optString("ten")}" + (if (kc >= 0) "  ·  cách ghim $kc m" else "  ·  (file không có toạ độ)") + (if (kc > 100) "  ⚠ XA" else "")
-        }
-        AlertDialog.Builder(this).setTitle("Chọn tên miền cho: $ten")
-            .setItems(nhan.toTypedArray()) { _, i ->
+        if (ds.length() == 0) { hopChuaCoTenMien(ma, stt, m, canhBao, true, ten, if (uv.optInt("co_toa_do") == 0) "Các tên miền còn trống chưa có toạ độ (file chỉ có tên chỗ, chưa tra được bản đồ)." else ""); return }
+        diaChiGan(vt) { o ->
+            val nhan = (0 until ds.length()).map { i ->
                 val d = ds.getJSONObject(i)
-                val chot = {
+                "${d.optString("domain")}\n   «${d.optString("ten")}» · cách ${d.optInt("kc")} m" + (if (d.optString("nguon") == "ten_cho") " (theo tên chỗ trên bản đồ)" else "")
+            }
+            AlertDialog.Builder(this).setTitle("Chọn tên miền cho: $ten" + (if (o.isNotEmpty()) "\nAnh đang ở gần: $o" else ""))
+                .setItems(nhan.toTypedArray()) { _, i ->
+                    val d = ds.getJSONObject(i)
                     core.callAttr("gan_ten_mien", ma, stt, d.optInt("i"))
-                    nhatKy.ghi("Đã chốt tên miền ${d.optString("domain")} cho $ten (chọn tại cột)")
+                    nhatKy.ghi("Đã chốt tên miền ${d.optString("domain")} cho $ten (cách chỗ đứng ${d.optInt("kc")} m)")
                     xacNhanCaiThat(ma, stt, m, canhBao)
                 }
-                if (d.optInt("kc", -1) > 100) AlertDialog.Builder(this).setTitle("Tên miền này ở XA ghim (${d.optInt("kc")} m)")
-                    .setMessage("Dòng ${d.optString("no")} «${d.optString("ten")}» trong file cách ghim ${d.optInt("kc")} m. Chắc chắn đúng cột này?")
-                    .setPositiveButton("Đúng, gán") { _, _ -> chot() }.setNegativeButton("Chọn lại") { _, _ -> xacNhanCai(ma, stt, m, canhBao) }.show()
-                else chot()
-            }
-            .setNeutralButton("Cài không DDNS") { _, _ -> xacNhanCaiThat(ma, stt, m, canhBao) }
-            .setNegativeButton("Huỷ", null).show()
+                .setNeutralButton("Cách khác…") { _, _ -> hopChuaCoTenMien(ma, stt, m, canhBao, true, ten) }
+                .setNegativeButton("Huỷ", null).show()
+        }
+    }
+
+    /** Địa chỉ gần chỗ đứng (tra ngược GPS trên bản đồ của điện thoại) — chạy nền, không có mạng thì trả rỗng. */
+    private fun diaChiGan(vt: Location?, xong: (String) -> Unit) {
+        if (vt == null || !android.location.Geocoder.isPresent()) { xong(""); return }
+        thread {
+            val o = try {
+                @Suppress("DEPRECATION")
+                android.location.Geocoder(this, java.util.Locale("vi", "VN")).getFromLocation(vt.latitude, vt.longitude, 1)?.firstOrNull()?.getAddressLine(0) ?: ""
+            } catch (_: Exception) { "" }
+            ui.post { xong(o) }
+        }
+    }
+
+    /** Không có tên miền nào gần (hoặc dự án chưa có kho tên miền): các cách khác để có tên miền. */
+    private fun hopChuaCoTenMien(ma: String, stt: String, m: Int, canhBao: String?, can: Boolean, ten: String, lyDo: String = "") {
+        val khung = LinearLayout(this)
+        khung.orientation = LinearLayout.VERTICAL
+        khung.setPadding(dp(20), dp(8), dp(20), dp(4))
+        val loiNhan = TextView(this)
+        loiNhan.textSize = 15f
+        loiNhan.text = "$ten\n\n" + (if (lyDo.isNotEmpty()) lyDo else if (can) "Không có tên miền nào trong 100 m quanh chỗ anh đứng." else "Dự án chưa có tên miền của bên cấp.") +
+            " Không có tên miền thì app không đặt được DDNS lên cam và không kiểm tra từ xa được điểm này.\n\nChọn một cách:"
+        khung.addView(loiNhan)
+        var hop: AlertDialog? = null
+        fun lua(chu: String, bam: () -> Unit) {
+            val b = Button(this)
+            b.text = chu
+            b.isAllCaps = false
+            b.setOnClickListener { hop?.dismiss(); bam() }
+            khung.addView(b, lpDoc(tren = 8))
+        }
+        if (can) lua("📚 Xem tất cả tên miền của dự án — chọn / chuyển cho điểm này") { tatCaTenMien(ma, stt, m, canhBao) }
+        lua("📋 Dán từ tin nhắn (Zalo…) — nhanh nhất") { danTenMien(ma, stt, m, canhBao) }
+        lua("📄 Nạp file tên miền (Excel)") { choDdns = arrayOf(ma, stt, m.toString(), canhBao ?: ""); moFileDdns() }
+        lua("⌨ Nhập tay tên miền cho điểm này") { nhapTenMien(ma, stt, m, canhBao, ten) }
+        lua("Cài không DDNS") {
+            xacNhanCaiThat(ma, stt, m, listOfNotNull(canhBao, "Điểm chưa có tên miền: chỉ đặt port, IP cam và mở port modem. DDNS bỏ trống — có tên miền thì chạy lại điểm này.").joinToString("\n⚠ "))
+        }
+        hop = AlertDialog.Builder(this).setTitle("Điểm này chưa có tên miền DDNS").setView(khung).setNegativeButton("Huỷ", null).show()
     }
 
     /** Đổi tên miền của điểm: chỉ liệt kê tên miền CHƯA dùng (gần ghim nhất trước); tên miền cũ được trả về kho. */
@@ -968,6 +992,37 @@ class MainActivity : Activity() {
     }
 
     /** Nạp file tên miền của bên cấp ngay tại cột, ghép theo toạ độ rồi quay lại đúng bước chọn tên miền cho điểm đang cài. */
+    /** 2.15.1 — file tên miền chỉ có tên chỗ (không toạ độ): tra từng tên chỗ trên bản đồ của điện thoại (dữ liệu Google, miễn phí)
+     *  để có toạ độ ước tính, lưu sẵn → ra hiện trường chỉ đo khoảng cách GPS, không cần mạng. Gọi trong luồng nền. */
+    private fun traBanDo(ma: String) {
+        if (!android.location.Geocoder.isPresent()) { nhatKy.ghi("⚠ Điện thoại không có dịch vụ bản đồ — chưa tra được toạ độ theo tên chỗ."); return }
+        val can = try { org.json.JSONObject(core.callAttr("can_tra_ban_do", ma).toString()) } catch (_: Exception) { return }
+        val ds = can.optJSONArray("ds") ?: return
+        if (ds.length() == 0) return
+        var kh = can.optJSONArray("khung")
+        val vt = viTriCuoi
+        if ((kh == null || kh.length() != 4) && vt != null)
+            kh = org.json.JSONArray(listOf(vt.latitude - 0.1, vt.longitude - 0.1, vt.latitude + 0.1, vt.longitude + 0.1))
+        val gc = android.location.Geocoder(this, java.util.Locale("vi", "VN"))
+        val kq = org.json.JSONArray()
+        ui.post { datTrangThai("⏳ Đang tra bản đồ ${ds.length()} tên chỗ…", LAM) }
+        for (i in 0 until ds.length()) {
+            val x = ds.getJSONObject(i)
+            try {
+                @Suppress("DEPRECATION")
+                val r = if (kh != null && kh.length() == 4) gc.getFromLocationName(x.optString("ten"), 1, kh.getDouble(0), kh.getDouble(1), kh.getDouble(2), kh.getDouble(3))
+                        else gc.getFromLocationName(x.optString("ten"), 1)
+                val a = r?.firstOrNull()
+                if (a != null) kq.put(org.json.JSONObject().put("i", x.optInt("i")).put("lat", a.latitude).put("lng", a.longitude).put("dia_chi", a.getAddressLine(0) ?: ""))
+            } catch (_: Exception) { }
+        }
+        val bc = try { org.json.JSONObject(core.callAttr("luu_toa_do_uoc", ma, kq.toString()).toString()) } catch (_: Exception) { return }
+        val dg = bc.optJSONObject("danh_gia")
+        nhatKy.ghi("✔ Tra bản đồ theo tên chỗ: ra toạ độ ${bc.optInt("tra_duoc")}/${bc.optInt("tong")} tên miền" +
+            (if (dg != null && dg.optInt("mau") > 0) " · so với ghim: ${dg.optInt("duoi_100m")}/${dg.optInt("mau")} lệch dưới 100 m" +
+                (if (dg.has("tin_cay") && !dg.isNull("tin_cay") && !dg.optBoolean("tin_cay")) " → độ lệch lớn, app chỉ đề xuất, không tự chọn theo tên chỗ" else "") else ""))
+    }
+
     private fun napDdns(uri: Uri) {
         val cho = choDdns ?: return
         choDdns = null
@@ -977,6 +1032,7 @@ class MainActivity : Activity() {
         thread {
             try {
                 val bc = org.json.JSONObject(core.callAttr("lm_nap_ddns", cho[0], dich.absolutePath, nhatKy).toString())
+                traBanDo(cho[0])
                 ui.post {
                     datTrangThai("✔ Đã nạp ${bc.optInt("tong_dong")} tên miền · tự ghép ${bc.optInt("tu_gan")} điểm", XANH)
                     if (cho[1].isEmpty()) {      // nạp từ trang Dự án (không gắn với điểm nào): báo kết quả ghép rồi vẽ lại danh sách

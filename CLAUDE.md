@@ -113,3 +113,5 @@ python3 tools/chay_test.py thu_hoiquy     # một bài
   Đọc nhật ký thật + kiểm hiện trạng trước khi nói; lỗi bước nào dừng bước đó (quy tắc 9–16).
 - 04/12/2026 — 2.15.0 quy trình 6 bước: ban đầu tôi cho sai mật khẩu modem DỪNG trước khi cài cam; anh Huan chỉnh: modem sai thì báo ngay nhưng VẪN cài xong cam, cuối lượt tổng kết + hỏi nhập lại, lần cài lại chỉ làm việc còn tồn.
   "Dừng ở bước lỗi" không có nghĩa bỏ dở việc làm được: việc nào không phụ thuộc bước hỏng thì làm cho xong, rồi chỉ chừa lại đúng phần tồn. Kèm: điểm chỉ "đã cài" khi chạy trọn và mọi cam đạt (chữ "ĐẠT" trong nhật ký không phải bằng chứng).
+- 04/12/2026 — 2.15.1 chọn tên miền: app chỉ biết đo khoảng cách từ GHIM, ghim/file không có toạ độ là đổ ra 8 tên miền "không toạ độ" bắt thợ mò — anh Huan: "cài tự động mà 100 cái DDNS mò thì sao gọi tự động".
+  Đi NGƯỢC từ thứ chắc chắn có tại hiện trường (GPS chỗ đứng) và tự làm giàu dữ liệu thiếu (tra bản đồ tên chỗ lúc nạp file, có kiểm độ lệch với ghim thật trước khi cho tự chọn); danh sách đưa người dùng tối đa 3 dòng có số mét.

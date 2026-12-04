@@ -944,6 +944,89 @@ def gan_ten_mien(ma, stt, i):
     return d
 
 
+# ------------------------------------------------------------------ 2.15.1: chọn tên miền theo GPS chỗ đứng (Huan 04/12)
+BAN_KINH_TM = 100      # m — chỉ đưa tên miền trong bán kính này quanh chỗ thợ đứng
+SO_UNG_VIEN = 3
+
+
+def can_tra_ban_do(ma):
+    """Lúc nạp file tên miền: những dòng CHƯA có toạ độ (file không có link bản đồ) nhưng có tên chỗ → màn hình tra bản đồ
+    (dịch vụ bản đồ có sẵn của Android) để ra toạ độ ước tính. Kèm khung tìm [lat_min, lng_min, lat_max, lng_max] quanh vùng dự án."""
+    da = _doc_du_an(ma)
+    ds = [{"i": i, "ma": k.get("ma", ""), "ten": k.get("ten", ""), "domain": k.get("domain", "")}
+          for i, k in enumerate(da.get("kho_ddns", [])) if not k.get("toa_do") and not k.get("toa_do_uoc") and str(k.get("ten") or "").strip()]
+    td = list(da.get("toa_do", {}).values())
+    khung = [min(t[0] for t in td) - 0.05, min(t[1] for t in td) - 0.05, max(t[0] for t in td) + 0.05, max(t[1] for t in td) + 0.05] if td else []
+    return json.dumps({"ds": ds, "khung": khung, "ten_du_an": da.get("ten", "")}, ensure_ascii=False)
+
+
+def luu_toa_do_uoc(ma, kq_json):
+    """Lưu kết quả tra bản đồ theo tên chỗ: [{i, lat, lng, dia_chi}]. Trả báo cáo {tra_duoc, tong, danh_gia}."""
+    da = _doc_du_an(ma)
+    kho = da.get("kho_ddns", [])
+    n = 0
+    for x in json.loads(kq_json or "[]"):
+        i = int(x["i"])
+        if 0 <= i < len(kho) and x.get("lat") is not None:
+            kho[i]["toa_do_uoc"] = [float(x["lat"]), float(x["lng"])]
+            kho[i]["dia_chi_uoc"] = str(x.get("dia_chi") or "")
+            n += 1
+    _ghi_du_an(ma, da)
+    can = [k for k in kho if not k.get("toa_do") and str(k.get("ten") or "").strip()]
+    return json.dumps({"tra_duoc": sum(1 for k in can if k.get("toa_do_uoc")), "tong": len(can), "moi": n,
+                       "danh_gia": _danh_gia_uoc(da)}, ensure_ascii=False)
+
+
+def _danh_gia_uoc(da):
+    """Toạ độ ước tính theo tên chỗ có đáng tin không: so với GHIM của những tên miền đã gán cho điểm có toạ độ.
+    ≥ 3 mẫu: tin cậy khi ≥ 70% lệch dưới 100 m; ít mẫu hơn: chưa biết (None)."""
+    import camlink_litemark as L
+    td = da.get("toa_do", {})
+    lech = []
+    for k in da.get("kho_ddns", []):
+        g = td.get(str(k.get("dung") or ""))
+        if k.get("toa_do_uoc") and g:
+            lech.append(L._khoang_cach(k["toa_do_uoc"][0], k["toa_do_uoc"][1], g[0], g[1]))
+    dat = sum(1 for m in lech if m <= BAN_KINH_TM)
+    return {"mau": len(lech), "duoi_100m": dat, "tin_cay": (dat >= 0.7 * len(lech)) if len(lech) >= 3 else None}
+
+
+def danh_gia_uoc(ma):
+    return json.dumps(_danh_gia_uoc(_doc_du_an(ma)), ensure_ascii=False)
+
+
+def _ung_vien_gps(da, stt, lat=None, lng=None):
+    """≤ 3 tên miền CHƯA dùng trong 100 m quanh chỗ đứng (GPS; không có GPS thì quanh ghim), gần trước.
+    tu_lay = chỉ số tên miền khi trùng CHẮC: gần nhất ≤ 100 m và tên miền kế tiếp (nếu có) xa hơn ≥ 2 lần và ≥ 30 m;
+    toạ độ ước tính theo tên chỗ đã đo là không đáng tin thì không tự lấy."""
+    import camlink_litemark as L
+    _dong_bo_kho(da)
+    goc = [lat, lng] if lat is not None and lng is not None else da.get("toa_do", {}).get(str(stt))
+    out = []
+    if goc:
+        for i, k in enumerate(da.get("kho_ddns", [])):
+            if k.get("dung"):
+                continue
+            t, nguon = (k["toa_do"], "file") if k.get("toa_do") else ((k["toa_do_uoc"], "ten_cho") if k.get("toa_do_uoc") else (None, ""))
+            if not t:
+                continue
+            kc = int(L._khoang_cach(goc[0], goc[1], t[0], t[1]))
+            if kc <= BAN_KINH_TM:
+                out.append({"i": i, "domain": k.get("domain", ""), "ten": k.get("ten", ""), "ma": k.get("ma", ""), "kc": kc, "nguon": nguon})
+    out.sort(key=lambda x: x["kc"])
+    out = out[:SO_UNG_VIEN]
+    tu = -1
+    if out and (len(out) == 1 or (out[1]["kc"] >= 2 * out[0]["kc"] and out[1]["kc"] - out[0]["kc"] >= 30)):
+        if out[0]["nguon"] != "ten_cho" or _danh_gia_uoc(da)["tin_cay"] is not False:
+            tu = out[0]["i"]
+    co_td = sum(1 for k in da.get("kho_ddns", []) if not k.get("dung") and (k.get("toa_do") or k.get("toa_do_uoc")))
+    return {"ds": out, "tu_lay": tu, "goc": "gps" if lat is not None else ("ghim" if goc else ""), "co_toa_do": co_td}
+
+
+def ung_vien_gps(ma, stt, lat=None, lng=None):
+    return json.dumps(_ung_vien_gps(_doc_du_an(ma), stt, lat, lng), ensure_ascii=False)
+
+
 def lm_dat_ghim(ma, stt, lm_stt, log):
     """Người dùng chốt điểm CamLink `stt` = ghim LiteMark `lm_stt`, rồi đồng bộ lại."""
     import camlink_litemark as L
@@ -2128,8 +2211,16 @@ def tu_dong_xet(lat, lng):
         r["ly_do"] = f"điểm gần nhất cách {int(m)} m (quá {TU_DONG_MET} m)"
     elif sat:
         r["ly_do"] = "có điểm khác ở sát bên — cần người chọn đúng điểm"
+    elif not da["diem"][stt].get("domain") and _ung_vien_gps(da, stt, lat, lng)["tu_lay"] < 0:      # 2.15.1: thử tự lấy theo GPS trước
+        uv = _ung_vien_gps(da, stt, lat, lng)
+        r["ly_do"] = "điểm chưa có tên miền DDNS" + (f" — có {len(uv['ds'])} tên miền trong {BAN_KINH_TM} m, bấm cài để chọn" if uv["ds"] else "")
     elif not da["diem"][stt].get("domain"):
-        r["ly_do"] = "điểm chưa có tên miền DDNS"
+        import camlink_litemark as L
+        uv = _ung_vien_gps(da, stt, lat, lng)
+        k = da["kho_ddns"][uv["tu_lay"]]
+        dom = L.gan_ten_mien(da, stt, uv["tu_lay"], ly_do=f"tự chọn theo GPS (cách {uv['ds'][0]['kc']} m)")
+        _ghi_du_an(ma, da)
+        r.update(ok=True, tu_chon=dom, tu_chon_kc=uv["ds"][0]["kc"], tu_chon_ten=k.get("ten", ""))
     elif diem_da_cai(da, stt, _lich_su_kiem(ma)):      # đã cài theo sự thật (kể cả điểm cài từ trước / bằng máy khác) → KHÔNG tự cài lại
         mo_ta = diem_da_cai(da, stt, _lich_su_kiem(ma))
         r["ly_do"] = f"điểm {mo_ta}"
