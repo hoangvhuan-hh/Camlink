@@ -52,6 +52,10 @@ DUNG_VI_MAT_MODEM = False   # màn hình báo: mất kết nối modem quá 2 ph
 CHUM = {"cam": [], "modem": []}   # CHÙM KHOÁ dự phòng do core nạp trước mỗi lượt cài: [(user, pass, nhãn)] — thử lần lượt sau mật khẩu đã lưu
 KHOA_DUNG = {}    # lượt cài vừa rồi vào được bằng khoá DỰ PHÒNG nào: {"cam": (user, pass), "modem": (user, pass)} → core ghi nhớ riêng cho điểm
 VIEC_CON = []     # lượt cài vừa rồi: những việc app CHƯA làm được, người dùng phải làm tay (mỗi việc một câu)
+DUNG = {}         # 2.15.0 — lượt cài DỪNG ở bước nào: {"buoc": "modem"|"cam"|"cau_hinh"|"mo_port", "loai", "cau", ...}; rỗng = chạy trọn
+CHO_RTSP = 90     # giây chờ RTSP mở sau khi đổi IP (RTSP lên chậm hơn trang web) trước khi khởi động lại cam
+CHO_DDNS = 300    # giây chờ tên miền về đúng IP của điểm sau khi cam cập nhật No-IP
+NHIP_DDNS = 15
 LY_DO_0CAM = {}   # lượt cài ra 0 cam: {"stt", "ly_do": [câu lý do + việc cần làm]} — màn sơ đồ hiện ra
 
 
@@ -458,6 +462,37 @@ def upnp_goi(igd, hd, ts):
 
 
 # ------------------------------------------------------------------ quy trình một điểm
+TEN_BUOC = {"modem": "bước 2/6 · đăng nhập modem", "cam": "bước 3/6 · đăng nhập cam", "cau_hinh": "bước 4/6 · cấu hình cam",
+            "mo_port": "bước 5/6 · mở port modem"}
+NGAN_BUOC = {"modem": "Đăng nhập modem", "cam": "Đăng nhập cam", "cau_hinh": "Cấu hình cam", "mo_port": "Mở port modem"}
+
+
+def _ghi_nhat_ky(stt):
+    try:
+        f = os.path.join(thu_muc_ra(), f"camlink_diem{stt}_{time.strftime('%H%M')}.txt")
+        with open(f, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(NHAT_KY))
+        log(f"Đã lưu nhật ký: {f}")
+    except OSError:
+        pass
+
+
+def _dung(stt, d, gw, buoc, loai, cau, xong=(), cam=(), luat=(), **them):
+    """Quy trình 6 bước (Huan chốt 04/12): lỗi bước nào DỪNG ở bước đó, báo đúng 1 việc. Trả None (nơi gọi return luôn)."""
+    global KQ_CUOI
+    DUNG.clear()
+    DUNG.update(buoc=buoc, loai=loai, cau=cau, **them)
+    log(f"✖ DỪNG ở {TEN_BUOC[buoc]}: {cau}")
+    bao_cao = [{"ngan": n, "viec": n, "xong": True, "ly_do": ""} for n in xong]
+    bao_cao.append({"ngan": NGAN_BUOC[buoc], "viec": NGAN_BUOC[buoc], "xong": False, "ly_do": cau})
+    KQ_CUOI = {"stt": stt, "ten": d["ten"], "domain": d["domain"], "gw": gw, "wan": "", "wan_modem": "", "ip_ngoai": "", "web_modem": 0,
+               "modem_kieu": "", "sua_tu_xa": {}, "upnp": False, "luat": [{"ten": t, "port": p, "ip": ip} for t, p, ip in luat], "viec_con": [cau], "bao_cao": bao_cao, "dung": dict(DUNG),
+               "cam": [{"so": k["so"], "ip": k["ip"], "http": k["http"], "rtsp": k["rtsp"], "model": k.get("model", ""),
+                        "mac": k.get("mac", ""), "ok": bool(k.get("ok")), "ghi": "; ".join(k["ghi"])} for k in cam]}
+    _ghi_nhat_ky(stt)
+    return None
+
+
 def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
     d = PHU_LY[str(stt)]
     log(f"=== Điểm {stt}: {d['ten']} — {d['domain']} — {d['so']} cam ===")
@@ -465,6 +500,53 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
     gw = GW or ".".join(may.split(".")[:3]) + ".1"
     log(f"Máy này {may}, modem {gw}")
     tien_do(5)
+    global LY_DO_0CAM, TM_LECH, GHI_DE_DDNS, DUNG_VI_MAT_MODEM
+    DUNG.clear()
+    KHOA_DUNG.clear()
+    del VIEC_CON[:]
+    LY_DO_0CAM = {}
+    TM_LECH = {}
+    DUNG_VI_MAT_MODEM = False
+    xong = ["WiFi"]
+    log(f"✔ Bước 1/6 · WiFi: điện thoại đang ở mạng của modem {gw}")
+    # BƯỚC 2 — ĐĂNG NHẬP MODEM trước khi đụng tới cam: sai user/mật khẩu thì dừng, bắt nhập lại cho điểm này
+    log("-- Bước 2/6 · Đăng nhập modem")
+    import camlink_modem
+    mdm0, igd0 = None, None
+    try:
+        mdm0 = camlink_modem.chuan_bi(gw, modem_user, modem_pw, log, pass_modem_yeu, CHUM["modem"], cho_khoa)
+    except Exception as e:
+        log(f"   · Trang quản trị modem: {str(e)[:80]}")
+    ket = dict(camlink_modem.KET)
+    modem_loi = None      # (loại, câu) — modem chưa vào được: BÁO NGAY nhưng vẫn cài cam (Huan 04/12 22:08), cuối lượt hỏi nhập lại
+    if mdm0 is None:
+        kieu = {"vnpt_ax3000": "VNPT AX3000", "owrt": "OpenWrt", "bcm": "VNPT iGate"}.get(ket.get("kieu"), "")
+        if ket.get("loai") == "sai":
+            modem_loi = ("sai_pass", f"Sai user hoặc mật khẩu modem (modem {kieu} từ chối: {', '.join(camlink_modem.DA_THU)})")
+        elif ket.get("loai") == "khoa":
+            modem_loi = ("khoa", f"Modem {kieu} khoá đăng nhập liên tục (nhập sai nhiều lần)")
+        elif ket.get("loai") in ("noi_khac", "quyen", "mang", "la"):
+            modem_loi = (ket["loai"], f"Modem {kieu}: " + (ket.get("cau") or "không đăng nhập được"))
+        else:
+            igd0 = upnp_tim()      # chưa nhận ra kiểu modem: còn UPnP thì vẫn mở port được
+            if igd0:
+                log("   · Chưa nhận ra kiểu modem nhưng modem bật UPnP → bước 5 mở port bằng UPnP")
+            else:
+                CAN_MAU.append("modem")
+                modem_loi = ("chua_biet", "App chưa nhận ra loại modem này và modem tắt UPnP nên chưa mở port được — đã lưu mẫu modem để bổ sung")
+        if modem_loi:
+            log(f"⚠ Bước 2/6 · Đăng nhập modem: {modem_loi[1]} → app vẫn cài cam, cuối lượt sẽ hỏi nhập lại user / mật khẩu modem")
+    else:
+        u_v, p_v = getattr(mdm0, "user", "") or modem_user, getattr(mdm0, "pw", "") or modem_pw
+        if (u_v, p_v) != (modem_user, modem_pw) and (u_v, p_v) in [(u, p) for u, p, _ in CHUM["modem"]]:
+            KHOA_DUNG["modem"] = (u_v, p_v)
+        modem_user, modem_pw = u_v, p_v      # bước 5 vào lại modem bằng đúng khoá vừa vào được
+        camlink_modem.dong(mdm0)             # modem chỉ cho một nơi đăng nhập: kiểm xong thoát, tới bước 5 vào lại
+        log("✔ Bước 2/6 · Đăng nhập modem: đúng user / mật khẩu")
+    if not modem_loi:
+        xong.append("Đăng nhập modem")
+    tien_do(10)
+    log("-- Bước 3/6 · Đăng nhập cam")
     if ds_ip:
         tim = {}
         for ip in ds_ip:
@@ -478,13 +560,7 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
         tim = quet(gw.rsplit(".", 1)[0] + ".0/24", {gw, may})
     cams = []
     tien_do(15)
-    global LY_DO_0CAM, TM_LECH, GHI_DE_DDNS, DUNG_VI_MAT_MODEM
-    KHOA_DUNG.clear()
-    del VIEC_CON[:]
     khoa_cam = {}                       # ip → (user, pass) cam này vào được bằng khoá dự phòng
-    LY_DO_0CAM = {}
-    TM_LECH = {}
-    DUNG_VI_MAT_MODEM = False
     ghi_de_ddns, GHI_DE_DDNS = GHI_DE_DDNS, False
     sai_pass, khong_onvif = [], []      # để khi ra 0 cam thì nói được VÌ SAO
     unv_tt = {}                         # ip → (trạng thái, câu báo) của bước khai báo cam Uniview
@@ -577,7 +653,15 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
             log("✖ " + l)
         LY_DO_0CAM = {"stt": stt, "ly_do": ly_do}
         tu_thu_mau(cam_user, cam_pw)
-        return
+        return _dung(stt, d, gw, "cam", "khong_thay", " ".join(ly_do) or "Không tìm thấy cam nào trong mạng modem", xong)
+    if sai_pass:      # có cam từ chối mật khẩu → DỪNG trước khi cấu hình bất kỳ cam nào, hỏi đúng cam đó
+        ip_s, port_s = sai_pass[0]
+        cau = (f"Cam UNV {ip_s}: {unv_tt[ip_s][1]}" if ip_s in unv_tt and unv_tt[ip_s][1] else
+               f"Cam {ip_s} từ chối user «{cam_user}» / mật khẩu cam đã lưu")
+        return _dung(stt, d, gw, "cam", "sai_pass", cau + " — nhập lại user và mật khẩu cam của điểm này", xong, ip=ip_s)
+    xong.append("Đăng nhập cam")
+    log(f"✔ Bước 3/6 · Đăng nhập cam: vào được {len(cams)} cam")
+    log("-- Bước 4/6 · Cấu hình cam (IP, port, DDNS)")
     if len(cams) != d["so"]:
         log(f"⚠ Tìm thấy {len(cams)} cam, file ghi {d['so']} cam")
     cam_goc = (cam_user, cam_pw)
@@ -592,8 +676,8 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
     ket_qua, luat = [], []
     for i, (ip, port, ov, tt) in enumerate(cams):
         if DUNG_VI_MAT_MODEM:
-            log("✖ Dừng cài các cam còn lại: mất kết nối modem quá 2 phút (modem khởi động lại / rớt WiFi). Vào lại WiFi modem rồi cài lại điểm này.")
-            break
+            return _dung(stt, d, gw, "cau_hinh", "mat_modem", "Mất kết nối modem quá 2 phút (modem khởi động lại / rớt WiFi) — vào lại WiFi modem rồi cài lại điểm này",
+                         xong, cam=ket_qua)
         ip_moi, http, rtsp = f"{gw.rsplit('.', 1)[0]}.{IP_TU + i}", HTTP[i], RTSP[i]
         cam_user, cam_pw = khoa_cam.get(ip, cam_goc)      # cam nào vào bằng khoá dự phòng thì các bước sau dùng đúng khoá đó
         td0, td1 = 20 + 55 * i / max(1, len(cams)), 55 / max(1, len(cams))      # mỗi cam chiếm đều khoảng 20–75%
@@ -638,6 +722,9 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
                     kq["ghi"].append(f"DDNS CHƯA nhập: {e}")
                     CAN_MAU.append("cam")
                     log(f"   ⚠ DDNS: {e}")
+                    ket_qua.append(kq)
+                    tu_thu_mau(cam_user, cam_pw)
+                    return _dung(stt, d, gw, "cau_hinh", "ddns", f"Cam {i + 1} ({ip}): chưa nhập được DDNS — {e}", xong, cam=ket_qua)
             if ip == ip_moi and port == http and mo(ip, rtsp, 1):
                 kq["ok"] = True
                 kq["ghi"].append("Đã đúng sẵn — giữ nguyên, không đổi gì")
@@ -665,7 +752,9 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
             if not cho_len(ip_moi, http, 120):
                 raise RuntimeError(f"cam không lên lại ở {ip_moi}:{http}")
             tien_do(td0 + td1 * 0.75)
-            kq["ok"] = mo(ip_moi, rtsp, 3)
+            cho_r = min(10, CHO_RTSP) if nt == "unv" else CHO_RTSP      # UNV (mẫu thật 25/11): RTSP mới chỉ có hiệu lực sau khởi động lại → khỏi chờ lâu
+            log(f"   chờ RTSP {rtsp} mở (tối đa {cho_r} giây — RTSP lên chậm hơn trang web) …")
+            kq["ok"] = cho_len(ip_moi, rtsp, cho_r)
             if not kq["ok"] and nt == "unv":
                 # Cam UNV chỉ đổi port RTSP sau khi KHỞI ĐỘNG LẠI (mẫu thật 25/11: cam 2 đổi HTTP 8081 xong nhưng RTSP 5541 chưa mở)
                 try:
@@ -682,41 +771,68 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
                     log(f"   {'✔' if kq['ok'] else '✖'} sau khi khởi động lại: RTSP {rtsp} {'đã mở' if kq['ok'] else 'vẫn chưa mở'}")
                 except Exception as e_r:
                     log(f"   ⚠ Đặt lại port RTSP cho cam UNV lỗi: {str(e_r)[:80]}")
+            if not kq["ok"] and nt != "unv":
+                # Điểm 44 Tân Triều (03/12): cam Oryza đổi IP xong RTSP 554 chưa mở → đọc lại port trên cam, khởi động lại cam rồi kiểm
+                log(f"   RTSP {rtsp} chưa mở → đọc lại port trên cam rồi khởi động lại cam (chờ tối đa 150 giây) …")
+                try:
+                    ov2 = Onvif(ip_moi, http, cam_user, cam_pw)
+                    try:
+                        pt = ov2.doc_port()
+                        if pt.get("RTSP") and pt["RTSP"] != rtsp:
+                            log(f"   cam đang để RTSP {pt['RTSP']} (cần {rtsp}) → đặt lại")
+                            ov2.dat_port(http, rtsp)
+                    except Exception:
+                        pass
+                    ov2.khoi_dong()
+                    time.sleep(8)
+                    cho_len(ip_moi, http, 150)
+                    kq["ok"] = cho_len(ip_moi, rtsp, 60)
+                    log(f"   {'✔' if kq['ok'] else '✖'} sau khi khởi động lại: RTSP {rtsp} {'đã mở' if kq['ok'] else 'vẫn chưa mở'}")
+                except Exception as e_r:
+                    log(f"   ⚠ Khởi động lại cam lỗi: {str(e_r)[:80]}")
             kq["ghi"].append("RTSP mở" if kq["ok"] else f"RTSP {rtsp} chưa mở")
+            if not kq["ok"]:
+                ket_qua.append(kq)
+                return _dung(stt, d, gw, "cau_hinh", "rtsp", f"Cam {i + 1} ({ip_moi}): RTSP {rtsp} chưa mở sau khi đổi IP, đã khởi động lại cam vẫn chưa mở "
+                             "— kiểm tra cam (nguồn, cấu hình RTSP trên web cam) rồi cài lại", xong, cam=ket_qua)
             luat += [(f"cam{i + 1}", http, ip_moi), (f"cam{i + 1}_rtsp", rtsp, ip_moi)]
             log(f"   ✔ Cam {i + 1} xong")
         except Exception as e:
             kq["ok"] = False
             kq["ghi"].append(f"LỖI: {e}")
             log(f"   ✖ Cam {i + 1}: {e}")
+            ket_qua.append(kq)
+            return _dung(stt, d, gw, "cau_hinh", "loi", f"Cam {i + 1} ({ip}): {e}", xong, cam=ket_qua)
         ket_qua.append(kq)
     cam_user, cam_pw = cam_goc
     for k in ket_qua:
         if not k.get("ok"):
             VIEC_CON.append(f"Cam {k['so']} ({k['ip']}) chưa đạt: {'; '.join(k['ghi'])[:160]}")
 
+    xong.append("Cấu hình cam")
+    log(f"✔ Bước 4/6 · Cấu hình cam: {len(ket_qua)} cam đã đặt IP, port, DDNS")
     tien_do(75)
-    log("-- Modem: mở port")
+    log("-- Bước 5/6 · Mở port modem")
     da_mo = 0
     wan = None
     web_modem = 0
     mdm = None
-    try:      # modem mới còn mật khẩu xuất xưởng → đổi sang mật khẩu của hệ thống (chỉ khi nhận ra đúng kiểu modem)
-        import camlink_modem
-        log("   đăng nhập trang quản trị modem …")
-        mdm = camlink_modem.chuan_bi(gw, modem_user, modem_pw, log, pass_modem_yeu, CHUM["modem"], cho_khoa)
-        if mdm is None:
-            log("   · Chưa vào được trang quản trị modem (khác kiểu, hoặc mật khẩu trên tem modem khác các mật khẩu app có) → thử mở port bằng UPnP; "
-                "muốn app quản modem thì sửa Pass modem trong app cho đúng (xem tem modem).")
-            CAN_MAU.append("modem")
-        elif (getattr(mdm, "user", ""), getattr(mdm, "pw", "")) in [(u, p) for u, p, _ in CHUM["modem"]] \
-                and (mdm.user, mdm.pw) != (modem_user, modem_pw):
-            KHOA_DUNG["modem"] = (mdm.user, mdm.pw)
-    except Exception as e:
-        log(f"   · Trang quản trị modem: {str(e)[:80]}")
+    if mdm0 is not None:      # vào lại modem bằng đúng khoá đã kiểm ở bước 2
+        try:
+            log("   đăng nhập lại trang quản trị modem …")
+            mdm = camlink_modem.chuan_bi(gw, modem_user, modem_pw, log, pass_modem_yeu, [], cho_khoa)
+        except Exception as e:
+            log(f"   · Trang quản trị modem: {str(e)[:80]}")
     tien_do(80)
     log("   dò UPnP trên modem …")
-    igd = upnp_tim()
+    igd = igd0 or upnp_tim()
+    if modem_loi and not igd:
+        if CAN_MAU:
+            tu_thu_mau(cam_user, cam_pw)
+        nhac = {"sai_pass": "nhập lại user và mật khẩu modem của điểm này", "khoa": "chờ 3 phút, nhập lại đúng user và mật khẩu modem",
+                "noi_khac": "đăng xuất trang modem ở máy khác"}.get(modem_loi[0], "kiểm tra modem")
+        return _dung(stt, d, gw, "modem", modem_loi[0], f"{modem_loi[1]} — cam đã cài xong; {nhac} rồi bấm cài lại: app chỉ mở port còn thiếu",
+                     xong, cam=ket_qua, luat=luat)
     if igd:
         dem = co_san = 0
         for ten, p, ip in luat:
@@ -780,11 +896,16 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
         VIEC_CON.append(f"MỞ PORT TRÊN MODEM (mới mở {da_mo}/{len(luat)}): " + ("app đã vào được modem nhưng modem không nhận lệnh" if mdm is not None
                         else f"app chưa vào được trang quản trị modem (đã thử: {thu})") + " → vào trang modem "
                         f"http://{gw} mục NAT / Virtual Server, thêm: " + "; ".join(f"{p} → {ip}" for _, p, ip in luat) + " (TCP, ngoài = trong).")
-    if not igd and pass_modem_yeu(modem_user, modem_pw):      # không in mật khẩu ra nhật ký (nhật ký được gửi qua Zalo/Gmail)
-        log("   ⚠ Mật khẩu modem đang lưu trong app còn mặc định/yếu — nếu modem đã đặt mật khẩu riêng thì nhập đúng vào app.")
+    if luat and da_mo < len(luat):
+        return _dung(stt, d, gw, "mo_port", "loi", f"Mới mở {da_mo}/{len(luat)} port trên modem — " +
+                     ("app đã vào modem nhưng modem không nhận lệnh thêm luật" if mdm is not None else "chưa vào lại được trang quản trị modem") +
+                     f". Mở tay ở http://{gw} mục NAT / Virtual Server: " + "; ".join(f"{p} → {ip}" for _, p, ip in luat) + " (TCP, ngoài = trong)",
+                     xong, cam=ket_qua)
+    xong.append("Mở port modem")
+    log(f"✔ Bước 5/6 · Mở port modem: {da_mo}/{len(luat)} luật")
 
     tien_do(88)
-    log("-- Kiểm tra")
+    log("-- Bước 6/6 · Kiểm tra")
     wan_modem = wan or ""      # IP WAN modem tự báo (qua UPnP); có thể là IP nội bộ của nhà mạng
     log("   hỏi IP của điểm nhìn từ ngoài …")
     ip_ngoai = hoi_ip_ngoai()
@@ -794,12 +915,27 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
     else:
         log("   ⚠ Chưa biết IP của điểm (modem chưa có Internet?) → chưa đối chiếu được tên miền")
     wan = ip_ngoai or wan_modem      # tên miền (DDNS) bám theo IP nhìn từ ngoài
-    if wan:
-        try:
-            ip_dom = socket.gethostbyname(d["domain"])
-        except OSError:
-            ip_dom = None
-        log(f"   {'✔' if ip_dom == wan else '⚠'} {d['domain']} → {ip_dom} (cần {wan}; DDNS có thể mất 1–5 phút)")
+    dom_dung = None
+    if wan and d.get("domain"):
+        # Điểm 44 (03/12): tên miền mới cấp còn trỏ IP lúc tạo, cam cập nhật No-IP vài phút sau mới về đúng IP → CHỜ rồi mới kết luận
+        het, lan = time.time() + CHO_DDNS, 0
+        while True:
+            try:
+                ip_dom = socket.gethostbyname(d["domain"])
+            except OSError:
+                ip_dom = None
+            if ip_dom == wan or time.time() >= het:
+                break
+            if lan == 0:
+                log(f"   chờ tên miền {d['domain']} về IP của điểm {wan} (cam vừa cập nhật No-IP, tối đa {max(1, CHO_DDNS // 60)} phút) …")
+            elif lan % 4 == 0:
+                log(f"   ⏳ còn {int(het - time.time())} giây")
+            lan += 1
+            time.sleep(NHIP_DDNS)
+        dom_dung = ip_dom == wan
+        log(f"   ✔ {d['domain']} → {ip_dom}" if dom_dung else
+            f"   ✖ Sau {max(1, CHO_DDNS // 60)} phút tên miền {d['domain']} vẫn trỏ {ip_dom or '(không phân giải được)'}, chưa về IP của điểm {wan} "
+            "→ kiểm tra tài khoản No-IP của tên miền này với bên cấp")
     # BÁO CÁO TỪNG VIỆC (Huan chốt 25/11): việc nào hoàn tất báo ĐÃ HOÀN TẤT, việc nào chưa báo CHƯA kèm lý do
     bao_cao = []
     for k in ket_qua:
@@ -808,6 +944,8 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
     if ket_qua:
         g0 = ket_qua[0]["ghi"]
         hong = next((x for x in g0 if "DDNS CHƯA" in x or "CHƯA ghi đè" in x or "DDNS bỏ trống" in x or x.startswith("LỖI")), "")
+        if not hong and dom_dung is False:
+            hong = f"tên miền chưa về IP của điểm {wan} sau {max(1, CHO_DDNS // 60)} phút"
         bao_cao.append({"ngan": "Tên miền DDNS", "viec": f"Tên miền DDNS {d.get('domain') or '(chưa có)'} trên cam 1", "xong": not hong, "ly_do": hong[:200]})
     for ip, port in sai_pass:
         bao_cao.append({"ngan": f"Cam {ip}", "viec": f"Cam {ip}:{port}", "xong": False,
@@ -822,7 +960,7 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
         bao_cao.append({"ngan": "Mở port modem", "viec": f"Mở {len(luat)} port trên modem (" + ", ".join(str(p) for _, p, _ in luat) + ")", "xong": da_mo >= len(luat),
                         "ly_do": "" if da_mo >= len(luat) else f"mới mở {da_mo}/{len(luat)} — " + ("chưa đăng nhập được modem" if mdm is None else "modem không nhận lệnh thêm luật")})
     bao_cao.append({"ngan": "Sửa modem từ xa", "viec": f"Mở cửa vào modem từ xa (port {PORT_WEB_MODEM}) để sau này sửa modem không phải ra điểm",
-                    "xong": bool(web_modem), "ly_do": "" if web_modem else ly_do_cua})
+                    "xong": bool(web_modem), "ly_do": "" if web_modem else ly_do_cua, "ghi_chu": True})      # ghi chú, không tính là việc chưa xong
     global KQ_CUOI
     KQ_CUOI = {"stt": stt, "ten": d["ten"], "domain": d["domain"], "gw": gw, "wan": wan or "", "wan_modem": wan_modem, "ip_ngoai": ip_ngoai,
                "web_modem": web_modem, "modem_kieu": getattr(mdm, "kieu", "") if mdm is not None else "",
@@ -847,10 +985,7 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
             log(f" {i_v}. {v_c}")
     else:
         log("✔ App đã làm trọn các bước của điểm này, không còn việc phải làm tay.")
-    f = os.path.join(thu_muc_ra(), f"camlink_diem{stt}_{time.strftime('%H%M')}.txt")
-    with open(f, "w", encoding="utf-8") as fh:
-        fh.write("\n".join(NHAT_KY))
-    log(f"Đã lưu nhật ký: {f}")
+    _ghi_nhat_ky(stt)
     tien_do(92)
     tu_thu_mau(cam_user, cam_pw)
 

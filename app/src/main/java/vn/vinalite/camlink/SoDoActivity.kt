@@ -103,6 +103,7 @@ class SoDoActivity : Activity() {
             for (i in 0 until baoCao!!.length()) {
                 val b = baoCao.getJSONObject(i)
                 val ten = b.optString("ngan").ifEmpty { b.optString("viec") }
+                if (b.optBoolean("ghi_chu")) continue      // "Sửa modem từ xa" là ghi chú, không tính là việc chưa xong (2.15.0)
                 if (b.optBoolean("xong")) daCai.add(ten) else chuaCai.add(ten + " — " + b.optString("ly_do").ifEmpty { "chưa rõ lý do" })
             }
             for (i in 0 until tong) {      // cài tại chỗ xong nhưng chưa xem được từ ngoài thì chưa tính là xong

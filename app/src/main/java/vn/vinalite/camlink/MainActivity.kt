@@ -1162,6 +1162,12 @@ class MainActivity : Activity() {
 
     private fun chayDiem(ma: String, stt: String, ten: String) {
         diemCuoi = Pair(ma, stt)
+        // 2.15.0 — BƯỚC 1 · WiFi (Huan chốt 04/12): cả nút "Cài điểm này" cũng vào WiFi đã lưu của điểm trước, sai thì hỏi nhập WiFi riêng điểm
+        val (tenWifiDiem, _) = wifiDiem(ma, stt)
+        if (tenWifiDiem.isNotEmpty() && mangRieng == null && cbRieng == null && android.os.Build.VERSION.SDK_INT >= 29) {
+            val khop = try { core.callAttr("wifi_khop", ssidDangVao(), tenWifiDiem).toBoolean() } catch (_: Exception) { false }
+            if (!khop) { vaoWifiRoiCai(ma, stt, ten, -1); return }
+        }
         val (may, gw) = mangWifi()
         if (may.isEmpty()) {
             datTrangThai("✖ Chưa vào WiFi modem", DO)
@@ -1176,16 +1182,25 @@ class MainActivity : Activity() {
             ganWifi(true)
             gwCanh = gw
             val kq: List<String>
+            dungO = ""
             try {
                 if (!choModem(gw, 120)) return@chayNen listOf("LOI", "Không thấy modem $gw sau 2 phút.\n• Modem đang khởi động lại: chờ đèn Internet sáng ổn định rồi cài lại.\n• Hoặc điện thoại chưa vào đúng WiFi modem của điểm này.")
                 batCanhModem(gw)
                 core.callAttr("chay", ma, stt, may, gw, nhatKy)
                 kq = core.callAttr("tom_tat").asList().map { it.toString() }
+                dungO = try { core.callAttr("buoc_dung").toString() } catch (_: Exception) { "" }
             } finally {
                 canhModemChay = false
                 matModemTu = 0
                 ganWifi(false)
                 khoa.release()
+            }
+            if (dungO.isNotEmpty()) {      // lượt dừng ở một bước: tổng kết + cho cài lại (chỉ làm việc còn tồn), không đi chứng minh 4G
+                val tt = try { core.callAttr("tom_tat_dung").toString() } catch (_: Exception) { "" }
+                val dz = dungO
+                soDoVuaMo = true      // hienKetQua chỉ ghi trạng thái, không mở thêm hộp thứ hai
+                ui.post { thaWifiRieng(); hoiKhiDung(ma, stt, ten, dz, tt) }
+                return@chayNen kq
             }
             ui.post { tienDo = 95; datBuoc("chứng minh qua tên miền (4G)") }
             ui.post { thaWifiRieng() }      // cài xong: nhả WiFi modem app tự vào, điện thoại về mạng thường
@@ -1196,6 +1211,25 @@ class MainActivity : Activity() {
             } catch (e: Exception) { }
             kq
         }
+    }
+
+    @Volatile private var dungO = ""
+
+    /** 2.15.0 — lượt cài dừng ở một bước: hộp tổng kết (✔ đã xong / ✖ còn tồn) + nhập lại (sai mật khẩu) hoặc cài lại. Cài lại chỉ làm việc còn tồn. */
+    private fun hoiKhiDung(ma: String, stt: String, ten: String, dungJson: String, tongKet: String) {
+        val j = try { org.json.JSONObject(dungJson) } catch (_: Exception) { org.json.JSONObject() }
+        val loai = j.optString("loai")
+        val cau = j.optString("cau")
+        val buoc = mapOf("modem" to "đăng nhập modem", "cam" to "đăng nhập cam", "cau_hinh" to "cấu hình cam", "mo_port" to "mở port modem")[j.optString("buoc")] ?: j.optString("buoc")
+        datTrangThai("⚠ CHƯA XONG — $ten · còn: $buoc", VANG)
+        val b = AlertDialog.Builder(this)
+            .setTitle("⚠ CHƯA XONG — còn: $buoc")
+            .setMessage("$ten\n\n" + tongKet.ifEmpty { "✖ $cau" } + "\n\nCài lại: app chỉ làm việc còn tồn, việc đã xong giữ nguyên.")
+            .setNegativeButton("Đóng", null)
+        if (loai == "sai_pass" || loai == "khoa")
+            b.setPositiveButton("Nhập lại user / mật khẩu") { _, _ -> hopUserPass(ma, stt, cau) { caiLai(ma, stt) } }
+        else b.setPositiveButton("Cài lại") { _, _ -> caiLai(ma, stt) }
+        b.show()
     }
 
     /** Gọi tên miền qua 4G như IOC: chụp ảnh từng cam + lấy luồng live, rồi mở màn hình sơ đồ. */

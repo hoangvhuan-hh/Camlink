@@ -289,6 +289,29 @@ def diem_gan(lat, lng):
     return [ma, k, da["ten"], da["diem"][k]["ten"], int(m), sat]
 
 
+def da_cai_xong(kq, dung):
+    """Điểm chỉ tính ĐÃ CÀI XONG khi lượt cài chạy trọn 6 bước (không dừng ở bước nào) và mọi cam đều đạt."""
+    return not dung and bool(kq.get("cam")) and all(c.get("ok") for c in kq["cam"])
+
+
+def buoc_dung():
+    """2.15.0 — lượt cài vừa rồi DỪNG ở bước nào (JSON {buoc, loai, cau, ...}) hoặc "" nếu chạy trọn. Màn hình dùng để hỏi nhập lại."""
+    return json.dumps(C.DUNG, ensure_ascii=False) if C.DUNG else ""
+
+
+def tom_tat_dung():
+    """Tổng kết lượt cài bị dừng cho hộp thoại: các bước đã xong ✔ và bước còn tồn ✖ kèm việc cần làm."""
+    dong = []
+    for b in C.KQ_CUOI.get("bao_cao") or []:
+        if b.get("ghi_chu"):
+            continue
+        dong.append(("✔ " if b.get("xong") else "✖ ") + (b.get("ngan") or b.get("viec", "")) + ("" if b.get("xong") else f" — {b.get('ly_do', '')}"))
+    cam = C.KQ_CUOI.get("cam") or []
+    if cam:
+        dong.append(f"Cam đã cài: {sum(1 for c in cam if c.get('ok'))}/{len(cam)}")
+    return "\n".join(dong)
+
+
 def chay(ma, stt, may_ip, gw, log):
     log = _cb(log)
     C.LOG_CB, C.GW = log, gw or None
@@ -314,8 +337,10 @@ def chay(ma, stt, may_ip, gw, log):
         r = da["diem"][stt].setdefault("rieng", {})
         r[loai + "_user"], r[loai + "_pw"] = kd[0], kd[1]
         log(f"✎ Điểm {stt}: {loai} vào được bằng mật khẩu mặc định của hệ thống (mật khẩu riêng của điểm không đúng) → đã sửa lại phần riêng của điểm (kiểm tra / sửa từ xa sau này dùng đúng mật khẩu đó).")
-    if any("ĐẠT" in l for l in C.NHAT_KY):
+    if C.KQ_CUOI.get("stt") == stt and da_cai_xong(C.KQ_CUOI, C.DUNG):      # trước đây: có chữ "ĐẠT" bất kỳ (kể cả "thử No-IP: ĐẠT") là coi đã cài
         da.setdefault("da_xong", {})[stt] = time.strftime("%d/%m %H:%M")
+    else:
+        (da.get("da_xong") or {}).pop(stt, None)
     if C.KQ_CUOI.get("stt") == stt:   # hồ sơ điểm: để sau này kiểm tra / sửa từ xa
         k = C.KQ_CUOI
         da.setdefault("ho_so", {})[stt] = {"luc": time.strftime("%d/%m/%Y %H:%M"), "wan": k.get("wan", ""),

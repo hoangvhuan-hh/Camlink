@@ -111,3 +111,5 @@ python3 tools/chay_test.py thu_hoiquy     # một bài
 - 03–04/12/2026 — Điểm 44 Tân Triều: app cài xong phần cam Oryza thật (khai báo, DDNS, HTTP 8080, IP .200) nhưng modem sai mật khẩu vẫn chạy tiếp, RTSP chỉ chờ 3 giây mà nhật ký vẫn ghi "✔ Cam 1 xong",
   và tôi kết luận vội "tên miền bị thiết bị khác dùng" — hỏi Google DNS sau đó thấy tên miền đã về đúng IP điểm (app kiểm quá sớm). Hai chuyến thật (Tà Lài 25/11, Tân Triều 03/12) đều kẹt đúng khâu đăng nhập modem.
   Đọc nhật ký thật + kiểm hiện trạng trước khi nói; lỗi bước nào dừng bước đó (quy tắc 9–16).
+- 04/12/2026 — 2.15.0 quy trình 6 bước: ban đầu tôi cho sai mật khẩu modem DỪNG trước khi cài cam; anh Huan chỉnh: modem sai thì báo ngay nhưng VẪN cài xong cam, cuối lượt tổng kết + hỏi nhập lại, lần cài lại chỉ làm việc còn tồn.
+  "Dừng ở bước lỗi" không có nghĩa bỏ dở việc làm được: việc nào không phụ thuộc bước hỏng thì làm cho xong, rồi chỉ chừa lại đúng phần tồn. Kèm: điểm chỉ "đã cài" khi chạy trọn và mọi cam đạt (chữ "ĐẠT" trong nhật ký không phải bằng chứng).

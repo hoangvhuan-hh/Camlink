@@ -155,6 +155,7 @@ C.thu_muc_ra = lambda: RA
 C.tu_thu_mau = lambda *a: None
 C.upnp_tim = lambda: None                      # modem VNPT AX3000 thật: UPnP tắt
 C.pass_modem_yeu = lambda u, p: False
+C.hoi_ip_ngoai = lambda: ""                    # bài thử không gọi Internet thật
 os.environ["CAMLINK_MAY"] = "127.0.7.9"; C.GW = GW
 C.PHU_LY.clear(); C.PHU_LY["1"] = {"ten": "Điểm thử", "domain": "diem-thu.ddns.net", "u": "ddnsuser", "p": "ddnspass", "so": 2}
 nk, PT = [], []
@@ -187,7 +188,7 @@ kt("L1: modem có đủ 4 luật mở port cam đúng IP", [x for x in luat_mode
 # 2.13.0 (anh Huan 27/11): lúc cài app tự mở CỬA VÀO MODEM TỪ XA bằng tài khoản modem đã nhập — UPnP tắt thì qua trang modem
 kt("L1: app mở cửa vào modem từ xa: luật 8098 → chính modem, cổng web 80 của modem", any(x.startswith("camlink_modem|8098|8098|TCP|80|80|" + GW + "|") for x in Modem.nat) and k["web_modem"] == 8098 and k["modem_kieu"] == "vnpt_ax3000", Modem.nat)
 kt("L1: ghi lại cả IP WAN trên modem và IP nhìn từ ngoài (chỉ ghi, không bắt trùng)", "wan_modem" in k and "ip_ngoai" in k and not any("xin IP public" in l for l in nk))
-kt("L1: modem chỉ nhận 1 lần đăng nhập (không thử thừa)", Modem.lan == 1)
+kt("L1: modem nhận đúng 2 lần đăng nhập — kiểm ở bước 2, vào lại mở port ở bước 5 (quy trình 6 bước 04/12), không thử thừa", Modem.lan == 2)
 kt("L1: % tiến độ tăng dần 5 → 92, đủ mốc quét / từng cam / modem / kiểm tra, không lẫn vào nhật ký",
    PT == sorted(PT) and PT[0] == 5 and PT[-1] == 92 and len(PT) >= 12 and not any("TIEN_DO" in str(l) for l in C.NHAT_KY))
 kt("L1: báo cáo từng việc: tất cả ĐÃ HOÀN TẤT", k.get("viec_con") == [] and len(k["bao_cao"]) == 6 and all(b["xong"] for b in k["bao_cao"]) and k["bao_cao"][-1]["ngan"] == "Sửa modem từ xa")
@@ -199,19 +200,20 @@ kt("L2: 2 cam báo 'đã đúng sẵn — giữ nguyên'", sum("đã đúng sẵ
 kt("L2: modem vẫn đúng 4 luật cam + 1 cửa modem (không thêm trùng), không còn việc tay", len(Modem.nat) == 5 and k.get("viec_con") == [])
 kt("L2: việc đã xong không làm lại — DDNS trên cam 1 chỉ ghi đúng 1 lần (ở lượt 1)", c1.ddns_ghi == 1 and any("DDNS đã đúng sẵn" in c["ghi"] for c in k["cam"]))
 
-# ---------- Lượt 3: cam 2 bị đặt mật khẩu LẠ + modem mật khẩu LẠ → cam 1 vẫn xong, báo đúng 2 việc còn lại
+# ---------- Lượt 3 (quy trình 6 bước, anh Huan chốt 04/12): modem mật khẩu LẠ → báo, VẪN giữ / cài cam, cuối lượt hỏi nhập lại;
+#            modem đúng nhưng cam 2 mật khẩu LẠ → DỪNG ở bước 3, chưa cấu hình cam nào, chưa thêm luật modem
 del nk[:]; Modem.lan, Modem.pw, Modem.nat = 0, "TemModem#99", []
+C.chay("1", "admin", HE_THONG, "admin", HE_THONG); k = C.KQ_CUOI
+kt("L3a: modem sai mật khẩu → chỉ thử mật khẩu hệ thống (không đoán), modem không khoá, cuối lượt dừng ở modem",
+   C.DUNG.get("buoc") == "modem" and C.DUNG.get("loai") == "sai_pass" and Modem.lan == 1 and not Modem.khoa)
+kt("L3a: 2 cam vẫn đạt; tổng kết chỉ 1 việc ✖ là đăng nhập modem; chưa thêm luật",
+   len(k["cam"]) == 2 and all(c["ok"] for c in k["cam"]) and [b["ngan"] for b in k["bao_cao"] if not b["xong"]] == ["Đăng nhập modem"] and not Modem.nat)
+del nk[:]; Modem.lan, Modem.pw, Modem.sai = 0, HE_THONG, 0
 c2.pw["admin"] = "MatKhauLa!1"
 C.chay("1", "admin", HE_THONG, "admin", HE_THONG); k = C.KQ_CUOI
-vc = k.get("viec_con") or []
-kt("L3: cam 1 vẫn được xử lý xong dù cam 2 và modem hỏng", len(k["cam"]) == 1 and k["cam"][0]["ok"])
-kt("L3: cam 2 — đã thử cả mật khẩu hệ thống lẫn xuất xưởng rồi mới kết luận", any("mật khẩu cam đã lưu ✖" in l and "mật khẩu xuất xưởng ✖" in l for l in nk))
-kt("L3: modem — chưa được cấp mật khẩu xuất xưởng nên chỉ thử mật khẩu hệ thống (không đoán), không làm modem khoá", Modem.lan == 1 and not Modem.khoa)
-bc = {b["viec"].split(":")[0].split(" (")[0]: b for b in k["bao_cao"]}
-kt("L3: báo cáo từng việc — cam 1 + DDNS hoàn tất; cam 2, đăng nhập modem, mở port, cửa sửa modem từ xa CHƯA kèm lý do",
-   bc["Cam 1"]["xong"] and not bc["Đăng nhập trang quản trị modem"]["xong"] and bc["Đăng nhập trang quản trị modem"]["ly_do"]
-   and sum(1 for b in k["bao_cao"] if not b["xong"] and b["ly_do"]) == 4 and not k["web_modem"])
-kt("L3: báo đúng 2 việc còn phải làm tay (cam 2 + mở port modem, kèm bảng port)", len(vc) == 2 and any("127.0.7.201" in v for v in vc) and any("MỞ PORT TRÊN MODEM" in v and "8080 → 127.0.7.200" in v for v in vc))
+kt("L3b: cam 2 sai mật khẩu → dừng ở bước cam, đúng cam 127.0.7.201; đã thử cả mật khẩu hệ thống lẫn xuất xưởng",
+   C.DUNG.get("buoc") == "cam" and C.DUNG.get("ip") == "127.0.7.201" and any("mật khẩu cam đã lưu ✖" in l and "mật khẩu xuất xưởng ✖" in l for l in nk))
+kt("L3b: chưa thêm luật modem nào, nhật ký có đủ ✔ bước 1, 2", not Modem.nat and any("✔ Bước 1/6" in l for l in nk) and any("✔ Bước 2/6" in l for l in nk))
 
 # ---------- Lượt 4: Huan cấp mật khẩu xuất xưởng của modem (nạp vào bảng) → modem còn xuất xưởng thì vào bằng khoá thứ 2, mở đủ port
 import camlink_modem as M
@@ -219,7 +221,7 @@ M.XUAT_XUONG_DA_BIET["vnpt_ax3000"] = [("admin", "XuatXuong#1")]
 del nk[:]; Modem.lan, Modem.pw, Modem.nat, Modem.sai = 0, "XuatXuong#1", [], 0
 c2.pw["admin"] = HE_THONG
 C.chay("1", "admin", HE_THONG, "admin", HE_THONG); k = C.KQ_CUOI
-kt("L4: modem xuất xưởng (mật khẩu được cấp) → vào được ở lần thử thứ 2, mở đủ 4 luật cam + cửa modem", Modem.lan == 2 and len(Modem.nat) == 5)
+kt("L4: modem xuất xưởng (mật khẩu được cấp) → vào được ở lần thử thứ 2, bước 5 vào lại bằng đúng khoá đó, mở đủ 4 luật cam + cửa modem", Modem.lan == 3 and len(Modem.nat) == 5)
 kt("L4: 2 cam đạt, báo cáo: tất cả việc đã hoàn tất", len(k["cam"]) == 2 and all(c["ok"] for c in k["cam"]) and k.get("viec_con") == [] and all(b["xong"] for b in k["bao_cao"]))
 
 # ---------- Lượt 5: lần trước DỞ đúng một việc (DDNS trên cam 1 chưa nhập) → lần này chỉ làm việc đó, cam/port/modem giữ nguyên
@@ -229,4 +231,4 @@ C.chay("1", "admin", HE_THONG, "admin", HE_THONG); k = C.KQ_CUOI
 kt("L5: chỉ làm việc còn dở — DDNS được nhập lại đúng 1 lần", c1.ddns_ghi == 1 and c1.ddns["Enable"] == 1)
 kt("L5: việc đã xong giữ nguyên — 2 cam 'đã đúng sẵn', không thêm luật modem, báo cáo tất cả hoàn tất",
    sum("đã đúng sẵn (IP" in l for l in nk) == 2 and len(Modem.nat) == so_luat and all(b["xong"] for b in k["bao_cao"]))
-print(f"\n✓ 2.12.18 cài trọn chuỗi (cam UNV + modem VNPT AX3000 giả lập): {dat}/{dat} đạt")
+print(f"\n✓ 2.15.0 cài trọn chuỗi (cam UNV + modem VNPT AX3000 giả lập): {dat}/{dat} đạt")

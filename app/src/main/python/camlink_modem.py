@@ -445,6 +445,7 @@ def dong(m):
         pass
 
 
+KET = {}           # kết quả lượt chuan_bi gần nhất: {"kieu": "vnpt_ax3000"|"owrt"|"bcm"|"", "loai": ""|"sai"|"noi_khac"|"quyen"|"mang"|"la"|"chua_biet"|"khoa"}
 DA_THU = []        # nhãn các khoá đã thử ở lượt gần nhất (không chứa mật khẩu) — để báo "đã thử những gì"
 CHO_KHOA_TOI_DA = 2      # số lần chịu chờ modem hết khoá trong một lượt cài (mỗi lần ~3 phút)
 
@@ -482,20 +483,25 @@ def chuan_bi(gw, user, pw, log=print, yeu=None, them=None, cho=None):
     Thử hết chùm mới được nói "không vào được"; modem khoá đăng nhập thì CHỜ hết khoá rồi thử tiếp (cho(giây, câu) do nơi gọi đưa).
     yeu(user, pw) → True nếu mật khẩu hệ thống còn yếu (khi đó không đổi)."""
     del DA_THU[:]
+    KET.clear()
+    KET.update(kieu="", loai="chua_biet")
     ds = _chum(user, pw, them)
     ds_vnpt, ds_owrt = _chum(user, pw, them, XUAT_XUONG_DA_BIET["vnpt_ax3000"]), _chum(user, pw, them, XUAT_XUONG_DA_BIET["owrt"])
     cho = cho or (lambda giay, cau: _cho_mac_dinh(giay, cau, log))
     m = Bcm(gw, user, pw)
     if m.vao_duoc():
         log("   ✔ Đăng nhập trang quản trị modem bằng mật khẩu đã lưu")
+        KET.update(kieu="bcm", loai="")
         return m
     v = VnptLuci(gw, user, pw)
-    if v.nhan_ra():      # modem VNPT AX3000 GPON ONT: sai 3 lần modem khoá 3 phút → thử lần lượt, bị khoá thì chờ rồi thử tiếp
+    if v.nhan_ra():
+        KET.update(kieu="vnpt_ax3000", loai="sai")      # modem VNPT AX3000 GPON ONT: sai 3 lần modem khoá 3 phút → thử lần lượt, bị khoá thì chờ rồi thử tiếp
         lan_cho, i, da_sai, thu_lai = 0, 0, 0, False
         while i < len(ds_vnpt):
             u, p, nhan = ds_vnpt[i]
             v.user, v.pw = u, p
             if v.dang_nhap():
+                KET["loai"] = ""
                 DA_THU.append(nhan + " ✔")
                 log(f"   ✔ Đăng nhập modem VNPT AX3000 bằng user «{u}» và {nhan}" + (" (modem báo đây là lần đăng nhập đầu)" if v.lan_dau else ""))
                 if "xuất xưởng" in nhan:
@@ -503,6 +509,7 @@ def chuan_bi(gw, user, pw, log=print, yeu=None, them=None, cho=None):
                         "— vẫn mở port bình thường; đổi mật khẩu modem bằng tay, hoặc bấm 'Thu mẫu thiết bị' gửi Claude.")
                 return v
             if v.loai in ("noi_khac", "quyen", "mang", "la"):      # không phải chuyện sai mật khẩu → thử khoá khác cũng vô ích
+                KET.update(loai=v.loai, cau=v.buoc)
                 DA_THU.append(nhan + " (chưa thử được)")
                 log(f"   ✖ Modem VNPT AX3000: {v.buoc}.")
                 return None
@@ -521,6 +528,7 @@ def chuan_bi(gw, user, pw, log=print, yeu=None, them=None, cho=None):
                     if lan_cho >= CHO_KHOA_TOI_DA:
                         con = [n2 for _, _, n2 in ds_vnpt[i + 1:]]
                         log(f"   ✖ Modem VNPT AX3000 khoá đăng nhập liên tục. Chưa thử được: {', '.join(con)}.")
+                        KET["loai"] = "khoa"
                         DA_THU.extend(n2 + " (chưa thử được)" for n2 in con)
                         return None
                     lan_cho += 1
@@ -531,9 +539,11 @@ def chuan_bi(gw, user, pw, log=print, yeu=None, them=None, cho=None):
         return None
     o = Owrt(gw, user, pw)
     if o.nhan_ra():      # modem nền OpenWrt/LuCI: thử lần lượt tối đa 3 khoá, không đổi mật khẩu
+        KET.update(kieu="owrt", loai="sai")
         for u, p, nhan in ds_owrt[:3]:
             o.user, o.pw = u, p
             if o.dang_nhap():
+                KET["loai"] = ""
                 DA_THU.append(nhan + " ✔")
                 log(f"   ✔ Đăng nhập modem (kiểu OpenWrt/LuCI) bằng user «{u}» và {nhan}")
                 return o
@@ -546,9 +556,11 @@ def chuan_bi(gw, user, pw, log=print, yeu=None, them=None, cho=None):
     except requests.RequestException:
         la_bcm = False
     if la_bcm:           # modem nền Broadcom (hỏi mật khẩu kiểu Basic): thử thêm tối đa 3 khoá dự phòng
+        KET.update(kieu="bcm", loai="sai")
         for u, p, nhan in [x for x in ds[1:] if "xuất xưởng" not in x[2]][:2]:
             m1 = Bcm(gw, u, p)
             if m1.vao_duoc():
+                KET["loai"] = ""
                 DA_THU.append(nhan + " ✔")
                 log(f"   ✔ Đăng nhập trang quản trị modem bằng user «{u}» và {nhan}")
                 return m1
@@ -559,6 +571,7 @@ def chuan_bi(gw, user, pw, log=print, yeu=None, them=None, cho=None):
         m0 = Bcm(gw, u0, p0)
         if not m0.vao_duoc():
             continue
+        KET.update(kieu="bcm", loai="")
         if yeu and yeu(user, pw):
             log("   ⚠ Modem còn mật khẩu xuất xưởng; mật khẩu modem đang lưu trong app còn yếu nên CHƯA đổi — nhập mật khẩu mạnh rồi chạy lại.")
             return m0

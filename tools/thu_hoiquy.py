@@ -22,6 +22,10 @@
 #   18 Quét từ xa / vẽ hồ sơ chậm (nối tiếp từng cam, QR vẽ vector) → song song hoá + QR PNG . thu_tocdo.py (so cũ/mới ≥5x, hồ sơ <1,6s)
 #   19 Gỡ tài khoản chỉ xem xemhoso lỡ tạo trên cam (go_tai_khoan_xem) . thu_goxem.py (tạo trên cam giả → gỡ → đọc lại hết sạch; cam tắt thì báo)
 #   20 Nút gỡ chạy im (không thấy tiến trình) → go_tien_do báo i/N % . thu_goxem.py (G6)
+#   21 Sai mật khẩu modem mà không báo ngay / chạy hết rồi gom ✖ (điểm 44 Tân Triều 03/12) . thu_buoc.py (B1, B2) + thu_caitron.py (L3a)
+#   22 RTSP chỉ chờ 3 giây sau đổi IP, không khởi động lại cam Oryza, vẫn ghi "✔ Cam 1 xong" (điểm 44) . thu_buoc.py (B4, B5, B6)
+#   23 Kiểm tên miền ngay sau khi nhập DDNS → cảnh báo sai "cần IP …" (điểm 44) . thu_buoc.py (B7)
+#   24 Chữ "thử No-IP: ĐẠT" trong nhật ký làm app tưởng điểm đã cài xong . thu_buoc.py (B8)
 import os, sys, json, shutil, tempfile, time, socket
 os.environ["CAMLINK_THU_NOI_BO"] = "1"
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/python"))
