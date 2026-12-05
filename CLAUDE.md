@@ -117,3 +117,5 @@ python3 tools/chay_test.py thu_hoiquy     # một bài
   Đi NGƯỢC từ thứ chắc chắn có tại hiện trường (GPS chỗ đứng) và tự làm giàu dữ liệu thiếu (tra bản đồ tên chỗ lúc nạp file, có kiểm độ lệch với ghim thật trước khi cho tự chọn); danh sách đưa người dùng tối đa 3 dòng có số mét.
 - 05/12/2026 — 2.15.2: tem 2 modem thật Tân Triều (iGate GW040-NSv2, XSW050-NS) in sẵn admin/admin, mà app để trống "mật khẩu xuất xưởng" của dòng này nên chỉ thử 1 khoá, và nhật ký gọi nhầm là "AX3000".
   Mật khẩu mặc định của hãng in ngay trên tem thiết bị là nguồn chính thức: xin ảnh tem / tự hỏi từ đầu cho mỗi dòng thiết bị gặp ở công trình; gọi thiết bị đúng tên in trên tem.
+- 05/12/2026 — 2.15.3: thêm 2 đời iGate mà tôi đổi luôn tên "AX3000" trong nhật ký thành "iGate" → anh Huan: AX3000 vẫn còn trong hệ thống, "không loại trừ, chỉ add thêm".
+  Bổ sung thiết bị mới là CỘNG vào cái đang có (tên, nhận diện, mật khẩu), không thay thế hay đổi tên cái cũ khi chưa được hỏi.

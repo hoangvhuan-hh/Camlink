@@ -302,8 +302,8 @@ C.chay("44", "admin", HE_THONG, "admin", HE_THONG)
 k = C.KQ_CUOI
 kt("B9: modem còn mật khẩu trên tem (admin/admin) → vào được, không dừng, mở đủ 2 luật cam",
    not dung() and k["cam"][0]["ok"] and sorted(int(x.split("|")[1]) for x in Modem.nat if "|8098|" not in x) == [554, 8080])
-kt("B9: chỉ thử đúng 2 khoá (đã lưu → trên tem), modem không khoá; nhật ký gọi đúng tên 'VNPT iGate', ghi rõ vào bằng mật khẩu trên tem",
-   Modem.lan <= 3 and not Modem.khoa and any("VNPT iGate" in l and "tem" in l and "✔" in l for l in nk) and not any("AX3000" in l for l in nk))
+kt("B9: chỉ thử đúng 2 khoá (đã lưu → trên tem), modem không khoá; nhật ký GIỮ tên AX3000 và thêm iGate ('VNPT AX3000 / iGate'), ghi rõ vào bằng mật khẩu trên tem",
+   Modem.lan <= 3 and not Modem.khoa and any("VNPT AX3000 / iGate" in l and "tem" in l and "✔" in l for l in nk))
 
 for c in CAM: c.tat()
 print(f"\n✓ Quy trình 6 bước (dừng đúng bước, RTSP, tên miền) theo nhật ký thật điểm 44: {dat}/{dat} đạt")
