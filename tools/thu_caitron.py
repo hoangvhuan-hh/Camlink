@@ -204,8 +204,8 @@ kt("L2: việc đã xong không làm lại — DDNS trên cam 1 chỉ ghi đúng
 #            modem đúng nhưng cam 2 mật khẩu LẠ → DỪNG ở bước 3, chưa cấu hình cam nào, chưa thêm luật modem
 del nk[:]; Modem.lan, Modem.pw, Modem.nat = 0, "TemModem#99", []
 C.chay("1", "admin", HE_THONG, "admin", HE_THONG); k = C.KQ_CUOI
-kt("L3a: modem sai mật khẩu → chỉ thử mật khẩu hệ thống (không đoán), modem không khoá, cuối lượt dừng ở modem",
-   C.DUNG.get("buoc") == "modem" and C.DUNG.get("loai") == "sai_pass" and Modem.lan == 1 and not Modem.khoa)
+kt("L3a: modem sai mật khẩu → chỉ thử 2 khoá: mật khẩu hệ thống + mật khẩu trên tem (không đoán), modem không khoá, cuối lượt dừng ở modem",
+   C.DUNG.get("buoc") == "modem" and C.DUNG.get("loai") == "sai_pass" and Modem.lan == 2 and not Modem.khoa)
 kt("L3a: 2 cam vẫn đạt; tổng kết chỉ 1 việc ✖ là đăng nhập modem; chưa thêm luật",
    len(k["cam"]) == 2 and all(c["ok"] for c in k["cam"]) and [b["ngan"] for b in k["bao_cao"] if not b["xong"]] == ["Đăng nhập modem"] and not Modem.nat)
 del nk[:]; Modem.lan, Modem.pw, Modem.sai = 0, HE_THONG, 0

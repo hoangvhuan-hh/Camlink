@@ -27,6 +27,7 @@
 #   23 Kiểm tên miền ngay sau khi nhập DDNS → cảnh báo sai "cần IP …" (điểm 44) . thu_buoc.py (B7)
 #   24 Chữ "thử No-IP: ĐẠT" trong nhật ký làm app tưởng điểm đã cài xong . thu_buoc.py (B8)
 #   25 Cài tự động mà điểm chưa có tên miền thì đứng yên, bắt thợ cuộn cả kho tên miền (tới 8 dòng "file không có toạ độ") . thu_chontm.py (T3–T8)
+#   26 Modem VNPT iGate còn mật khẩu in trên tem (admin/admin) mà app chỉ thử 1 khoá; nhật ký gọi nhầm "AX3000" . thu_buoc.py (B9)
 import os, sys, json, shutil, tempfile, time, socket
 os.environ["CAMLINK_THU_NOI_BO"] = "1"
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/python"))

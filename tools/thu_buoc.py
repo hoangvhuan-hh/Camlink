@@ -293,5 +293,17 @@ ten_mien = next((b for b in k.get("bao_cao", []) if b["ngan"] == "Tên miền DD
 kt("B7: chờ tên miền về đúng IP điểm rồi báo ✔, không in cảnh báo 'cần 14.161.93.131'",
    ten_mien.get("xong") and not any("⚠" in l and "cần 14.161.93.131" in l for l in nk) and any("tt-thu-2.ddns.net → 14.161.93.131" in l for l in nk))
 
+# ---------- B9 (05/12, ảnh tem 2 modem thật Tân Triều: iGate GW040-NSv2 + iGate XSW050-NS, tem in "Username: admin / Password: admin"):
+#            modem còn mật khẩu in trên tem → app vào được bằng khoá thứ 2 (mật khẩu trên tem), mở đủ port, không phải hỏi
+c1 = Cam("cam1", "127.0.8.181", HE_THONG)
+lam_moi(c1)
+Modem.pw = "admin"
+C.chay("44", "admin", HE_THONG, "admin", HE_THONG)
+k = C.KQ_CUOI
+kt("B9: modem còn mật khẩu trên tem (admin/admin) → vào được, không dừng, mở đủ 2 luật cam",
+   not dung() and k["cam"][0]["ok"] and sorted(int(x.split("|")[1]) for x in Modem.nat if "|8098|" not in x) == [554, 8080])
+kt("B9: chỉ thử đúng 2 khoá (đã lưu → trên tem), modem không khoá; nhật ký gọi đúng tên 'VNPT iGate', ghi rõ vào bằng mật khẩu trên tem",
+   Modem.lan <= 3 and not Modem.khoa and any("VNPT iGate" in l and "tem" in l and "✔" in l for l in nk) and not any("AX3000" in l for l in nk))
+
 for c in CAM: c.tat()
 print(f"\n✓ Quy trình 6 bước (dừng đúng bước, RTSP, tên miền) theo nhật ký thật điểm 44: {dat}/{dat} đạt")

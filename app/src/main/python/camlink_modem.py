@@ -452,7 +452,9 @@ CHO_KHOA_TOI_DA = 2      # số lần chịu chờ modem hết khoá trong một
 
 # Mật khẩu xuất xưởng theo DÒNG MODEM — CHỈ ghi khi nhà cung cấp / Huan đưa hoặc có tài liệu của hãng. KHÔNG đoán (Huan chốt 25/11).
 XUAT_XUONG_DA_BIET = {
-    "vnpt_ax3000": [],      # chưa được cấp → app chỉ thử mật khẩu hệ thống
+    # 05/12/2026 — tem 2 modem thật ở Tân Triều (iGate GW040-NSv2 FW GX40E5VN0T0201, iGate XSW050-NS FW X250E5VN0T0101)
+    # in "Default Settings: IP 192.168.1.1 · Username: admin · Password: admin" (giao diện login.js, trình VnptLuci)
+    "vnpt_ax3000": [("admin", "admin")],
     "owrt": [],
 }
 
@@ -460,7 +462,7 @@ XUAT_XUONG_DA_BIET = {
 def _chum(user, pw, them, xuat_xuong=None):
     """[(user, pass, nhãn)] theo thứ tự thử, bỏ trùng, bỏ rỗng."""
     ds, thay = [], set()
-    for u, p, nhan in [(user, pw, "mật khẩu modem đã lưu")] + list(them or []) + [(u0, p0, "mật khẩu xuất xưởng của modem") for u0, p0 in (xuat_xuong or [])]:
+    for u, p, nhan in [(user, pw, "mật khẩu modem đã lưu")] + list(them or []) + [(u0, p0, "mật khẩu trên tem modem (xuất xưởng)") for u0, p0 in (xuat_xuong or [])]:
         u = u or user or "admin"
         if p in (None, "") or (u, p) in thay:
             continue
@@ -503,7 +505,7 @@ def chuan_bi(gw, user, pw, log=print, yeu=None, them=None, cho=None):
             if v.dang_nhap():
                 KET["loai"] = ""
                 DA_THU.append(nhan + " ✔")
-                log(f"   ✔ Đăng nhập modem VNPT AX3000 bằng user «{u}» và {nhan}" + (" (modem báo đây là lần đăng nhập đầu)" if v.lan_dau else ""))
+                log(f"   ✔ Đăng nhập modem VNPT iGate bằng user «{u}» và {nhan}" + (" (modem báo đây là lần đăng nhập đầu)" if v.lan_dau else ""))
                 if "xuất xưởng" in nhan:
                     log("   ⚠ Modem còn mật khẩu XUẤT XƯỞNG. App chưa có mẫu trang đổi mật khẩu của modem này nên CHƯA tự đổi sang mật khẩu hệ thống "
                         "— vẫn mở port bình thường; đổi mật khẩu modem bằng tay, hoặc bấm 'Thu mẫu thiết bị' gửi Claude.")
@@ -511,7 +513,7 @@ def chuan_bi(gw, user, pw, log=print, yeu=None, them=None, cho=None):
             if v.loai in ("noi_khac", "quyen", "mang", "la"):      # không phải chuyện sai mật khẩu → thử khoá khác cũng vô ích
                 KET.update(loai=v.loai, cau=v.buoc)
                 DA_THU.append(nhan + " (chưa thử được)")
-                log(f"   ✖ Modem VNPT AX3000: {v.buoc}.")
+                log(f"   ✖ Modem VNPT iGate: {v.buoc}.")
                 return None
             if v.khoa_giay > 0 and da_sai == 0 and not thu_lai:
                 # ngay lần thử ĐẦU modem đã báo đang khoá (ai đó nhập sai trước) → lần thử này chưa chắc được xét: chờ hết khoá rồi thử LẠI đúng khoá này
@@ -527,14 +529,14 @@ def chuan_bi(gw, user, pw, log=print, yeu=None, them=None, cho=None):
                 if v.khoa_giay > 0:      # lần sai vừa rồi làm modem khoá → chờ hết khoá mới thử khoá kế
                     if lan_cho >= CHO_KHOA_TOI_DA:
                         con = [n2 for _, _, n2 in ds_vnpt[i + 1:]]
-                        log(f"   ✖ Modem VNPT AX3000 khoá đăng nhập liên tục. Chưa thử được: {', '.join(con)}.")
+                        log(f"   ✖ Modem VNPT iGate khoá đăng nhập liên tục. Chưa thử được: {', '.join(con)}.")
                         KET["loai"] = "khoa"
                         DA_THU.extend(n2 + " (chưa thử được)" for n2 in con)
                         return None
                     lan_cho += 1
                     cho(v.khoa_giay + 5, f"modem khoá đăng nhập {v.khoa_giay} giây — chờ hết khoá rồi thử {ds_vnpt[i + 1][2]}")
             i += 1
-        log(f"   ✖ Modem VNPT AX3000: đã thử HẾT {len(ds_vnpt)} khoá ({', '.join(DA_THU)}) đều không vào được "
+        log(f"   ✖ Modem VNPT iGate: đã thử HẾT {len(ds_vnpt)} khoá ({', '.join(DA_THU)}) đều không vào được "
             "→ Pass modem trong app chưa đúng với modem này: sửa lại cho đúng rồi cài lại.")
         return None
     o = Owrt(gw, user, pw)

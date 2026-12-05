@@ -520,7 +520,7 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
     ket = dict(camlink_modem.KET)
     modem_loi = None      # (loại, câu) — modem chưa vào được: BÁO NGAY nhưng vẫn cài cam (Huan 04/12 22:08), cuối lượt hỏi nhập lại
     if mdm0 is None:
-        kieu = {"vnpt_ax3000": "VNPT AX3000", "owrt": "OpenWrt", "bcm": "VNPT iGate"}.get(ket.get("kieu"), "")
+        kieu = {"vnpt_ax3000": "VNPT iGate (Wi-Fi 6)", "owrt": "OpenWrt", "bcm": "VNPT iGate"}.get(ket.get("kieu"), "")
         if ket.get("loai") == "sai":
             modem_loi = ("sai_pass", f"Sai user hoặc mật khẩu modem (modem {kieu} từ chối: {', '.join(camlink_modem.DA_THU)})")
         elif ket.get("loai") == "khoa":
@@ -1065,7 +1065,7 @@ def _thu_modem(z, thu_muc, goc, tk):
     cong = int(goc.rsplit(":", 1)[1]) if goc.count(":") > 1 else 80
     v = camlink_modem.VnptLuci(may, tk[0], tk[1], cong)
     if v.nhan_ra():      # ---- modem VNPT AX3000 GPON ONT
-        bc = {"kieu": "VNPT AX3000 (luci riêng)", "goc": v.goc}
+        bc = {"kieu": "VNPT iGate Wi-Fi 6 (luci riêng)", "goc": v.goc}
         bc["dang_nhap"] = v.dang_nhap()
         bc["buoc_ket"], bc["lan_dau"] = v.buoc, v.lan_dau
         ghi("vnpt_bao_cao.json", bc)
