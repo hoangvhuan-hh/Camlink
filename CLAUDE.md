@@ -121,3 +121,4 @@ python3 tools/chay_test.py thu_hoiquy     # một bài
   Bổ sung thiết bị mới là CỘNG vào cái đang có (tên, nhận diện, mật khẩu), không thay thế hay đổi tên cái cũ khi chưa được hỏi.
 - 06/12/2026 — 2.16.0 GĐ1 chiến lược toàn cầu: thiết bị là DỮ LIỆU (camlink_thietbi: nhận diện + mật khẩu tem + trình dùng chung), hồ sơ tải về chỉ nhận dữ liệu sạch; bản lên chợ (-Pkenh=cho) không tải lõi code; kiểm CGNAT ở bước 2.
   Lúc viết bài thử tôi đè mất tools/thu_hoso.py (bài của hồ sơ PDF) vì trùng tên — trước khi tạo file mới phải `ls` kiểm tên đã có chưa, nhất là tên chung kiểu "hoso".
+- 06/12/2026 — 2.17.0 GĐ2 modem đời lạ: bộ dò trang lần đầu bò theo action của form → tạo luật NAT rỗng trên modem giả. Bộ dò "như người" chỉ được ĐỌC (href/src), không bao giờ bấm action/đăng xuất/khởi động lại; hồ sơ thao tác chỉ lưu khi ĐỌC LẠI thấy luật thật, và thiết bị giả của bài dò chưa phải mẫu thật — phải thay bằng mẫu thu từ modem hiện trường.

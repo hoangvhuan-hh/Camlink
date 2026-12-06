@@ -594,4 +594,15 @@ def chuan_bi(gw, user, pw, log=print, yeu=None, them=None, cho=None):
         DA_THU.append("mật khẩu xuất xưởng ✔")
         return m0
     DA_THU.append("mật khẩu xuất xưởng ✖")
+    # 2.17.0 GĐ2 — không trình có sẵn nào nhận ra: hồ sơ thao tác trong kho → dò trang như người dùng → AI (nếu đã bật)
+    import camlink_dotrang as DOTRANG
+    try:
+        t, loai = DOTRANG.vao(gw, ds, log)
+    except Exception as e:
+        t, loai = None, "chua_biet"
+        log(f"   · dò trang modem lỗi: {str(e)[:80]}")
+    if t is not None:
+        KET.update(kieu="thao_tac", loai="", ten=t.hs.get("ten", ""), ho_so=t.hs.get("ma", ""))
+        return t
+    KET.update(kieu="thao_tac" if loai == "sai" else "", loai=loai)
     return None

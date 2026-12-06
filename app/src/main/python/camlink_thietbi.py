@@ -9,8 +9,20 @@ Hồ sơ tải về / AI sinh ra CHỈ được là dữ liệu: khoá lạ, ki�
 import json
 import os
 
-TRINH = {"vnpt_luci", "owrt", "bcm"}       # bộ trình có sẵn trong app (GĐ2 thêm trình dò trang / chạy hồ sơ thao tác)
-KHOA = {"ma", "ten", "dong", "may", "trinh", "khop", "mat_khau_tem", "nguon", "phan_mem", "chung", "phien_ban", "ghi_chu"}
+TRINH = {"vnpt_luci", "owrt", "bcm", "thao_tac"}       # bộ trình có sẵn trong app; "thao_tac" = chạy hồ sơ thao tác (GĐ2, camlink_dotrang)
+KHOA = {"ma", "ten", "dong", "may", "trinh", "khop", "mat_khau_tem", "nguon", "phan_mem", "chung", "phien_ban", "ghi_chu",
+        "dang_nhap", "them_nat", "doc_nat", "dang_xuat", "kiem_dang_nhap"}
+_KHOA_BUOC = {"lam", "duong", "du_lieu", "an_tu"}
+
+
+def _buoc_ok(b):
+    """Một bước của hồ sơ thao tác: chỉ get/post tới đường dẫn trong modem, các ô điền là chữ — không có code."""
+    if not isinstance(b, dict) or set(b) - _KHOA_BUOC or b.get("lam") not in ("get", "post"):
+        return False
+    if not isinstance(b.get("duong"), str) or not b["duong"].startswith("/") or ("an_tu" in b and not (isinstance(b["an_tu"], str) and b["an_tu"].startswith("/"))):
+        return False
+    d = b.get("du_lieu", {})
+    return isinstance(d, dict) and all(isinstance(k, str) and isinstance(v, str) and len(v) < 200 for k, v in d.items())
 
 _DONG_VNPT = "VNPT AX3000 / iGate"
 CO_SAN = {"phien_ban": 2, "modem": [
@@ -87,6 +99,15 @@ def hop_le(m):
         return False, "'chung' phải là đúng/sai"
     if "phien_ban" in m and not isinstance(m["phien_ban"], int):
         return False, "'phien_ban' phải là số"
+    for k in ("dang_nhap", "them_nat", "dang_xuat"):
+        if k in m and not (isinstance(m[k], list) and all(_buoc_ok(b) for b in m[k])):
+            return False, f"'{k}' có bước không hợp lệ (chỉ được get/post tới đường dẫn trong modem)"
+    if "doc_nat" in m and not (isinstance(m["doc_nat"], dict) and set(m["doc_nat"]) == {"duong"} and str(m["doc_nat"]["duong"]).startswith("/")):
+        return False, "'doc_nat' phải là {duong: '/…'}"
+    if "kiem_dang_nhap" in m and not (isinstance(m["kiem_dang_nhap"], str) and m["kiem_dang_nhap"].startswith("/")):
+        return False, "'kiem_dang_nhap' phải là đường dẫn"
+    if m.get("trinh") == "thao_tac" and not (m.get("dang_nhap") and m.get("khop")):
+        return False, "hồ sơ thao tác phải có cách đăng nhập và chữ nhận diện"
     return True, ""
 
 
@@ -108,7 +129,7 @@ def nhan_dien(trinh, trang):
     if khop:
         return max(khop, key=lambda x: x[0])[1]
     chung = [m for m in ds if m.get("chung")]
-    return chung[0] if chung else (ds[0] if ds else None)
+    return chung[0] if chung else None      # trình không có hồ sơ chung (vd thao_tac) → phải khớp chữ mới nhận
 
 
 def ten_hien(m):

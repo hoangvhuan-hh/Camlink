@@ -31,6 +31,8 @@
 #   27 Mật khẩu tem / tên đời modem viết cứng trong code → thêm đời mới phải ra bản mới; hồ sơ tải về có thể mang code . thu_thietbi.py (H1–H5)
 #   28 App tự tải / nạp lõi code Python qua mạng — trái luật Google Play & Apple 2.5.2 cho bản lên chợ . thu_thietbi.py (H6)
 #   29 Nhà mạng dùng IP chung (CGNAT) mà app vẫn đi mở port vô ích . thu_buoc.py (B10, B11)
+#   30 Modem đời lạ (không có trong kho) → app đứng ở bước 2, không tự tìm được trang đăng nhập / mở port . thu_dotrang.py (D1–D7)
+#   31 Máy chủ AI chuyển nguyên bước nguy hiểm (reboot, xoá…) về app . thu_maychu_ai.py (A1–A6)
 import os, sys, json, shutil, tempfile, time, socket
 os.environ["CAMLINK_THU_NOI_BO"] = "1"
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/python"))
