@@ -322,6 +322,10 @@ kt("B10: phát hiện IP chung (CGNAT) ngay bước 2, trước khi quét cam", 
 kt("B10: vẫn cài xong cam; KHÔNG thêm luật port nào (cả trang modem lẫn UPnP)", k["cam"][0]["ok"] and not Modem.nat and "AddPortMapping" not in GOI)
 kt("B10: cuối lượt dừng ở modem loại 'cgnat', câu báo nêu 2 IP và cách xem từ xa (mã P2P của cam)", d.get("loai") == "cgnat" and "100.64.12.5" in d.get("cau", "")
    and "14.161.93.131" in d.get("cau", "") and "P2P" in d.get("cau", ""))
+# B12 (GĐ3 2.17.0): câu báo nói "mã P2P ghi trong hồ sơ điểm" thì kết quả PHẢI mang hãng + số serial thật đọc từ cam (ONVIF), và câu báo nêu luôn mã đó
+_sr = "S1"      # cam giả (dựng theo Oryza thật) trả SerialNumber S1
+kt("B12: IP chung → mỗi cam trong kết quả có hãng + serial đọc từ cam, câu báo nêu đúng serial", k["cam"][0].get("serial") == _sr
+   and k["cam"][0].get("hang") == "Oryza Systems" and "serial S1" in d.get("cau", ""))
 # B11: IP WAN công cộng trùng IP nhìn từ ngoài → KHÔNG phải CGNAT, chạy bình thường
 GOI.clear()
 C.upnp_goi = lambda igd, hd, ts: (GOI.append(hd), (200, "<NewExternalIPAddress>14.161.93.131</NewExternalIPAddress>" if hd == "GetExternalIPAddress" else "ok"))[1]

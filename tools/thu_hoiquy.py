@@ -33,6 +33,7 @@
 #   29 Nhà mạng dùng IP chung (CGNAT) mà app vẫn đi mở port vô ích . thu_buoc.py (B10, B11)
 #   30 Modem đời lạ (không có trong kho) → app đứng ở bước 2, không tự tìm được trang đăng nhập / mở port . thu_dotrang.py (D1–D7)
 #   31 Máy chủ AI chuyển nguyên bước nguy hiểm (reboot, xoá…) về app . thu_maychu_ai.py (A1–A6)
+#   32 Báo IP chung (CGNAT) nói "mã P2P ghi trong hồ sơ" mà kết quả không hề mang hãng/serial cam . thu_buoc.py (B12)
 import os, sys, json, shutil, tempfile, time, socket
 os.environ["CAMLINK_THU_NOI_BO"] = "1"
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/python"))

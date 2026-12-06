@@ -498,7 +498,7 @@ def _dung(stt, d, gw, buoc, loai, cau, xong=(), cam=(), luat=(), **them):
     KQ_CUOI = {"stt": stt, "ten": d["ten"], "domain": d["domain"], "gw": gw, "wan": "", "wan_modem": "", "ip_ngoai": "", "web_modem": 0,
                "modem_kieu": "", "sua_tu_xa": {}, "upnp": False, "luat": [{"ten": t, "port": p, "ip": ip} for t, p, ip in luat], "viec_con": [cau], "bao_cao": bao_cao, "dung": dict(DUNG),
                "cam": [{"so": k["so"], "ip": k["ip"], "http": k["http"], "rtsp": k["rtsp"], "model": k.get("model", ""),
-                        "mac": k.get("mac", ""), "ok": bool(k.get("ok")), "ghi": "; ".join(k["ghi"])} for k in cam]}
+                        "hang": k.get("hang", ""), "serial": k.get("serial", ""), "mac": k.get("mac", ""), "ok": bool(k.get("ok")), "ghi": "; ".join(k["ghi"])} for k in cam]}
     _ghi_nhat_ky(stt)
     return None
 
@@ -709,7 +709,7 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
         td0, td1 = 20 + 55 * i / max(1, len(cams)), 55 / max(1, len(cams))      # mỗi cam chiếm đều khoảng 20–75%
         tien_do(td0)
         log(f"-- Cam {i + 1}: {ip}:{port} → {ip_moi}  HTTP {http}  RTSP {rtsp}")
-        kq = {"so": i + 1, "ip": ip_moi, "http": http, "rtsp": rtsp, "model": tt["model"], "ghi": []}
+        kq = {"so": i + 1, "ip": ip_moi, "http": http, "rtsp": rtsp, "model": tt["model"], "hang": tt.get("hang", ""), "serial": tt.get("serial", ""), "ghi": []}
         try:
             token, mac = ov.token_mang()
             kq["mac"] = mac
@@ -851,7 +851,9 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
             log(f"   · Trang quản trị modem: {str(e)[:80]}")
     if la_cgnat:
         return _dung(stt, d, gw, "modem", "cgnat", f"Nhà mạng đang dùng IP chung (IP WAN modem {wan0}, IP nhìn từ ngoài {ngoai0 or '?'}) — mở port không có tác dụng. "
-                     "Cam đã cài xong; xem từ xa bằng mã P2P của cam (ghi trong hồ sơ điểm) hoặc xin nhà mạng cấp IP riêng rồi cài lại",
+                     "Cam đã cài xong; xem từ xa qua P2P (app của hãng cam) bằng mã thiết bị: "
+                     + ("; ".join(f"Cam {k['so']} {k.get('hang', '')} serial {k.get('serial') or '?'}" for k in ket_qua) or "chưa đọc được")
+                     + " — hoặc xin nhà mạng cấp IP riêng rồi cài lại",
                      xong, cam=ket_qua, luat=luat)
     tien_do(80)
     log("   dò UPnP trên modem …")
