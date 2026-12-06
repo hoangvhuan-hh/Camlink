@@ -1,0 +1,73 @@
+200
+{'Connection': 'Keep-Alive', 'Keep-Alive': 'timeout=300', 'ETag': '"f67-c3b-617520ef"', 'Last-Modified': 'Sun, 24 Oct 2021 09:01:35 GMT', 'Date': 'Wed, 25 Nov 2026 01:49:43 GMT', 'Content-Type': 'text/html', 'Content-Length': '3131'}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Login</title>
+    <link rel="stylesheet" href="bootstrap.css">
+    <link rel="stylesheet" href="login.css">
+    <link rel="icon" href="icon-vnpt.png" type="image/x-icon">
+    <script src="jquery.min.js"></script>
+    <script src="login.js"></script>
+</head>
+<body>
+    <div class="container-header">
+        <div id="header" class="d-flex justify-content-between">
+            <div id="banner" class="d-flex justify-content-between">
+                <img class="logo" src="logo-vnpt.png">
+                <div class="multi_lang" lang="name_device">
+                    <p>AX3000 Wireless Dual-Band GPON ONT</p>
+                </div>
+            </div>
+            <div id="language" class="d-flex justify-content-between">
+                <p class="multi_lang" lang="language">Language</p>
+                <div id="lang_vn" class="lang_img header_img lang_vn_img"></div>
+                <div id="lang_en" class="lang_img header_img lang_vn_img"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="container-login">
+        <div id="container-login-main" class="d-flex justify-content-between">
+            <div id="container-login-left">
+                <div class="d-flex justify-content-center">
+                    <img src="login.png">
+                </div>
+            </div>
+            <div id="container-login-right">
+                <div id="sign-in">
+                    <div class="d-flex justify-content-center">
+                        <h3 id="sign-in-header" class="multi_lang" lang="sign_in">Sign In</h3>
+                    </div>
+                    <div class="input-group form-group">
+                        <div class="input-group-prepend">
+                            <span class="input-group-text">
+                                <img src="icon-account.png">
+                            </span>
+                        </div>
+                        <input id="user" name="user" type="text" class="form-control" placeholder="username">          
+                    </div>
+                    <div class="input-group form-group">
+                        <div class="input-group-prepend">
+                            <span class="input-group-text">
+                                <img src="icon_password.png">
+                            </span>
+                        </div>
+                        <input id="pass" name="pass" type="password" class="form-control" placeholder="password" autocomplete="off">
+                    </div>
+                    <div class="form-group d-flex justify-content-center">
+                        <button id="submit-login" class="btn multi_lang" lang="login">Login</button>
+                    </div>
+                    <div id="status">
+                        <br>
+                        <p id="exceed_pass" class="multi_lang_print" lang="exceed_pass"></p>
+                        <p id="exceed_pass_time" class="multi_lang_print" lang="exceed_pass_time"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

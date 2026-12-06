@@ -28,6 +28,9 @@
 #   24 Chữ "thử No-IP: ĐẠT" trong nhật ký làm app tưởng điểm đã cài xong . thu_buoc.py (B8)
 #   25 Cài tự động mà điểm chưa có tên miền thì đứng yên, bắt thợ cuộn cả kho tên miền (tới 8 dòng "file không có toạ độ") . thu_chontm.py (T3–T8)
 #   26 Modem VNPT iGate còn mật khẩu in trên tem (admin/admin) mà app chỉ thử 1 khoá; nhật ký gọi nhầm "AX3000" . thu_buoc.py (B9)
+#   27 Mật khẩu tem / tên đời modem viết cứng trong code → thêm đời mới phải ra bản mới; hồ sơ tải về có thể mang code . thu_thietbi.py (H1–H5)
+#   28 App tự tải / nạp lõi code Python qua mạng — trái luật Google Play & Apple 2.5.2 cho bản lên chợ . thu_thietbi.py (H6)
+#   29 Nhà mạng dùng IP chung (CGNAT) mà app vẫn đi mở port vô ích . thu_buoc.py (B10, B11)
 import os, sys, json, shutil, tempfile, time, socket
 os.environ["CAMLINK_THU_NOI_BO"] = "1"
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/python"))

@@ -467,6 +467,16 @@ TEN_BUOC = {"modem": "bước 2/6 · đăng nhập modem", "cam": "bước 3/6 �
 NGAN_BUOC = {"modem": "Đăng nhập modem", "cam": "Đăng nhập cam", "cau_hinh": "Cấu hình cam", "mo_port": "Mở port modem"}
 
 
+def _ip_chung(ip):
+    """IP không dùng được để mở port từ ngoài: dải nội bộ (RFC 1918) hoặc dải dùng chung của nhà mạng 100.64.0.0/10 (RFC 6598)."""
+    import ipaddress
+    try:
+        a = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    return a.is_private or a in ipaddress.ip_network("100.64.0.0/10")
+
+
 def _ghi_nhat_ky(stt):
     try:
         f = os.path.join(thu_muc_ra(), f"camlink_diem{stt}_{time.strftime('%H%M')}.txt")
@@ -520,7 +530,7 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
     ket = dict(camlink_modem.KET)
     modem_loi = None      # (loại, câu) — modem chưa vào được: BÁO NGAY nhưng vẫn cài cam (Huan 04/12 22:08), cuối lượt hỏi nhập lại
     if mdm0 is None:
-        kieu = {"vnpt_ax3000": "VNPT AX3000 / iGate", "owrt": "OpenWrt", "bcm": "VNPT iGate"}.get(ket.get("kieu"), "")
+        kieu = ket.get("ten") or {"vnpt_ax3000": "VNPT AX3000 / iGate", "owrt": "OpenWrt", "bcm": "VNPT iGate"}.get(ket.get("kieu"), "")
         if ket.get("loai") == "sai":
             modem_loi = ("sai_pass", f"Sai user hoặc mật khẩu modem (modem {kieu} từ chối: {', '.join(camlink_modem.DA_THU)})")
         elif ket.get("loai") == "khoa":
@@ -545,6 +555,22 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
         log("✔ Bước 2/6 · Đăng nhập modem: đúng user / mật khẩu")
     if not modem_loi:
         xong.append("Đăng nhập modem")
+    # 2.16.0 — IP CHUNG (CGNAT): IP WAN modem (qua UPnP) thuộc dải nội bộ / 100.64.0.0/10, hoặc khác IP nhìn từ ngoài → mở port vô ích
+    la_cgnat, wan0, ngoai0 = False, "", ""
+    igd_kt = igd0 or upnp_tim()
+    if igd_kt:
+        try:
+            _, t0 = upnp_goi(igd_kt, "GetExternalIPAddress", {})
+            m0 = re.search(r"<NewExternalIPAddress>\s*([\d.]+)\s*<", t0 or "")
+            wan0 = m0.group(1) if m0 else ""
+        except Exception:
+            wan0 = ""
+    if wan0:
+        ngoai0 = hoi_ip_ngoai()
+        la_cgnat = _ip_chung(wan0) or bool(ngoai0 and wan0 != ngoai0)
+    if la_cgnat:
+        log(f"⚠ Bước 2/6 · Nhà mạng đang dùng IP chung (CGNAT): IP WAN modem {wan0} ≠ IP nhìn từ ngoài {ngoai0 or '(chưa hỏi được)'} "
+            "→ mở port không có tác dụng; app vẫn cài cam, bỏ bước mở port")
     tien_do(10)
     log("-- Bước 3/6 · Đăng nhập cam")
     if ds_ip:
@@ -823,6 +849,10 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
             mdm = camlink_modem.chuan_bi(gw, modem_user, modem_pw, log, pass_modem_yeu, [], cho_khoa)
         except Exception as e:
             log(f"   · Trang quản trị modem: {str(e)[:80]}")
+    if la_cgnat:
+        return _dung(stt, d, gw, "modem", "cgnat", f"Nhà mạng đang dùng IP chung (IP WAN modem {wan0}, IP nhìn từ ngoài {ngoai0 or '?'}) — mở port không có tác dụng. "
+                     "Cam đã cài xong; xem từ xa bằng mã P2P của cam (ghi trong hồ sơ điểm) hoặc xin nhà mạng cấp IP riêng rồi cài lại",
+                     xong, cam=ket_qua, luat=luat)
     tien_do(80)
     log("   dò UPnP trên modem …")
     igd = igd0 or upnp_tim()

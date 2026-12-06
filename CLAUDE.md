@@ -119,3 +119,5 @@ python3 tools/chay_test.py thu_hoiquy     # một bài
   Mật khẩu mặc định của hãng in ngay trên tem thiết bị là nguồn chính thức: xin ảnh tem / tự hỏi từ đầu cho mỗi dòng thiết bị gặp ở công trình; gọi thiết bị đúng tên in trên tem.
 - 05/12/2026 — 2.15.3: thêm 2 đời iGate mà tôi đổi luôn tên "AX3000" trong nhật ký thành "iGate" → anh Huan: AX3000 vẫn còn trong hệ thống, "không loại trừ, chỉ add thêm".
   Bổ sung thiết bị mới là CỘNG vào cái đang có (tên, nhận diện, mật khẩu), không thay thế hay đổi tên cái cũ khi chưa được hỏi.
+- 06/12/2026 — 2.16.0 GĐ1 chiến lược toàn cầu: thiết bị là DỮ LIỆU (camlink_thietbi: nhận diện + mật khẩu tem + trình dùng chung), hồ sơ tải về chỉ nhận dữ liệu sạch; bản lên chợ (-Pkenh=cho) không tải lõi code; kiểm CGNAT ở bước 2.
+  Lúc viết bài thử tôi đè mất tools/thu_hoso.py (bài của hồ sơ PDF) vì trùng tên — trước khi tạo file mới phải `ls` kiểm tên đã có chưa, nhất là tên chung kiểu "hoso".

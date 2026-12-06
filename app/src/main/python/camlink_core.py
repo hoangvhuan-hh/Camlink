@@ -1215,9 +1215,29 @@ def phien_ban_loi():
     return PHIEN_BAN_LOI
 
 
+KENH = "noibo"      # 2.16.0: "cho" = bản phát hành trên CH Play / App Store → không tải / nạp lõi code qua mạng
+
+
+def dat_kenh(k):
+    global KENH
+    KENH = "cho" if str(k) == "cho" else "noibo"
+
+
+def nap_ho_so(du_lieu_json):
+    """Nạp hồ sơ thiết bị (DỮ LIỆU — được phép cả ở bản trên chợ). Trả {nhan, bo, ly_do}."""
+    import camlink_thietbi as TB
+    try:
+        d = json.loads(du_lieu_json)
+    except ValueError as e:
+        return json.dumps({"nhan": 0, "bo": 0, "ly_do": [f"không đọc được: {e}"]}, ensure_ascii=False)
+    return json.dumps(TB.nap(d), ensure_ascii=False)
+
+
 def nap_cap_nhat_zip(duong_zip):
     """Nạp gói cập nhật: .zip HOẶC gói một tệp .camlink (JSON, không bị điện thoại tự giải nén) → áp dụng khi mở lại app."""
     import base64, hashlib, zipfile
+    if KENH == "cho":
+        raise RuntimeError("Bản trên chợ (CH Play / App Store) chỉ cập nhật qua chợ — không nạp gói lõi.")
 
     def _moi_hon(pb):
         a = [int(x) for x in re.findall(r"\d+", str(pb))]
@@ -1273,6 +1293,9 @@ def kiem_cap_nhat(url_goc, phien_ban_apk_code):
     """Hỏi kênh cập nhật: có lõi mới (tải vài trăm KB) hay APK mới (chỉ khi phần Android đổi)."""
     import hashlib
     import requests
+    if KENH == "cho":
+        return json.dumps({"loi_moi": None, "apk_moi": None, "ghi_chu": "Bản trên chợ cập nhật qua CH Play / App Store, không tải lõi qua mạng."},
+                          ensure_ascii=False)
     url_goc = KENH_CAP_NHAT or url_goc
     try:
         r = requests.get(url_goc.rstrip("/") + "/phien_ban.json", timeout=15, headers={"Accept": "application/json"})

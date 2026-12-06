@@ -49,7 +49,8 @@ object Loi {
         val py = Python.getInstance()
         val th = File(app.filesDir, "capnhat")
         val mf = File(th, "manifest.json")
-        if (mf.exists()) {
+        if (BuildConfig.KENH == "cho") th.deleteRecursively()      // bản trên chợ: không bao giờ chạy lõi tải về
+        else if (mf.exists()) {
             // Chỉ dùng lõi cập nhật đè khi nó MỚI HƠN lõi trong APK; APK mới hơn thì bỏ thư mục capnhat cũ
             val pbApk = try { py.getModule("camlink_phien_ban")["PHIEN_BAN"].toString() } catch (_: Exception) { "0" }
             val pbCapNhat = try { org.json.JSONObject(mf.readText()).optString("phien_ban", "0") } catch (_: Exception) { "0" }
@@ -57,6 +58,7 @@ object Loi {
             else th.deleteRecursively()
         }
         py.getModule("camlink_core").callAttr("khoi_tao", app.filesDir.absolutePath)
+        py.getModule("camlink_core").callAttr("dat_kenh", BuildConfig.KENH)
         xong = true
     }
 

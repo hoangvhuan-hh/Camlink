@@ -1384,6 +1384,11 @@ class MainActivity : Activity() {
     private val kenhCapNhat = "https://raw.githubusercontent.com/hoangvhuan-hh/camlink-capnhat/main"
 
     private fun capNhat() {
+        if (BuildConfig.KENH == "cho") {      // 2.16.0: bản trên chợ chỉ cập nhật qua CH Play / App Store
+            AlertDialog.Builder(this).setTitle("Cập nhật CamLink").setMessage("Bản này cập nhật qua cửa hàng ứng dụng (CH Play / App Store).")
+                .setPositiveButton("Đóng", null).show()
+            return
+        }
         AlertDialog.Builder(this).setTitle("Cập nhật CamLink")
             .setMessage("• Tự động: tải phần logic mới (vài trăm KB) từ kênh cập nhật; chỉ tải APK khi phần Android thay đổi.\n• Từ file: nạp gói .zip Claude gửi (vài trăm KB).")
             .setPositiveButton("Tự động") { _, _ ->

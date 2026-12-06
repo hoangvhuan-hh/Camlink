@@ -217,7 +217,9 @@ kt("L3b: chưa thêm luật modem nào, nhật ký có đủ ✔ bước 1, 2", 
 
 # ---------- Lượt 4: Huan cấp mật khẩu xuất xưởng của modem (nạp vào bảng) → modem còn xuất xưởng thì vào bằng khoá thứ 2, mở đủ port
 import camlink_modem as M
-M.XUAT_XUONG_DA_BIET["vnpt_ax3000"] = [("admin", "XuatXuong#1")]
+import camlink_thietbi as TB      # 2.16.0: mật khẩu xuất xưởng được cấp = NẠP HỒ SƠ (dữ liệu), không sửa code
+TB.nap({"phien_ban": 99, "modem": [{"ma": "vnpt_ax3000", "ten": "VNPT AX3000", "dong": "VNPT AX3000 / iGate", "trinh": "vnpt_luci",
+                                    "khop": ["AX3000"], "mat_khau_tem": [["admin", "XuatXuong#1"]]}]})
 del nk[:]; Modem.lan, Modem.pw, Modem.nat, Modem.sai = 0, "XuatXuong#1", [], 0
 c2.pw["admin"] = HE_THONG
 C.chay("1", "admin", HE_THONG, "admin", HE_THONG); k = C.KQ_CUOI

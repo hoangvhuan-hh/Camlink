@@ -305,5 +305,32 @@ kt("B9: modem còn mật khẩu trên tem (admin/admin) → vào được, khôn
 kt("B9: chỉ thử đúng 2 khoá (đã lưu → trên tem), modem không khoá; nhật ký GIỮ tên AX3000 và thêm iGate ('VNPT AX3000 / iGate'), ghi rõ vào bằng mật khẩu trên tem",
    Modem.lan <= 3 and not Modem.khoa and any("VNPT AX3000 / iGate" in l and "tem" in l and "✔" in l for l in nk))
 
+# ---------- B10 (2.16.0): nhà mạng dùng IP CHUNG (CGNAT) — modem báo IP WAN 100.64.x khác IP nhìn từ ngoài → mở port vô ích:
+#             phát hiện NGAY bước 2, vẫn cài xong cam, KHÔNG thêm luật port nào, cuối lượt báo đúng 1 dòng
+GOI = []
+_goc_tim, _goc_goi = C.upnp_tim, C.upnp_goi
+C.upnp_tim = lambda: ("http://127.0.8.1:5000/ctl", "urn:schemas-upnp-org:service:WANIPConnection:1")
+C.upnp_goi = lambda igd, hd, ts: (GOI.append(hd), (200, "<NewExternalIPAddress>100.64.12.5</NewExternalIPAddress>"))[1]
+C.hoi_ip_ngoai = lambda: "14.161.93.131"
+c1 = Cam("cam1", "127.0.8.181", HE_THONG)
+lam_moi(c1)
+C.chay("44", "admin", HE_THONG, "admin", HE_THONG)
+d, k = dung(), C.KQ_CUOI
+i_cg = next((i for i, l in enumerate(nk) if "Bước 2/6" in l and "IP chung" in l), 10 ** 6)
+i_quet = next((i for i, l in enumerate(nk) if "Quét mạng tìm cam" in l), -1)
+kt("B10: phát hiện IP chung (CGNAT) ngay bước 2, trước khi quét cam", i_cg < i_quet)
+kt("B10: vẫn cài xong cam; KHÔNG thêm luật port nào (cả trang modem lẫn UPnP)", k["cam"][0]["ok"] and not Modem.nat and "AddPortMapping" not in GOI)
+kt("B10: cuối lượt dừng ở modem loại 'cgnat', câu báo nêu 2 IP và cách xem từ xa (mã P2P của cam)", d.get("loai") == "cgnat" and "100.64.12.5" in d.get("cau", "")
+   and "14.161.93.131" in d.get("cau", "") and "P2P" in d.get("cau", ""))
+# B11: IP WAN công cộng trùng IP nhìn từ ngoài → KHÔNG phải CGNAT, chạy bình thường
+GOI.clear()
+C.upnp_goi = lambda igd, hd, ts: (GOI.append(hd), (200, "<NewExternalIPAddress>14.161.93.131</NewExternalIPAddress>" if hd == "GetExternalIPAddress" else "ok"))[1]
+c1 = Cam("cam1", "127.0.8.181", HE_THONG)
+lam_moi(c1)
+C.CHO_DDNS = 1
+C.chay("44", "admin", HE_THONG, "admin", HE_THONG)
+kt("B11: IP WAN = IP nhìn từ ngoài → không báo CGNAT, mở port bình thường", dung().get("loai") != "cgnat" and not any("IP chung" in l for l in nk))
+C.upnp_tim, C.upnp_goi, C.hoi_ip_ngoai = _goc_tim, _goc_goi, (lambda: "")
+
 for c in CAM: c.tat()
 print(f"\n✓ Quy trình 6 bước (dừng đúng bước, RTSP, tên miền) theo nhật ký thật điểm 44: {dat}/{dat} đạt")
