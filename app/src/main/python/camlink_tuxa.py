@@ -229,8 +229,19 @@ def _kiem_diem_goc(stt, d, cd, anh_dir, ma, ho_so=None):
     # Tầng 3 — QUÉT chính tên miền: tìm mọi cam thật đang gắn sau tên miền (không tin số cam trong file)
     rtsp_du_kien = [c["rtsp"] for c in cams]
     cong = sorted(set(PORT_QUET) | {c["http"] for c in cams} | set(rtsp_du_kien))
-    with ThreadPoolExecutor(16) as ex:
-        ket = dict(zip(cong, ex.map(lambda x: cham_tg(dom, x), cong)))
+    if os.environ.get("CAMLINK_QUET_CU"):
+        with ThreadPoolExecutor(16) as ex:
+            ket = dict(zip(cong, ex.map(lambda x: cham_tg(dom, x), cong)))
+    else:
+        # 2.17.1: chạm TRƯỚC các cổng chắc có (cam, video, quản trị modem) với thời gian chờ đủ; cả loạt đều im lặng thì điểm gần như chắc
+        # mất điện / mất mạng → các cổng còn lại chỉ chờ ngắn (cổng mở trên 4G trả lời dưới 1 giây), không giữ van kết nối 4 giây/cổng
+        _wm = int((ho_so or {}).get("web_modem") or 0)
+        uu = [x for x in cong if x in {c["http"] for c in cams} | set(rtsp_du_kien) | {80, 443, 8080, _wm}]
+        con = [x for x in cong if x not in uu]
+        with ThreadPoolExecutor(16) as ex:
+            ket = dict(zip(uu, ex.map(lambda x: cham_tg(dom, x), uu)))
+            cho_con = 1.0 if all(r[0] == "im_lang" for r in ket.values()) else 4
+            ket.update(zip(con, ex.map(lambda x: cham_tg(dom, x, cho_con), con)))
     mo = [x for x in cong if ket[x][0] == "mo" and x not in rtsp_du_kien and x not in RTSP_CHUNG]
     def _la_cam(x):
         return C.Onvif(dom, x, cu, cp).co() or camlink_oryza.la_oryza(dom, x, 4)
@@ -754,7 +765,7 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
         tien_do(5 + 70 * n / max(len(quet_ds), 1), f"Lượt 1: xong {n}/{len(quet_ds)} điểm cần quét" + (f" (+{len(tai_su_dung)} điểm lấy từ lịch sử)" if tai_su_dung else ""))
         return r
 
-    _sd = 4 if os.environ.get("CAMLINK_TUAN_TU") else min(10, len(quet_ds) or 1)
+    _sd = 4 if os.environ.get("CAMLINK_TUAN_TU") else min(10 if os.environ.get("CAMLINK_QUET_CU") else 64, len(quet_ds) or 1)   # 2.17.1: cả dự án cùng lúc, van _GIOI_HAN giữ 4G
     with ThreadPoolExecutor(_sd) as ex:
         kq_quet = dict(zip(quet_ds, ex.map(mot, quet_ds)))
     kqs = []
@@ -768,14 +779,20 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
                 c["tu_lich_su"] = p["tu_lich_su"]
             kqs.append(p)
     mang_sau = mang_dien_thoai_ok()
-    # ---- LƯỢT 2 (tuần tự, không dồn mạng): mọi cam/điểm im lặng ở lượt 1 đo lại 2 lần × 6 giây rồi mới kết luận
+    # ---- LƯỢT 2 (2.17.1: song song, van _GIOI_HAN giữ mạng): mọi cam/điểm im lặng ở lượt 1 đo lại 2 lần × 6 giây rồi mới kết luận
     nghi_ngo = [i for i, p in enumerate(kqs) if any(c["muc"] != XANH and c.get("t_http") != "mo" for c in p["cam"]) or not p["cam"]]
     if nghi_ngo:
         log(f"↻ Lượt 2: đo lại tuần tự {len(nghi_ngo)} điểm có cam im lặng (tránh kết luận rớt do mạng điện thoại chập chờn)")
     lat_lai = 0
-    for so_tt, i in enumerate(nghi_ngo):
+    khoa_ll = threading.Lock()
+    dem_ll = [0]
+
+    def lam_lai(i):
+        nonlocal lat_lai
         p = kqs[i]
-        tien_do(76 + 12 * so_tt / max(len(nghi_ngo), 1), f"Lượt 2: đo lại điểm {p['stt']} ({so_tt + 1}/{len(nghi_ngo)})")
+        with khoa_ll:
+            dem_ll[0] += 1
+            tien_do(76 + 12 * (dem_ll[0] - 1) / max(len(nghi_ngo), 1), f"Lượt 2: đo lại điểm {p['stt']} ({dem_ll[0]}/{len(nghi_ngo)})")
         log(f"RADA_BD {p['stt']}")
         dom = p["domain"]
         ports = [c["http"] for c in p["cam"] if c["muc"] != XANH] or [C.HTTP[0]]
@@ -790,11 +807,16 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
                 moi = kiem_diem(p["stt"], diem[p["stt"]], cd, anh_dir, ma, ho_so.get(p["stt"]))
                 moi["lat"], moi["lng"], moi["map"], moi["map_goc"] = p.get("lat"), p.get("lng"), p.get("map", ""), p.get("map_goc", "")
                 if sum(1 for c in moi["cam"] if c["muc"] == XANH) > sum(1 for c in p["cam"] if c["muc"] == XANH):
-                    lat_lai += 1
+                    with khoa_ll:
+                        lat_lai += 1
                     log(f"   ↻ điểm {p['stt']}: lượt 1 báo {p['tong']} nhưng đo lại được → {moi['tong']} (lượt 1 rớt do mạng điện thoại)")
                 kqs[i] = moi
             except Exception:
                 pass
+
+    # 2.17.1: lượt 2 song song (mỗi điểm chỉ chạm vài cổng, van _GIOI_HAN vẫn giữ 4G); CAMLINK_QUET_CU=1 → nối tiếp như cũ
+    with ThreadPoolExecutor(1 if os.environ.get("CAMLINK_QUET_CU") else max(1, min(32, len(nghi_ngo)))) as ex:
+        list(ex.map(lam_lai, nghi_ngo))
     khong_tin_cay = ""
     if not mang_sau or (lat_lai >= 2):
         khong_tin_cay = ("Mạng điện thoại chập chờn trong lúc kiểm" + (" (mất Internet lúc kết thúc)" if not mang_sau else f" ({lat_lai} điểm lượt 1 báo rớt sai)")
