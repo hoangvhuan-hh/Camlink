@@ -48,7 +48,10 @@ class GiamSatActivity : Activity() {
         super.onCreate(savedInstanceState)
         val f = intent.getStringExtra("file") ?: return finish()
         ma = intent.getStringExtra("ma") ?: ""
-        kq = JSONObject(File(f).readText())
+        kq = try { JSONObject(File(f).readText()) } catch (_: Exception) {     // 2.17.3: kết quả hỏng thì báo, không văng app
+            Toast.makeText(this, "Kết quả kiểm lần trước bị hỏng — vào Kiểm tra từ xa bấm Kiểm lại để quét mới", Toast.LENGTH_LONG).show()
+            finish(); return
+        }
         goc = LinearLayout(this)
         goc.orientation = LinearLayout.VERTICAL
         goc.setBackgroundColor(Color.parseColor("#0F161C"))

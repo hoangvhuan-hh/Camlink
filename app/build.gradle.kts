@@ -11,8 +11,8 @@ android {
         applicationId = "vn.vinalite.camlink"
         minSdk = 24
         targetSdk = 34
-        versionCode = 117
-        versionName = "2.17.2"
+        versionCode = 118
+        versionName = "2.17.3"
         ndk { abiFilters += listOf("arm64-v8a") }   // chỉ arm64 (điện thoại Android hiện nay) → APK nhỏ hơn nhiều
         // 2.16.0 — kênh phát hành: "noibo" (APK link tải, mặc định) hoặc "cho" (CH Play / App Store: build với -Pkenh=cho).
         // Bản "cho" KHÔNG tải / nạp lõi code qua mạng (luật Google Play + Apple 2.5.2); hồ sơ thiết bị (dữ liệu) vẫn tải được.

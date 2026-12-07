@@ -1086,12 +1086,7 @@ def tuxa_kiem_diem(ma, stt, log):
     p = kq["diem"][0]
     # cập nhật điểm này vào lịch sử để lần kiểm nhanh sau không lấy lại kết quả cũ sai
     try:
-        f = T._f_lich_su(GOC, ma)
-        with open(f, encoding="utf-8") as fh:
-            ls = json.load(fh)
-        ls["diem"] = [p if x["stt"] == p["stt"] else x for x in ls.get("diem", [])]
-        with open(f, "w", encoding="utf-8") as fh:
-            json.dump(ls, fh, ensure_ascii=False)
+        T.sua_lich_su(GOC, ma, lambda ls: ls.update(diem=[p if x.get("stt") == p["stt"] else x for x in ls.get("diem", [])]))
     except (OSError, ValueError, KeyError):
         pass
     ho_so_tu_dong(ma)
@@ -1099,12 +1094,10 @@ def tuxa_kiem_diem(ma, stt, log):
 
 
 def tuxa_gan_nhat(ma):
+    """2.17.3: trả JSON đã đọc được (file hỏng thì cất .hong, trả "") — không bao giờ đưa chuỗi hỏng sang màn Giám sát."""
     import camlink_tuxa as T
-    try:
-        with open(T._f_lich_su(GOC, ma), encoding="utf-8") as fh:
-            return fh.read()
-    except OSError:
-        return ""
+    ls = T.doc_lich_su(GOC, ma)
+    return json.dumps(ls, ensure_ascii=False) if ls else ""
 
 
 def tuxa_sua(ma, stt, so, viec, log):
@@ -1425,12 +1418,18 @@ def _theodoi_bao_lm(b):
     ma = b.get("ma", "")
     if not ma or not L.lien_ket(ma).get("id"):
         return False
-    f = T._f_lich_su(GOC, ma)
-    try:
-        with open(f, encoding="utf-8") as fh:
-            kq = json.load(fh)
-    except (OSError, ValueError):
-        return False
+    with T._KHOA_LS:
+        kq = T.doc_lich_su(GOC, ma)
+        if not kq:
+            return False
+        r = _ap_theo_doi(kq, b)
+        if not r:
+            return False
+        T.ghi_lich_su(GOC, ma, kq)      # lần kiểm nhanh sau sẽ quét lại đúng cam đang rớt
+    return L.goi_canh_bao(ma, kq, PHIEN_BAN_LOI, lambda *_: None, _doc_du_an(ma))
+
+
+def _ap_theo_doi(kq, b):
     p = next((x for x in kq.get("diem", []) if str(x.get("stt")) == str(b.get("stt"))), None)
     if not p:
         return False
@@ -1449,9 +1448,7 @@ def _theodoi_bao_lm(b):
     p["muc"] = "xanh" if dat == len(p["cam"]) else "do"
     p["tong"] = "ĐẠT" if p["muc"] == "xanh" else f"{dat}/{len(p['cam'])} cam đạt"
     kq["dat"] = sum(1 for x in kq["diem"] for y in x.get("cam", []) if y.get("muc") == "xanh")
-    with open(f, "w", encoding="utf-8") as fh:      # lần kiểm nhanh sau sẽ quét lại đúng cam đang rớt
-        json.dump(kq, fh, ensure_ascii=False)
-    return L.goi_canh_bao(ma, kq, PHIEN_BAN_LOI, lambda *_: None, _doc_du_an(ma))
+    return True
 
 
 def theodoi_dung(tid):
@@ -1474,9 +1471,7 @@ def theodoi_dang_xem(host, port_rtsp, trang_thai):
 def tuxa_luong_phu(ma, stt, http):
     """Màn giám sát: cam chưa có luồng phụ trong lịch sử → hỏi cam 1 lần, lưu lại. Trả đường dẫn ("" = cam không có luồng phụ)."""
     import camlink_tuxa as T
-    f = T._f_lich_su(GOC, ma)
-    with open(f, encoding="utf-8") as fh:
-        kq = json.load(fh)
+    kq = T.doc_lich_su(GOC, ma)
     p = next(x for x in kq["diem"] if str(x["stt"]) == str(stt))
     c = next(x for x in p["cam"] if int(x.get("http") or 0) == int(http))
     if c.get("live_phu") or c.get("live_phu_da_hoi"):
@@ -1486,9 +1481,13 @@ def tuxa_luong_phu(ma, stt, http):
         url = T.luong_phu(p["domain"], int(http), int(c.get("rtsp") or 554), c.get("user") or cd.get("cam_user", "admin"), c.get("pass") or cd.get("cam_pw", ""))
     except Exception:
         return ""                       # cam bận/chậm: lần mở sau hỏi lại
-    c["live_phu"], c["live_phu_da_hoi"] = url, True
-    with open(f, "w", encoding="utf-8") as fh:
-        json.dump(kq, fh, ensure_ascii=False)
+    def _ghi(ls):      # ghi vào bản MỚI NHẤT trong khoá (nhiều ô Giám sát hỏi cùng lúc, mỗi ô chỉ sửa đúng cam của nó)
+        for x in ls.get("diem", []):
+            if str(x.get("stt")) == str(stt):
+                for y in x.get("cam", []):
+                    if int(y.get("http") or 0) == int(http):
+                        y["live_phu"], y["live_phu_da_hoi"] = url, True
+    T.sua_lich_su(GOC, ma, _ghi)
     return url
 
 
@@ -1593,16 +1592,13 @@ def _qt_dong_bo_litemark(ma, stt, cam_user, cam_pw):
     """Ghi mật khẩu mới vào đúng chỗ CamLink dùng để kiểm/đẩy LiteMark → liên kết không đứt.
     Cập nhật: (1) user/pass của điểm trong kết quả kiểm gần nhất, (2) doc_cai_dat mặc định."""
     import camlink_tuxa as T
-    try:
-        f = T._f_lich_su(GOC, ma)
-        with open(f, encoding="utf-8") as fh:
-            kq = json.load(fh)
+    def _ghi(kq):
         for p in kq.get("diem", []):
             if str(p.get("stt")) == str(stt):
                 for c in p.get("cam", []):
                     c["user"], c["pass"] = cam_user, cam_pw
-        with open(f, "w", encoding="utf-8") as fh:
-            json.dump(kq, fh, ensure_ascii=False)
+    try:
+        T.sua_lich_su(GOC, ma, _ghi)
     except (OSError, ValueError):
         pass
     cd = C.doc_cai_dat()
@@ -2178,12 +2174,7 @@ def _gan_ghim_lich_su(ma, da):
     """Gắn / gỡ tên ghim cho cam ngay trong kết quả kiểm tra đang lưu → Giám sát, Kiểm tra từ xa đổi liền, không chờ lượt kiểm sau."""
     import camlink_tuxa as T
     try:
-        f = T._f_lich_su(GOC, ma)
-        with open(f, encoding="utf-8") as fh:
-            kq = json.load(fh)
-        T.gan_ghim(da, kq.get("diem", []))
-        with open(f, "w", encoding="utf-8") as fh:
-            json.dump(kq, fh, ensure_ascii=False)
+        T.sua_lich_su(GOC, ma, lambda kq: (T.gan_ghim(da, kq.get("diem", [])), None)[1])
     except (OSError, ValueError):
         pass
 

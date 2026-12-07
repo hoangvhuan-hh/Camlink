@@ -37,6 +37,7 @@
 #   33 Kiểm tra từ xa chậm: 10 điểm một lượt, điểm im lặng chờ 4 giây × ~55 cổng, lượt đo lại nối tiếp . thu_tocdo_duan.py (≥3x, kết quả giống hệt)
 #   34 Điểm đã xanh trên rada mà bấm vào báo "chưa có kết quả chi tiết — chờ quét xong" . thu_tocdo_duan.py (RADA_CT mỗi điểm)
 #   35 Kiểm tra từ xa quét cả điểm chưa cài (có tên miền nhưng chưa lắp cam) và bắt chờ hết lượt 2 mới thấy hình . thu_chonquet.py (Q1–Q5)
+#   36 App văng khi mở Giám sát: lịch sử kiểm tuxa_<dự án>.json bị nhiều luồng ghi chồng → JSON hỏng (Tân Triều 07/12) . thu_lichsu_hong.py (L1–L4)
 import os, sys, json, shutil, tempfile, time, socket
 os.environ["CAMLINK_THU_NOI_BO"] = "1"
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/python"))

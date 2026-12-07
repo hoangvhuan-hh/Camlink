@@ -624,6 +624,59 @@ def _f_lich_su(goc, ma):
     return os.path.join(goc, "ketqua", f"tuxa_{ma}.json")
 
 
+# 2.17.3 — lịch sử kiểm chỉ ghi qua đây: khoá chung + ghi file tạm rồi thay nguyên khối (os.replace).
+# 07/12 file Tân Triều bị hai luồng ghi chồng (Giám sát hỏi luồng phụ nhiều cam cùng lúc, mỗi luồng ghi đè cả file 180 KB) → JSON hỏng → app văng.
+_KHOA_LS = threading.RLock()
+
+
+def _cat_hong(f):
+    try:
+        os.replace(f, f + "." + time.strftime("%Y%m%d_%H%M%S") + ".hong")
+    except OSError:
+        pass
+
+
+def doc_lich_su(goc, ma):
+    """Đọc lịch sử kiểm; file hỏng thì cất sang .hong (giữ để tra) và trả {} — app chạy tiếp, lượt kiểm sau ghi lại."""
+    f = _f_lich_su(goc, ma)
+    with _KHOA_LS:
+        try:
+            with open(f, encoding="utf-8") as fh:
+                ls = json.load(fh)
+            return ls if isinstance(ls, dict) else {}
+        except FileNotFoundError:
+            return {}
+        except (ValueError, OSError, UnicodeDecodeError):
+            _cat_hong(f)
+            return {}
+
+
+def ghi_lich_su(goc, ma, obj):
+    f = _f_lich_su(goc, ma)
+    with _KHOA_LS:
+        tam = f + ".tam"
+        with open(tam, "w", encoding="utf-8") as fh:
+            json.dump(obj, fh, ensure_ascii=False)
+            fh.flush()
+            try:
+                os.fsync(fh.fileno())
+            except OSError:
+                pass
+        os.replace(tam, f)
+
+
+def sua_lich_su(goc, ma, fn):
+    """Đọc – sửa – ghi trong cùng một khoá (không mất cập nhật khi nhiều luồng cùng sửa). fn(ls) sửa tại chỗ; trả False để không ghi."""
+    with _KHOA_LS:
+        ls = doc_lich_su(goc, ma)
+        if not ls:
+            return ls
+        if fn(ls) is False:
+            return ls
+        ghi_lich_su(goc, ma, ls)
+        return ls
+
+
 TU_SUA_DUOC = ("khoi_dong_cam", "dat_port_rtsp")
 CHO_DDNS = 45      # giây chờ tên miền cập nhật sau khi nhập lại DDNS qua IP dự phòng
 
@@ -717,12 +770,7 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
     _DP.update(gom_du_phong(da))
     toa_do = da.get("toa_do", {})
     # chế độ NHANH: điểm lần trước toàn ĐẠT → lấy lại từ lịch sử, phát live để xác minh; chỉ quét lại điểm có sự cố
-    ls_truoc = {}
-    try:
-        with open(_f_lich_su(goc, ma), encoding="utf-8") as fh:
-            ls_truoc = json.load(fh)
-    except (OSError, ValueError):
-        pass
+    ls_truoc = doc_lich_su(goc, ma)
     tai_su_dung = {}
     if nhanh and not chi_diem and ls_truoc.get("diem") and not ls_truoc.get("khong_tin_cay"):
         for p in ls_truoc["diem"]:
@@ -862,12 +910,7 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
     gan_ghim(da, kqs)
     # so với lần trước
     f = _f_lich_su(goc, ma)
-    truoc = {}
-    try:
-        with open(f, encoding="utf-8") as fh:
-            truoc = json.load(fh)
-    except (OSError, ValueError):
-        pass
+    truoc = doc_lich_su(goc, ma)
     tr_cam = {(p["stt"], c["so"]): c.get("muc") for p in truoc.get("diem", []) for c in p.get("cam", [])}
     # ---- cam từng ĐẠT lần trước mà nay im lặng → đo lại một lần (6 giây) trước khi kết luận
     tr_muc = {(p["domain"], c["http"]): c.get("muc") for p in truoc.get("diem", []) for c in p.get("cam", [])}
@@ -1066,8 +1109,7 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
             cu = dict(ls_truoc.get("ngoai_luot") or {})
             cu.update({p["stt"]: p for p in ls_truoc.get("diem", []) if p.get("stt") not in co})
             luu = dict(out, ngoai_luot={k: v for k, v in cu.items() if k not in co})
-        with open(f, "w", encoding="utf-8") as fh:
-            json.dump(luu, fh, ensure_ascii=False)
+        ghi_lich_su(goc, ma, luu)
     if ds_la:
         log(f"⚠ CAM LẠ: theo file {tong_file} cam + {len(ds_la)} cam lạ scan thấy ở "
             + "; ".join(f"điểm {x['stt']} ({x['domain']}:{x['http']}{', MỚI' if x['moi'] else ''})" for x in ds_la))
@@ -1434,8 +1476,7 @@ def sua_tat_ca(goc, da, ma, kq, cd, log=print, chi_diem=None):
     xong = sum(1 for b in bao_cao if b["ket_qua"] == "HOÀN THÀNH")
     log(f"→ Sửa tất cả: {xong}/{len(bao_cao)} vấn đề HOÀN THÀNH")
     try:
-        with open(_f_lich_su(goc, ma), "w", encoding="utf-8") as fh:
-            json.dump(kq, fh, ensure_ascii=False)
+        ghi_lich_su(goc, ma, kq)
     except OSError:
         pass
     return kq
