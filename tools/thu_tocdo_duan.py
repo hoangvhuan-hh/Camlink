@@ -38,9 +38,12 @@ def _cham(host, port, cho=4):
 T.cham = _cham
 
 
+NK = []
 def quet():
     t0 = time.time()
-    r = T.kiem_du_an(G, da, "tdda", cd, log=lambda s: None, tu_sua=False)
+    NK.clear()
+    r = T.kiem_du_an(G, da, "tdda", cd, log=NK.append, tu_sua=False)
+    quet.r = r
     giay = time.time() - t0
     muc = {(p["stt"], c["so"]): c["muc"] for p in r["diem"] for c in p["cam"]}
     try:
@@ -54,11 +57,23 @@ os.environ["CAMLINK_QUET_CU"] = "1"
 g_cu, m_cu = quet()
 del os.environ["CAMLINK_QUET_CU"]
 g_moi, m_moi = quet()
+# Điểm xong là bấm vào xem được chi tiết NGAY (anh Huan 07/12: điểm 49 đã xanh mà bấm vào báo "chờ quét xong"):
+# mỗi điểm xong phải có dòng RADA_CT <stt>|<json điểm>, dòng CUỐI của mỗi điểm trùng kết quả cuối cùng
+import json as _j
+ct = {}
+for l in NK:
+    if l.startswith("RADA_CT "):
+        x = l[8:]
+        ct[x.split("|", 1)[0]] = _j.loads(x.split("|", 1)[1])
+thieu_ct = [p["stt"] for p in quet.r["diem"] if p["stt"] not in ct or ct[p["stt"]].get("muc") != p["muc"]
+            or [c["muc"] for c in ct[p["stt"]]["cam"]] != [c["muc"] for c in p["cam"]]]
 S.tat_het()
 lan = g_cu / g_moi if g_moi else 0
 xanh = sum(1 for v in m_moi.values() if v == T.XANH)
 print(f"QUÉT {SONG + IM} điểm ({IM} im lặng): cũ {g_cu:.1f}s → mới {g_moi:.1f}s = nhanh {lan:.1f}x · xanh {xanh}/{SONG * 2}")
 loi = []
+if thieu_ct:
+    loi.append(f"{len(thieu_ct)} điểm xong mà chưa gửi chi tiết ngay (hoặc chi tiết khác kết quả cuối): {thieu_ct[:6]}")
 if m_cu != m_moi:
     khac = [k for k in set(m_cu) | set(m_moi) if m_cu.get(k) != m_moi.get(k)]
     loi.append(f"kết quả khác cách cũ ở {len(khac)} cam: {sorted(khac)[:6]}")

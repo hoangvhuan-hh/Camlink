@@ -81,11 +81,19 @@ class TuXaActivity : Activity() {
     /** Bấm một điểm trên rada → cuộn bảng chi tiết tới đúng thẻ của điểm đó. */
     private fun cuonToi(stt: String) {
         val v = khung.findViewWithTag<View>("diem_$stt")
-        if (v == null) { Toast.makeText(this, "Điểm $stt chưa có kết quả chi tiết — chờ quét xong", Toast.LENGTH_SHORT).show(); return }
+        if (v == null) {
+            val p = chiTietDangQuet[stt]
+            if (p == null) { Toast.makeText(this, "Điểm $stt đang quét — xong điểm này là xem được chi tiết", Toast.LENGTH_SHORT).show(); return }
+            val cuon = ScrollView(this).apply { addView(theDiem(p).apply { tag = null }) }
+            AlertDialog.Builder(this).setTitle("Điểm $stt (đang quét cả dự án — bảng đầy đủ hiện khi xong lượt)").setView(cuon).setPositiveButton("Đóng", null).show()
+            js("rada.chon('${sach(stt)}')")
+            return
+        }
         cuonKq.post { cuonKq.smoothScrollTo(0, v.top) }
         js("rada.chon('${sach(stt)}')")
     }
     private val ui = Handler(Looper.getMainLooper())
+    private val chiTietDangQuet = HashMap<String, JSONObject>()
     private var ma = ""
     private var tenDuAn = ""
     private var ketQua: JSONObject? = null
@@ -221,6 +229,11 @@ class TuXaActivity : Activity() {
             if (s.startsWith("RADA_KQ ")) {
                 val x = s.substring(8).trim()
                 js("rada.kq('${sach(x.substringBefore("|"))}','${sach(x.substringAfter("|", ""))}')"); return
+            }
+            if (s.startsWith("RADA_CT ")) {   // 2.17.1: điểm xong → giữ chi tiết để bấm vào xem ngay, không bắt chờ hết lượt
+                val x = s.substring(8)
+                try { val p = JSONObject(x.substringAfter("|")); ui.post { chiTietDangQuet[x.substringBefore("|").trim()] = p } } catch (_: Exception) {}
+                return
             }
             if (s.startsWith("TIEN_DO ")) {   // "TIEN_DO 27|Lượt 1: xong 3/11 điểm"
                 val pct = s.substring(8).substringBefore("|").trim().toIntOrNull() ?: return
@@ -632,6 +645,7 @@ class TuXaActivity : Activity() {
     private fun kiem(nhanh: Boolean = true) {
         if (ma.isEmpty() || dangChay) return
         dangChay = true
+        chiTietDangQuet.clear()
         tenDa.text = "$tenDuAn · CamLink ${packageManager.getPackageInfo(packageName, 0).versionName}"
         // 2.10.1 — lúc quét chỉ có màn rada: mọi điểm mờ, điểm nào quét xong thì SÁNG LÊN; hết lượt quét mới hiện bảng kết quả
         val cuJson = try { core.callAttr("tuxa_gan_nhat", ma).toString() } catch (_: Exception) { "" }

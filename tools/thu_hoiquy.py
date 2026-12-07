@@ -35,6 +35,7 @@
 #   31 Máy chủ AI chuyển nguyên bước nguy hiểm (reboot, xoá…) về app . thu_maychu_ai.py (A1–A6)
 #   32 Báo IP chung (CGNAT) nói "mã P2P ghi trong hồ sơ" mà kết quả không hề mang hãng/serial cam . thu_buoc.py (B12)
 #   33 Kiểm tra từ xa chậm: 10 điểm một lượt, điểm im lặng chờ 4 giây × ~55 cổng, lượt đo lại nối tiếp . thu_tocdo_duan.py (≥3x, kết quả giống hệt)
+#   34 Điểm đã xanh trên rada mà bấm vào báo "chưa có kết quả chi tiết — chờ quét xong" . thu_tocdo_duan.py (RADA_CT mỗi điểm)
 import os, sys, json, shutil, tempfile, time, socket
 os.environ["CAMLINK_THU_NOI_BO"] = "1"
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/python"))

@@ -688,6 +688,14 @@ def tu_sua_diem(p, d, cd, anh_dir, ma, ho_so, log):
     return _xong(moi)
 
 
+def _gui_ct(log, p):
+    """2.17.1: điểm xong là gửi ngay chi tiết để màn rada bấm vào xem được (không bắt chờ hết lượt quét)."""
+    try:
+        log("RADA_CT " + str(p["stt"]) + "|" + json.dumps(p, ensure_ascii=False, default=str).replace("\n", " "))
+    except Exception:
+        pass
+
+
 def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=False):
     anh_dir = os.path.join(goc, "ketqua")
     os.makedirs(anh_dir, exist_ok=True)
@@ -742,6 +750,7 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
 
     for k in tai_su_dung:      # màn rada: điểm lấy lại từ lịch sử giữ màu cũ
         log(f"RADA_KQ {k}|{tai_su_dung[k].get('muc', 'xanh')}")
+        _gui_ct(log, tai_su_dung[k])
 
     def mot(k):
         log(f"RADA_BD {k}")
@@ -759,6 +768,7 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
         bieu = {"xanh": "🟢", "vang": "🟡", "do": "🔴"}[r["muc"]]
         log(f" {bieu} {k}. {r['ten']} — {r['tong']}")
         log(f"RADA_KQ {k}|{r['muc']}")
+        _gui_ct(log, r)
         with khoa_dem:
             xong_dem[0] += 1
             n = xong_dem[0]
@@ -782,7 +792,7 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
     # ---- LƯỢT 2 (2.17.1: song song, van _GIOI_HAN giữ mạng): mọi cam/điểm im lặng ở lượt 1 đo lại 2 lần × 6 giây rồi mới kết luận
     nghi_ngo = [i for i, p in enumerate(kqs) if any(c["muc"] != XANH and c.get("t_http") != "mo" for c in p["cam"]) or not p["cam"]]
     if nghi_ngo:
-        log(f"↻ Lượt 2: đo lại tuần tự {len(nghi_ngo)} điểm có cam im lặng (tránh kết luận rớt do mạng điện thoại chập chờn)")
+        log(f"↻ Lượt 2: đo lại song song {len(nghi_ngo)} điểm có cam im lặng (tránh kết luận rớt do mạng điện thoại chập chờn)")
     lat_lai = 0
     khoa_ll = threading.Lock()
     dem_ll = [0]
@@ -811,6 +821,8 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
                         lat_lai += 1
                     log(f"   ↻ điểm {p['stt']}: lượt 1 báo {p['tong']} nhưng đo lại được → {moi['tong']} (lượt 1 rớt do mạng điện thoại)")
                 kqs[i] = moi
+                log(f"RADA_KQ {moi['stt']}|{moi['muc']}")
+                _gui_ct(log, moi)
             except Exception:
                 pass
 
@@ -1039,6 +1051,8 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
     if ds_la:
         log(f"⚠ CAM LẠ: theo file {tong_file} cam + {len(ds_la)} cam lạ scan thấy ở "
             + "; ".join(f"điểm {x['stt']} ({x['domain']}:{x['http']}{', MỚI' if x['moi'] else ''})" for x in ds_la))
+    for p in out["diem"]:      # chi tiết cuối cùng (sau đối chiếu chéo / tự sửa) đè lên bản gửi giữa chừng
+        _gui_ct(log, p)
     tien_do(100, f"Xong: {dat}/{tong_cam} cam đạt · {out['giay']} giây")
     log(f"→ File ghi {tong_file} cam · quét thực tế thấy {tong_quet} cam · {dat} cam đạt · {out['rot']} cam vừa rớt so với lần trước · {out['giay']} giây")
     return out
