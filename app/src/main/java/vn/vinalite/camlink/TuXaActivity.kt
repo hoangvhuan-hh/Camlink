@@ -78,6 +78,20 @@ class TuXaActivity : Activity() {
         js("rada.tatCa($o)")
     }
 
+    /** 2.17.2: lượt 2 đo xong một điểm → thay đúng thẻ của điểm đó trên bảng (nếu bảng đang hiện), cập nhật kết quả đang giữ. */
+    private fun capNhatThe(p: JSONObject) {
+        val k = ketQua ?: return
+        if (!k.has("dang_luot2")) return
+        val ds = k.optJSONArray("diem") ?: return
+        val stt = p.optString("stt")
+        for (i in 0 until ds.length()) if (ds.getJSONObject(i).optString("stt") == stt) { ds.put(i, p); break }
+        val cu = khung.findViewWithTag<View>("diem_$stt") ?: return
+        val vt = khung.indexOfChild(cu)
+        if (vt < 0) return
+        khung.removeViewAt(vt)
+        khung.addView(theDiem(p), vt)
+    }
+
     /** Bấm một điểm trên rada → cuộn bảng chi tiết tới đúng thẻ của điểm đó. */
     private fun cuonToi(stt: String) {
         val v = khung.findViewWithTag<View>("diem_$stt")
@@ -232,7 +246,14 @@ class TuXaActivity : Activity() {
             }
             if (s.startsWith("RADA_CT ")) {   // 2.17.1: điểm xong → giữ chi tiết để bấm vào xem ngay, không bắt chờ hết lượt
                 val x = s.substring(8)
-                try { val p = JSONObject(x.substringAfter("|")); ui.post { chiTietDangQuet[x.substringBefore("|").trim()] = p } } catch (_: Exception) {}
+                try { val p = JSONObject(x.substringAfter("|")); ui.post { chiTietDangQuet[x.substringBefore("|").trim()] = p; capNhatThe(p) } } catch (_: Exception) {}
+                return
+            }
+            if (s.startsWith("LUOT1_XONG ")) {   // 2.17.2: xong lượt 1 → hiện bảng ngay (cam lên có hình), lượt 2 cập nhật dần từng thẻ
+                try {
+                    val k = JSONObject(s.substring(11))
+                    ui.post { ketQua = k; cheDoQuet(false); veBang("⏳ Đang đo lại ${k.optInt("dang_luot2")} điểm chưa lên — thẻ từng điểm tự cập nhật") }
+                } catch (_: Exception) {}
                 return
             }
             if (s.startsWith("TIEN_DO ")) {   // "TIEN_DO 27|Lượt 1: xong 3/11 điểm"
@@ -413,7 +434,7 @@ class TuXaActivity : Activity() {
             hang.addView(t, lp)
             return t
         }
-        vien("🔄 Kiểm lại") { kiem() }.setOnLongClickListener { kiem(false); true }
+        vien("🔄 Kiểm lại") { chonRoiKiem(true) }.setOnLongClickListener { chonRoiKiem(false); true }
         vien("🖥 Giám sát") { moGiamSat() }
         vien("📤 Xuất Excel") { xuat() }
         vien("📈 Theo dõi") { TheoDoi.danhSach(this) }
@@ -642,7 +663,34 @@ class TuXaActivity : Activity() {
         cuonKq.visibility = if (dangQuet) View.GONE else View.VISIBLE
     }
 
-    private fun kiem(nhanh: Boolean = true) {
+    /** 2.17.2 — chọn điểm quét: app tick sẵn điểm đã cài, anh tick thêm / bỏ bớt; app nhớ cho lần sau. */
+    private fun chonRoiKiem(nhanh: Boolean) {
+        if (ma.isEmpty() || dangChay) return
+        val ds = try { JSONArray(core.callAttr("tuxa_chon_diem", ma).toString()) } catch (_: Exception) { JSONArray() }
+        if (ds.length() == 0) { kiem(nhanh); return }
+        val nhan = Array(ds.length()) { i -> ds.getJSONObject(i).let { "Điểm ${it.optString("stt")} · ${it.optString("ten")}\n   ${it.optString("da_cai")}" } }
+        val chon = BooleanArray(ds.length()) { i -> ds.getJSONObject(i).optBoolean("tick") }
+        val hop = AlertDialog.Builder(this)
+            .setTitle("Chọn điểm quét (đã tick sẵn điểm đã cài)")
+            .setMultiChoiceItems(nhan, chon) { _, i, b -> chon[i] = b }
+            .setPositiveButton("Quét") { _, _ ->
+                val sel = JSONArray()
+                for (i in 0 until ds.length()) if (chon[i]) sel.put(ds.getJSONObject(i).optString("stt"))
+                if (sel.length() == 0) Toast.makeText(this, "Chưa chọn điểm nào", Toast.LENGTH_SHORT).show() else kiem(nhanh, sel.toString())
+            }
+            .setNeutralButton("Chọn tất cả", null)
+            .setNegativeButton("Huỷ", null)
+            .create()
+        hop.setOnShowListener {
+            hop.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                val lv = hop.listView
+                for (i in 0 until ds.length()) { chon[i] = true; lv.setItemChecked(i, true) }
+            }
+        }
+        hop.show()
+    }
+
+    private fun kiem(nhanh: Boolean = true, chon: String? = null) {
         if (ma.isEmpty() || dangChay) return
         dangChay = true
         chiTietDangQuet.clear()
@@ -658,7 +706,7 @@ class TuXaActivity : Activity() {
         thread {
             val co4G = gan4G(true)
             try {
-                val j = core.callAttr("tuxa_kiem", ma, nk, nhanh).toString()
+                val j = core.callAttr("tuxa_kiem", ma, nk, nhanh, chon).toString()
                 ui.post {
                     val d0 = lichSu?.optInt("dat") ?: -1
                     ketQua = JSONObject(j)
@@ -701,6 +749,16 @@ class TuXaActivity : Activity() {
         val tt = the(if (dat == tong) "#1D7A46" else "#B42318")
         tt.addView(chu(k.optString("du_an"), 17f, true))
         tt.addView(chu("Kiểm lúc ${k.optString("luc")} · ${k.optInt("giay")} giây", 12f, mau = "#5B6776"))
+        if (k.has("dang_luot2")) {      // 2.17.2: bảng sau lượt 1 — gọn, lượt 2 còn chạy
+            tt.addView(chu("$dat/$tong cam LÊN (có ảnh) sau lượt 1", 20f, true, if (dat > 0) "#1D7A46" else "#B42318"))
+            tt.addView(chu("Đang đo lại ${k.optInt("dang_luot2")} điểm chưa lên (tránh báo rớt do mạng chập chờn) — xong điểm nào thẻ điểm đó tự cập nhật", 14f))
+            khung.addView(tt)
+            val dsd = k.optJSONArray("diem") ?: JSONArray()
+            (0 until dsd.length()).map { dsd.getJSONObject(it) }
+                .sortedBy { mapOf("xanh" to 0, "vang" to 1, "do" to 2)[it.optString("muc")] ?: 3 }
+                .forEach { khung.addView(theDiem(it)) }
+            return
+        }
         val tongFile = k.optInt("tong_file")
         val tongQuet = k.optInt("tong_quet")
         val camLa = k.optInt("so_cam_la")

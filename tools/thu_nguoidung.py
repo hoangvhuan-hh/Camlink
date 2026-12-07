@@ -110,4 +110,9 @@ for b in bc:
 chu = json.dumps(bc, ensure_ascii=False)
 kt("N12: điểm cài tay chưa có cửa modem → báo cáo nói thật 'chưa có cửa vào modem từ xa' + 'Ai xử lý: Cần người tại điểm'; không còn câu 'chờ mẫu modem'; app không quét lại vô ích",
    len(bc) == 1 and bc[0]["ket_qua"] == "CHƯA" and bc[0]["giai_phap"][0] == "Ai xử lý: Cần người tại điểm" and "chưa có cửa vào modem từ xa" in chu and "chờ mẫu" not in chu and quet_lai == [])
+# N13 (2.17.2): hộp "Chọn điểm quét" — Phú Lý đã cài hết → tick sẵn cả 11; Tân Triều chưa cài (chưa tên miền) → không có dòng nào để hộp hiện vô ích
+chon_pl = json.loads(K.tuxa_chon_diem(pl)); chon_tt = json.loads(K.tuxa_chon_diem(tt))
+print("   HỘP CHỌN ĐIỂM Phú Lý:", [(x["stt"], x["tick"], x["da_cai"][:20]) for x in chon_pl][:3], "…")
+kt("N13: hộp chọn điểm quét — Phú Lý tick sẵn đủ 11 điểm đã cài; Tân Triều chưa có tên miền → danh sách rỗng (không hỏi)",
+   len(chon_pl) == 11 and all(x["tick"] for x in chon_pl) and chon_tt == [])
 print(f"\n✓ đi thử như người dùng: {dat}/{dat} đạt")

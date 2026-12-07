@@ -696,7 +696,7 @@ def _gui_ct(log, p):
         pass
 
 
-def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=False):
+def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=False, bo_qua=None):
     anh_dir = os.path.join(goc, "ketqua")
     os.makedirs(anh_dir, exist_ok=True)
     diem = da["diem"]
@@ -707,6 +707,11 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
     if chua_cai:
         log(f"⏭ {len(chua_cai)} điểm chưa có tên miền (chưa cài) — bỏ qua khi kiểm: {', '.join(chua_cai[:15])}{'…' if len(chua_cai) > 15 else ''}")
         ds = [k for k in ds if k not in chua_cai]
+    if bo_qua:
+        khong_chon = [k for k in ds if k in set(bo_qua)]
+        if khong_chon:
+            log(f"⏭ {len(khong_chon)} điểm không chọn quét lần này: {', '.join(khong_chon[:15])}{'…' if len(khong_chon) > 15 else ''}")
+            ds = [k for k in ds if k not in khong_chon]
     ho_so = da.get("ho_so", {})
     _DP.clear()
     _DP.update(gom_du_phong(da))
@@ -793,6 +798,15 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
     nghi_ngo = [i for i, p in enumerate(kqs) if any(c["muc"] != XANH and c.get("t_http") != "mo" for c in p["cam"]) or not p["cam"]]
     if nghi_ngo:
         log(f"↻ Lượt 2: đo lại song song {len(nghi_ngo)} điểm có cam im lặng (tránh kết luận rớt do mạng điện thoại chập chờn)")
+    if nghi_ngo:      # 2.17.2: hiện bảng NGAY sau lượt 1 (cam lên có hình), lượt 2 cập nhật dần từng thẻ
+        try:
+            log("LUOT1_XONG " + json.dumps({"du_an": da["ten"], "ma": ma, "luc": time.strftime("%d/%m/%Y %H:%M"), "giay": round(time.time() - t0),
+                                           "dang_luot2": len(nghi_ngo), "tong_cam": sum(len(p["cam"]) for p in kqs),
+                                           "dat": sum(1 for p in kqs for c in p["cam"] if c["muc"] == XANH),
+                                           "diem": sorted(kqs, key=lambda p: (int(p["stt"]) if str(p["stt"]).isdigit() else 0))},
+                                          ensure_ascii=False, default=str).replace("\n", " "))
+        except Exception:
+            pass
     lat_lai = 0
     khoa_ll = threading.Lock()
     dem_ll = [0]
@@ -1046,8 +1060,14 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
            "sua_xong": sum(1 for p in kqs for c in p["cam"] if c.get("da_sua") and c["muc"] == XANH), "rot": sum(1 for p in kqs for c in p["cam"] if c.get("vua_rot")),
            "nhom_loi": dem, "ho_so": ho_so, "diem": sorted(kqs, key=lambda p: (int(p["stt"]) if str(p["stt"]).isdigit() else 0))}
     if not chi_diem and not khong_tin_cay:   # lượt kiểm không tin cậy thì KHÔNG ghi đè lịch sử
+        luu = out
+        if bo_qua:      # 2.17.2: điểm không chọn quét giữ lại kết quả cũ ở khoá riêng — vẫn là bằng chứng "đã cài", không hiện lên bảng/giám sát
+            co = {p["stt"] for p in out["diem"]}
+            cu = dict(ls_truoc.get("ngoai_luot") or {})
+            cu.update({p["stt"]: p for p in ls_truoc.get("diem", []) if p.get("stt") not in co})
+            luu = dict(out, ngoai_luot={k: v for k, v in cu.items() if k not in co})
         with open(f, "w", encoding="utf-8") as fh:
-            json.dump(out, fh, ensure_ascii=False)
+            json.dump(luu, fh, ensure_ascii=False)
     if ds_la:
         log(f"⚠ CAM LẠ: theo file {tong_file} cam + {len(ds_la)} cam lạ scan thấy ở "
             + "; ".join(f"điểm {x['stt']} ({x['domain']}:{x['http']}{', MỚI' if x['moi'] else ''})" for x in ds_la))

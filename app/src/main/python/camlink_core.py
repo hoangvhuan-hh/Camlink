@@ -704,12 +704,41 @@ def ds_du_an():
             for ma, da in _cac_du_an().items()]
 
 
-def tuxa_kiem(ma, log, nhanh=True):
-    """nhanh=True: điểm lần trước toàn ĐẠT lấy lại từ lịch sử (live xác minh), chỉ quét lại điểm có sự cố. nhanh=False: quét hết."""
+def tuxa_chon_diem(ma):
+    """2.17.2 — danh sách chọn điểm quét: mọi điểm có tên miền (trừ ghim dùng chung modem), kèm lý do đã cài / chưa;
+    tick sẵn điểm ĐÃ CÀI (cài bằng app, có hồ sơ, từng thấy cam). Đã chọn lần trước thì giữ lựa chọn đó (cộng điểm app vừa cài xong)."""
+    da = _doc_du_an(ma)
+    ls = _lich_su_kiem(ma)
+    chon = da.get("chon_quet")
+    out = []
+    for k in sorted(da.get("diem", {}), key=lambda x: int(x) if str(x).isdigit() else 9999):
+        d = da["diem"][k]
+        if not d.get("domain") or (d.get("chung") or {}).get("stt"):
+            continue
+        ly = diem_da_cai(da, k, ls)
+        moi_cai = bool((da.get("da_xong") or {}).get(k) or ((da.get("ho_so") or {}).get(k) or {}).get("cam"))
+        tick = (k in chon or moi_cai) if isinstance(chon, list) else bool(ly)
+        out.append({"stt": k, "ten": d.get("ten", ""), "domain": d["domain"], "da_cai": ly or "chưa thấy dấu hiệu đã cài", "tick": tick})
+    return json.dumps(out, ensure_ascii=False)
+
+
+def tuxa_kiem(ma, log, nhanh=True, chon=None):
+    """nhanh=True: điểm lần trước toàn ĐẠT lấy lại từ lịch sử (live xác minh), chỉ quét lại điểm có sự cố. nhanh=False: quét hết.
+    chon (2.17.2): JSON danh sách số điểm anh chọn quét — app nhớ cho lần sau; điểm không chọn không chạm tới."""
     import camlink_tuxa as T
     log = _cb(log)
     da = _doc_du_an(ma)
-    kq = T.kiem_du_an(GOC, da, ma, C.doc_cai_dat(), log, nhanh=bool(nhanh))
+    bo_qua = None
+    if chon:
+        ds_chon = [str(x) for x in (json.loads(chon) if isinstance(chon, str) else list(chon))]
+        da["chon_quet"] = ds_chon
+        _ghi_du_an(ma, da)
+        bo_qua = [k for k in da.get("diem", {}) if k not in ds_chon]
+    else:      # tự mở / vào từ thẻ điểm lỗi: dùng đúng các điểm đang tick (đã cài hoặc anh đã chọn); chưa tick điểm nào thì quét hết như cũ
+        ds_chon = [x["stt"] for x in json.loads(tuxa_chon_diem(ma)) if x["tick"]]
+        if ds_chon:
+            bo_qua = [k for k in da.get("diem", {}) if k not in ds_chon]
+    kq = T.kiem_du_an(GOC, da, ma, C.doc_cai_dat(), log, nhanh=bool(nhanh), bo_qua=bo_qua)
     # tự ghi hiệu chỉnh vào hồ sơ dự án (giữ giá trị gốc của file để đối chiếu)
     doi = False
     for h in kq.get("hieu_chinh", []):
@@ -1901,7 +1930,8 @@ def _lich_su_kiem(ma):
     try:
         with open(T._f_lich_su(GOC, ma), encoding="utf-8") as fh:
             kq = json.load(fh)
-        out = {str(p.get("stt")): p for p in kq.get("diem", [])}
+        out = {str(k): p for k, p in (kq.get("ngoai_luot") or {}).items()}      # 2.17.2: điểm không quét lần gần nhất
+        out.update({str(p.get("stt")): p for p in kq.get("diem", [])})
         out["_luc"] = {"luc": str(kq.get("luc", "")), "cam": []}      # giờ của lần kiểm (khoá riêng, không trùng số điểm)
         return out
     except (OSError, ValueError):
