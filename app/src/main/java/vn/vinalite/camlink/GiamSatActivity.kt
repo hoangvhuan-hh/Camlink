@@ -198,7 +198,8 @@ class GiamSatActivity : Activity() {
             the.second.text = "Điểm $stt · $l/${cs.size} lên · ${cs.values.first().p.optString("ten")}" + khaNangGon(cs.values.first().p, muc)
             the.second.setTextColor(Color.parseColor(when (muc) { "xanh" -> "#7ED6A0"; "vang" -> "#FFD166"; "do" -> "#FF8A80"; else -> "#E7EDF2" }))
         }
-        tieuDe?.text = "${kq.optString("du_an")} · $len/$tong cam lên · TRỰC TIẾP" +
+        val tm = kq.optInt("so_diem_tm", 0)      // 2.17.7: ghi rõ phạm vi — đang hiện bao nhiêu điểm trên tổng số điểm có tên miền
+        tieuDe?.text = "${kq.optString("du_an")} · $len/$tong cam lên · ${theDiem.size}" + (if (tm > 0) "/$tm" else "") + " điểm · TRỰC TIẾP" +
             (if (cuNhat > 0) " (đo ${((now - cuNhat) / 1000)}s trước)" else " (đang đo…)")
     }
 

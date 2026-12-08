@@ -775,6 +775,29 @@ def tuxa_chon_diem(ma):
         moi_cai = bool((da.get("da_xong") or {}).get(k) or ((da.get("ho_so") or {}).get(k) or {}).get("cam"))
         tick = (k in chon or moi_cai) if isinstance(chon, list) else bool(ly)
         out.append({"stt": k, "ten": d.get("ten", ""), "domain": d["domain"], "da_cai": ly or "chưa thấy dấu hiệu đã cài", "tick": tick})
+    # 2.17.7 — điểm thợ CÀI TAY / cam lên SAU lần quét trước: app không có dấu hiệu "đã cài" nên bỏ trống → gõ nhanh tên miền,
+    # cam trả lời thì TỰ TICK (anh Huan 08/12: vào tên miền thấy hình mà app không quét tới vì nhớ trạng thái đỏ hôm qua)
+    import camlink_tuxa as T
+    from concurrent.futures import ThreadPoolExecutor
+    can = [x for x in out if not x["tick"]]
+    def cong_cua(x):
+        p = [C.HTTP[0]]      # cam 1 mọi điểm theo quy ước 8080
+        p += [int(c.get("http") or 0) for c in ((ls.get(x["stt"]) or {}).get("cam") or []) if c.get("http")]
+        p += [int(c.get("http") or 0) for c in (((da.get("ho_so") or {}).get(x["stt"]) or {}).get("cam") or []) if c.get("http")]
+        return list(dict.fromkeys(q for q in p if q))[:3]
+    def go(x):
+        for q in cong_cua(x):
+            try:
+                if T.cham(x["domain"], q, 1.5) == "mo":
+                    return x, q
+            except Exception:
+                pass
+        return x, None
+    if can:
+        with ThreadPoolExecutor(min(32, len(can))) as ex:
+            for x, q in ex.map(go, can):
+                if q:
+                    x["tick"], x["da_cai"] = True, f"cam đang trả lời qua tên miền (cổng {q})"
     return json.dumps(out, ensure_ascii=False)
 
 
@@ -831,6 +854,7 @@ def tuxa_kiem(ma, log, nhanh=True, chon=None):
             kq["litemark"]["da_gui"] = L.goi_canh_bao(ma, kq, PHIEN_BAN_LOI, log, da)
         except Exception as e:
             log(f"⚠ LiteMark: {e}")
+    kq["so_diem_tm"] = sum(1 for d in da.get("diem", {}).values() if d.get("domain") and not (d.get("chung") or {}).get("stt"))   # 2.17.7 tiêu đề Giám sát
     ho_so_tu_dong(ma)      # sau mỗi lượt kiểm tra từ xa: hồ sơ hệ thống tự cập nhật (người dùng không phải bấm tạo)
     return json.dumps(kq, ensure_ascii=False)
 
@@ -1153,7 +1177,13 @@ def tuxa_gan_nhat(ma):
     """2.17.3: trả JSON đã đọc được (file hỏng thì cất .hong, trả "") — không bao giờ đưa chuỗi hỏng sang màn Giám sát."""
     import camlink_tuxa as T
     ls = T.doc_lich_su(GOC, ma)
-    return json.dumps(ls, ensure_ascii=False) if ls else ""
+    if not ls:
+        return ""
+    try:      # 2.17.7: Giám sát ghi đúng phạm vi "đã quét X/Y điểm có tên miền"
+        ls["so_diem_tm"] = sum(1 for d in _doc_du_an(ma).get("diem", {}).values() if d.get("domain") and not (d.get("chung") or {}).get("stt"))
+    except Exception:
+        pass
+    return json.dumps(ls, ensure_ascii=False)
 
 
 def tuxa_sua(ma, stt, so, viec, log):

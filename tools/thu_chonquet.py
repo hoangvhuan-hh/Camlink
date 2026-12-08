@@ -54,6 +54,7 @@ NK = []
 t0 = [0]
 def log(s):
     NK.append((time.time(), s))
+dem_cham.clear()   # 2.17.7: hộp chọn (Q1) được gõ nhanh 1 cổng; phần QUÉT sau đó không được chạm điểm không chọn
 kq = json.loads(K.tuxa_kiem(ma, log, False, json.dumps(tick)))
 cham_ngoai = sorted(h for h in dem_cham if h.startswith("127.0.8.") and int(h.split(".")[-1]) > 5)
 kt(f"Q2: điểm không chọn (6–10) không bị chạm cổng nào — bị chạm: {cham_ngoai}", not cham_ngoai)
@@ -81,7 +82,23 @@ kt("Q4: lịch sử vẫn giữ điểm 2, 3 'đã cài' dù lần sau anh bỏ 
 dem_cham.clear()
 kq5 = json.loads(K.tuxa_kiem(ma, lambda s: None, False, None))
 kt("Q5: tự mở (không chọn) → chỉ quét điểm đang tick", sorted((p["stt"] for p in kq5["diem"]), key=int) == tick
-   and not [h for h in dem_cham if int(h.split(".")[-1]) > 5])
+   and not [h for h, n in dem_cham.items() if int(h.split(".")[-1]) > 5 and n > 1])   # 2.17.7: chỉ được GÕ NHANH 1 cổng (tìm điểm cài tay), không quét
+# Q6 (anh Huan 08/12 14:17): điểm thợ CÀI TAY, lần quét hôm qua cam chưa lên kịp nên bị đỏ (không có dấu hiệu "đã cài"), nay cam đã lên
+#     → mở hộp chọn: app gõ nhanh tên miền, thấy cam trả lời → TỰ TICK, ghi lý do "cam đang trả lời"
+c11 = S.Cam("127.0.8.11"); c11.http, c11.rtsp = 8080, 554; c11.model = "OR-IPC-B4"; c11.mac = "78:CE:A5:00:11:01"; S.bat(c11)
+da = K._doc_du_an(ma)
+da["diem"]["11"] = {"ten": "Điểm 11 (cài tay)", "domain": "127.0.8.11", "so": 1, "u": "", "p": ""}
+K._ghi_du_an(ma, da)
+import time as _t
+t0 = _t.time()
+ds6 = {x["stt"]: x for x in json.loads(K.tuxa_chon_diem(ma))}
+kt(f"Q6: điểm cài tay cam đang lên → tự tick, lý do 'cam đang trả lời' — {ds6.get('11', {}).get('tick')} · {ds6.get('11', {}).get('da_cai', '')[:40]} · {round(_t.time() - t0, 1)} giây",
+   ds6.get("11", {}).get("tick") is True and "trả lời" in ds6["11"].get("da_cai", ""))
+kt("Q6: điểm im lặng không có dấu hiệu (6–10) vẫn để trống", all(not ds6[k]["tick"] for k in ("6", "7", "8", "9", "10")))
+kt(f"Q6: gõ nhanh cả dự án không quá 8 giây — {round(_t.time() - t0, 1)}", _t.time() - t0 <= 8)
+# Q7: Giám sát nói đúng phạm vi — kết quả mang số điểm có tên miền của dự án để tiêu đề ghi "đã quét X/Y điểm"
+gs = json.loads(K.tuxa_gan_nhat(ma))
+kt(f"Q7: kết quả cho Giám sát có số điểm có tên miền của dự án — {gs.get('so_diem_tm')}", gs.get("so_diem_tm") == 11)
 S.tat_het()
 if hong:
     print(f"HỎNG {len(hong)} mục"); sys.exit(1)

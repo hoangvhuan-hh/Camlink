@@ -666,7 +666,16 @@ class TuXaActivity : Activity() {
     /** 2.17.2 — chọn điểm quét: app tick sẵn điểm đã cài, anh tick thêm / bỏ bớt; app nhớ cho lần sau. */
     private fun chonRoiKiem(nhanh: Boolean) {
         if (ma.isEmpty() || dangChay) return
-        val ds = try { JSONArray(core.callAttr("tuxa_chon_diem", ma).toString()) } catch (_: Exception) { JSONArray() }
+        // 2.17.7: gõ nhanh tên miền mọi điểm (tìm điểm cài tay đã có cam lên) chạy NỀN, không đơ màn
+        val cho = Toast.makeText(this, "Đang gõ nhanh tên miền các điểm để tick sẵn điểm có cam…", Toast.LENGTH_LONG); cho.show()
+        Thread {
+            val ds = try { JSONArray(core.callAttr("tuxa_chon_diem", ma).toString()) } catch (_: Exception) { JSONArray() }
+            runOnUiThread { cho.cancel(); if (!isFinishing) hienHopChon(nhanh, ds) }
+        }.start()
+    }
+
+    private fun hienHopChon(nhanh: Boolean, ds: JSONArray) {
+        if (dangChay) return
         if (ds.length() == 0) { kiem(nhanh); return }
         val nhan = Array(ds.length()) { i -> ds.getJSONObject(i).let { "Điểm ${it.optString("stt")} · ${it.optString("ten")}\n   ${it.optString("da_cai")}" } }
         val chon = BooleanArray(ds.length()) { i -> ds.getJSONObject(i).optBoolean("tick") }

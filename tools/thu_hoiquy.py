@@ -44,6 +44,7 @@
 #   40 Số cam của điểm lấy một lần lúc nhận dự án, theo SỐ ghim → LiteMark đánh số lại là lấy nhầm ghim khác . thu_socam_lm.py (S1–S4)
 #   41 Cài điểm chậm: chờ IP cũ 25 giây + quét lại cả mạng dù đã đủ số cam; không ghi giờ từng bước nên không đo được chỗ chậm . thu_nhieucam.py (N8–N13)
 #   42 Điểm 38 Tân Triều: cam PTZ từ chối 8083 "Port in use" → app dừng; thợ đặt tay 8088 thì lần cài sau app lại ép về 8083 và không thấy cam ở 8088 . thu_nhieucam.py (N14, N15)
+#   43 Giám sát Tân Triều chỉ 13 cam dù hơn 20 cam đang lên: điểm cài tay hôm qua bị đỏ không có dấu hiệu "đã cài" nên không được tick quét lại . thu_chonquet.py (Q6, Q7)
 import os, sys, json, shutil, tempfile, time, socket
 os.environ["CAMLINK_THU_NOI_BO"] = "1"
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/python"))
