@@ -68,6 +68,10 @@ GW = None       # app Android truyền gateway thật (từ WiFi)
 
 
 def log(s=""):
+    s = str(s)
+    if T0_CHAY and (s.startswith("-- Bước") or s.startswith("✔ Bước")):      # 2.17.5: giờ từng bước để đo chỗ chậm
+        g = int(time.time() - T0_CHAY)
+        s += f"  ⏱ {g // 60:02d}:{g % 60:02d}"
     if LOG_CB:
         LOG_CB(str(s))
     else:
@@ -94,7 +98,10 @@ CAI_THIEU = False      # 2.17.4 — người dùng chọn "Cài N cam trước" 
 
 
 DEM_DO = {}      # 2.17.4 — lần dò ONVIF gần nhất: {ip: số cam KHÁC NHAU trả lời từ IP đó} (cam mới cùng IP xuất xưởng → >1)
-CHO_CAM_TRUNG = 25      # giây chờ ở IP cũ cho cam kế tiếp (cùng IP xuất xưởng) lộ ra sau khi cam trước đã đổi IP
+CHO_CAM_TRUNG = 12      # giây chờ ở IP cũ khi CHƯA biết còn cam (đích LiteMark chưa đủ, dò ONVIF không đếm được)
+CHO_CAM_CHAC = 30       # giây chờ khi dò ONVIF ĐÃ đếm còn cam ở IP đó (chắc chắn có, chỉ chờ mạng nhận ra)
+MAX_CAM = 0             # 2.17.5 — số cam tối đa mỗi điểm của dự án (core nạp trước mỗi lượt); 0 = theo số suất IP/cổng
+T0_CHAY = 0.0           # giờ bắt đầu lượt cài → nhật ký ghi giờ từng bước
 
 
 def do_onvif(cho=2.5):
@@ -601,7 +608,8 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
     gw = GW or ".".join(may.split(".")[:3]) + ".1"
     log(f"Máy này {may}, modem {gw}")
     tien_do(5)
-    global LY_DO_0CAM, TM_LECH, GHI_DE_DDNS, DUNG_VI_MAT_MODEM, CAI_THIEU
+    global LY_DO_0CAM, TM_LECH, GHI_DE_DDNS, DUNG_VI_MAT_MODEM, CAI_THIEU, T0_CHAY
+    T0_CHAY = time.time()
     DUNG.clear()
     KHOA_DUNG.clear()
     del VIEC_CON[:]
@@ -833,25 +841,12 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
     cams = sorted([(c[0], c[1], c[2], c[3], so_cua[c[0]], khoa_cam.get(c[0], cam_goc)) for c in cams], key=lambda c: c[4])
     da_dat_tai = {}      # IP cũ → số cam đã đặt xong từ IP đó (cam cùng IP xuất xưởng)
     ket_qua, luat = [], []
-    vt, da_quet_lai = -1, False
+    vt = -1
+    CHENH = []
     while True:      # danh sách cam có thể DÀI THÊM khi cam cùng IP lộ ra / quét lại cả mạng thấy thêm
         vt += 1
-        if vt >= len(cams):
-            if ds_ip or not so_file or len(cams) >= so_file or da_quet_lai:
-                break
-            da_quet_lai = True      # lưới an toàn: còn thiếu so với file → quét lại cả mạng MỘT lần rồi mới kết luận
-            log(f"   Mới có {len(cams)}/{so_file} cam → quét lại cả mạng một lượt …")
-            tim2 = quet(dau + ".0/24", {gw, may} | {k["ip"] for k in ket_qua})
-            for ip2, p2 in sorted(tim2.items(), key=lambda x: int(x[0].rsplit(".", 1)[1])):
-                if len(cams) >= so_file:
-                    break
-                moi = _cam_ke_tiep(ip2, p2, 1, cam_goc, dau, da_lay, dang_dung, cho=3)
-                if moi:
-                    log(f"   Quét lại cả mạng thấy thêm cam {ip2}:{p2}")
-                    cams.append(moi)
-                    da_lay.add(moi[4])
-            if vt >= len(cams):
-                break
+        if vt >= len(cams):      # anh Huan 08/12: chỉ quét lại đúng IP cũ, không quét lại cả mạng
+            break
         ip, port, ov, tt, i, khoa_c = cams[vt]
 
         if DUNG_VI_MAT_MODEM:
@@ -979,8 +974,14 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
             if ip != ip_moi:      # 2.17.4 — quy trình thủ công: đổi IP một cam → quét lại IP cũ, còn cam thì đặt tiếp
                 da_dat_tai[ip] = da_dat_tai.get(ip, 0) + 1
                 con = DEM_DO.get(ip, 0) - da_dat_tai[ip]
-                if con > 0 or (so_file and len(cams) < so_file):
-                    moi = _cam_ke_tiep(ip, port, con, cam_goc, dau, da_lay, dang_dung)
+                gioi = min(MAX_CAM or len(HTTP), len(HTTP))
+                if len(cams) >= gioi:
+                    if con > 0:
+                        VIEC_CON.append(f"Điểm có hơn {gioi} cam (dò ONVIF còn {con} cam ở {ip}) — vượt số cam tối đa mỗi điểm của dự án, "
+                                        f"cam dư chưa cài: kiểm lại, cần thì tăng 'Số cam tối đa mỗi điểm'")
+                        log(f"   ⚠ Đã đủ {gioi} cam (tối đa mỗi điểm) mà dò ONVIF còn {con} cam ở {ip} → không cài thêm")
+                elif con > 0 or (so_file and len(cams) < so_file):      # đủ đích LiteMark + dò ONVIF hết cam → không chờ thêm giây nào
+                    moi = _cam_ke_tiep(ip, port, con, cam_goc, dau, da_lay, dang_dung, cho=CHO_CAM_CHAC if con > 0 else None)
                     if moi:
                         cams.append(moi)
                         da_lay.add(moi[4])
@@ -999,6 +1000,10 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
     xong.append("Cấu hình cam")
     log(f"✔ Bước 4/6 · Cấu hình cam: {len(ket_qua)} cam đã đặt IP, port, DDNS")
     thieu = max(0, so_file - len(cams))
+    if so_file and len(cams) > so_file:      # 2.17.5: thực tế nhiều hơn số ghi trên ghim / file → cài đủ thực tế, báo chênh lệch
+        nguon = "LiteMark" if d.get("lm_stt") else "File"
+        log(f"⚠ {nguon} ghi {so_file} cam, thực tế {len(cams)} cam — đã cài đủ {len(cams)}")
+        CHENH.append({"ngan": "Số cam", "viec": f"{nguon} ghi {so_file} cam, thực tế {len(cams)} cam (đã cài đủ)", "xong": True, "ly_do": "", "ghi_chu": True})
     if thieu and not cai_truoc:      # đã đặt xong mọi cam vào được → hỏi phần thiếu (cam đã đặt giữ nguyên)
         them = [_cau_khac_dai(ip_k, port_k, gw) for ip_k, port_k in khac_dai]
         cau = (f"Điểm này {so_file} cam, mới thấy {len(cams)} cam (đã đặt IP xong {len(cams)} cam)"
@@ -1150,6 +1155,7 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
     for ip, port in sai_pass:
         bao_cao.append({"ngan": f"Cam {ip}", "viec": f"Cam {ip}:{port}", "xong": False,
                         "ly_do": (unv_tt.get(ip) or ("", "cam từ chối user/pass cam đã lưu trong app"))[1][:220]})
+    bao_cao += CHENH
     if thieu:      # 2.17.4: anh chọn "cài trước" → điểm còn tồn đúng phần cam thiếu
         bao_cao.append({"ngan": "Đủ số cam", "viec": f"Đủ {so_file} cam theo file", "xong": False,
                         "ly_do": f"mới cài {len(cams)}/{so_file} cam, còn thiếu {thieu} cam — lắp / cắm cam còn thiếu rồi bấm cài lại (cam đã cài giữ nguyên)"})

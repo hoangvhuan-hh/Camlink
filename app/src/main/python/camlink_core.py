@@ -330,12 +330,50 @@ def tom_tat_dung():
     return "\n".join(dong)
 
 
+def lam_moi_so_cam(ma, stt, log=print):
+    """2.17.5 — lấy số cam mới nhất của ghim LiteMark ghép với điểm, ghi vào dự án. Trả số cam hoặc None (giữ số cũ)."""
+    import camlink_litemark as L
+    log = _cb(log)
+    da = _doc_du_an(ma)
+    r = L.so_cam_moi(da, stt, log)
+    if not r:
+        return None
+    so, g = r
+    d = da["diem"][stt]
+    cu = int(d.get("so") or 0)
+    if so > 0:
+        d["so"] = d["lm_so"] = so
+    d["lm_stt"] = str(g.get("stt"))
+    _ghi_du_an(ma, da)
+    log(f"   Số cam theo ghim LiteMark {g.get('stt')} «{g.get('ten') or '—'}»: {so}" + (f" (trước lưu {cu})" if so != cu else ""))
+    return so if so > 0 else None
+
+
+def so_cam_toi_da(ma):
+    """Số cam tối đa mỗi điểm của dự án: anh đặt tay thì theo anh, chưa đặt thì = số cam lớn nhất các điểm; không quá số suất IP/cổng."""
+    da = _doc_du_an(ma)
+    n = int(da.get("max_cam") or 0) or max([int(x.get("so") or 0) for x in da.get("diem", {}).values()] or [0])
+    return max(1, min(n or len(C.HTTP), len(C.HTTP)))
+
+
+def dat_so_cam_toi_da(ma, n):
+    da = _doc_du_an(ma)
+    da["max_cam"] = max(1, min(int(n), len(C.HTTP)))
+    _ghi_du_an(ma, da)
+    return da["max_cam"]
+
+
 def chay(ma, stt, may_ip, gw, log):
     log = _cb(log)
     C.LOG_CB, C.GW = log, gw or None
     if may_ip:
         os.environ["CAMLINK_MAY"] = may_ip
+    try:
+        lam_moi_so_cam(ma, stt, log)      # 2.17.5: đích = số cam ghim LiteMark mới nhất
+    except Exception:
+        pass
     da = _doc_du_an(ma)
+    C.MAX_CAM = so_cam_toi_da(ma)
     C.PHU_LY.clear()
     C.PHU_LY.update(da["diem"])
     C.NHAT_KY.clear()

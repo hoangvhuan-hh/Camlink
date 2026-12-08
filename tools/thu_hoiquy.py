@@ -41,6 +41,8 @@
 #   37 Thêm cam vào điểm đã cài: cam mới chiếm .200, cam cũ bị đổi IP/port (xếp theo IP rồi gán lại từ đầu) . thu_nhieucam.py (N2)
 #   38 File ghi 4 cam mà thấy 3: app chỉ ghi cảnh báo rồi báo điểm đạt; cam cổng lạ / dải IP khác bị bỏ sót im lặng . thu_nhieucam.py (N3–N5)
 #   39 Điểm 43 Tân Triều: 2 cam mới cùng IP xuất xưởng → app quét 1 lần thấy 1 cam, cài 1 con rồi thôi (tay cài từng con thì lên đủ) . thu_nhieucam.py (N6, N7)
+#   40 Số cam của điểm lấy một lần lúc nhận dự án, theo SỐ ghim → LiteMark đánh số lại là lấy nhầm ghim khác . thu_socam_lm.py (S1–S4)
+#   41 Cài điểm chậm: chờ IP cũ 25 giây + quét lại cả mạng dù đã đủ số cam; không ghi giờ từng bước nên không đo được chỗ chậm . thu_nhieucam.py (N8–N13)
 import os, sys, json, shutil, tempfile, time, socket
 os.environ["CAMLINK_THU_NOI_BO"] = "1"
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/python"))

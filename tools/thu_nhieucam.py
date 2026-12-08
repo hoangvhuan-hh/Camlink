@@ -136,6 +136,74 @@ C.chay("44", "admin", HE_THONG, "admin", HE_THONG); time.sleep(1)
 kt(f"N7: không có số cam trong file, dò ONVIF đếm 2 cam cùng IP → đặt đủ 2 cam — {ip_cam()}",
    sorted(ip_cam()) == [("127.0.8.200", 8080, 554), ("127.0.8.201", 8081, 5541)] and not dung())
 TRA_DO[:] = []
+# ---- 2.17.5: đích = số cam ghim LiteMark, chặn trên = số cam tối đa mỗi điểm, không quét lại cả mạng, chờ IP cũ tối đa 12 giây
+class CamChuoi(Cam):
+    """Chuỗi cam mới cùng IP xuất xưởng: con nào đổi IP đi thì con kế tiếp (còn n con) lộ ra ở IP cũ."""
+    def __init__(self, ten, ip, pw, con=0, **k):
+        Cam.__init__(self, ten, ip, pw, **k); self.con = con
+    def doi(self, ip=None, http=None, khoi_dong=False, rtsp=None):
+        cu = self.ip
+        Cam.doi(self, ip=ip, http=http, khoi_dong=khoi_dong, rtsp=rtsp)
+        if ip and ip != cu and self.con > 0 and not getattr(self, "da_nha", False):
+            self.da_nha = True
+            n, so = self.con, len(CAM) + 1
+            threading.Thread(target=lambda: (time.sleep(2.5), CAM.append(CamChuoi(f"cam{so}", cu, HE_THONG, n - 1))), daemon=True).start()
+
+def chay_do():
+    t0 = time.time(); C.chay("44", "admin", HE_THONG, "admin", HE_THONG); time.sleep(1); return time.time() - t0
+
+def nk_co(chu):
+    return [x for x in nk if chu in x]
+
+# N8: ghim ghi 2, 2 cam cùng IP, dò ONVIF đếm đúng 2 → đặt xong 2 là sang mở port, không chờ / không quét lại
+for c in CAM: c.tat()
+del CAM[:]
+lam_moi(CamChuoi("cam1", "127.0.8.70", HE_THONG, 1), so=2)
+TRA_DO[:] = [("127.0.8.70", 80, "a"), ("127.0.8.70", 80, "b")]
+C.chay("44", "admin", HE_THONG, "admin", HE_THONG); time.sleep(1)
+kt(f"N8: đủ 2 cam theo LiteMark → không có lượt chờ 'không còn cam' / quét lại cả mạng — {sorted(ip_cam())}",
+   sorted(ip_cam()) == [("127.0.8.200", 8080, 554), ("127.0.8.201", 8081, 5541)] and not dung()
+   and not nk_co("không còn cam nào trả lời") and not nk_co("quét lại cả mạng"))
+
+# N9: ghim ghi 2 mà thực tế 1 (dò ONVIF không đếm được) → chờ IP cũ tối đa 12 giây rồi hỏi, không quét lại cả mạng
+for c in CAM: c.tat()
+del CAM[:]
+lam_moi(Cam("cam1", "127.0.8.71", HE_THONG), so=2)
+TRA_DO[:] = []
+t9 = chay_do()
+d9 = dung()
+kt(f"N9: thiếu → chờ IP cũ ≤ 12 giây rồi hỏi (CHO_CAM_TRUNG={C.CHO_CAM_TRUNG}), không quét lại cả mạng — {d9.get('loai')}",
+   d9.get("loai") == "thieu_cam" and C.CHO_CAM_TRUNG <= 12 and not nk_co("quét lại cả mạng"))
+
+# N10: ghim ghi 2 mà thực tế 3 (dò ONVIF đếm 3), tối đa 4 → cài đủ 3, báo chênh lệch
+for c in CAM: c.tat()
+del CAM[:]
+lam_moi(CamChuoi("cam1", "127.0.8.72", HE_THONG, 2), so=2)
+C.PHU_LY["44"]["lm_stt"] = "44"      # điểm của dự án nhận từ LiteMark (số cam lấy từ ghim)
+C.MAX_CAM = 4
+TRA_DO[:] = [("127.0.8.72", 80, "a"), ("127.0.8.72", 80, "b"), ("127.0.8.72", 80, "c")]
+C.chay("44", "admin", HE_THONG, "admin", HE_THONG); time.sleep(1)
+kt(f"N10: LiteMark 2, thực tế 3 → cài đủ 3 cam, báo chênh lệch — {sorted(ip_cam())}",
+   sorted(ip_cam()) == [("127.0.8.200", 8080, 554), ("127.0.8.201", 8081, 5541), ("127.0.8.202", 8082, 5542)] and not dung()
+   and any("LiteMark ghi 2" in (b.get("viec", "") + b.get("ly_do", "")) and "3" in b.get("viec", "") for b in C.KQ_CUOI.get("bao_cao", [])))
+
+# N11: thực tế 5 cam cùng IP, tối đa 4 → dừng ở 4, báo "hơn 4 cam"
+for c in CAM: c.tat()
+del CAM[:]
+lam_moi(CamChuoi("cam1", "127.0.8.73", HE_THONG, 4), so=4)
+C.MAX_CAM = 4
+TRA_DO[:] = [("127.0.8.73", 80, x) for x in "abcde"]
+C.chay("44", "admin", HE_THONG, "admin", HE_THONG); time.sleep(1)
+co_ip = sorted(x for x in ip_cam() if x[0].endswith((".200", ".201", ".202", ".203", ".204", ".205")))
+kt(f"N11: 5 cam, tối đa 4 → chỉ cài 4, báo hơn 4 cam — {co_ip} · {[v for v in C.VIEC_CON if 'hơn' in v][:1]}",
+   co_ip == [("127.0.8.200", 8080, 554), ("127.0.8.201", 8081, 5541), ("127.0.8.202", 8082, 5542), ("127.0.8.203", 8083, 5543)]
+   and any("hơn 4 cam" in v for v in C.VIEC_CON))
+C.MAX_CAM = 0
+C.PHU_LY["44"].pop("lm_stt", None)
+
+# N13: nhật ký có giờ từng bước
+kt(f"N13: nhật ký ghi giờ từng bước — {nk_co('-- Bước 4/6')[:1]}", nk_co("-- Bước") and all("⏱" in x for x in nk_co("-- Bước")))
+TRA_DO[:] = []
 for c in CAM: c.tat()
 import gialap_diem as _GD
 print(f"✓ Một điểm 1–4 cam: {_GD.dat}/{_GD.dat} đạt")

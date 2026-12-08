@@ -2055,6 +2055,12 @@ class MainActivity : Activity() {
             fun mauM(k: String) = if (d.optInt(k) == modem) M_XANH else M_DO
             dongTrang(v, "Tên miền DDNS", duM("ten_mien"), mauM("ten_mien"))
             dongTrang(v, "User/pass DDNS kèm tên miền", duM("tk_ddns"), mauM("tk_ddns"))
+            val maxCam = try { core.callAttr("so_cam_toi_da", ma).toInt() } catch (_: Exception) { 0 }      // 2.17.5
+            if (maxCam > 0) {
+                val r = chu("Số cam tối đa mỗi điểm: $maxCam  ✎  (app dừng tìm cam khi đủ số này)", 12.5f, M_MO)
+                r.setOnClickListener { hopMaxCam(ma, maxCam) }
+                v.addView(r, lpDoc(tren = 6))
+            }
             if (d.optInt("toa_do") < n) v.addView(chu("Điểm thiếu toạ độ: tới nơi app sẽ hỏi chọn điểm bằng tay.", 12f, M_MO), lpDoc(tren = 6))
             if (d.optInt("rieng") > 0) v.addView(chu("${d.optInt("rieng")} điểm đang dùng user/pass riêng (khác mặc định).", 12f, M_MO), lpDoc(tren = 4))
             // nút đúng việc tiếp theo
@@ -2076,6 +2082,14 @@ class MainActivity : Activity() {
         v.isClickable = true
         v.setOnClickListener { if (mo) dhMo.remove(ma) else dhMo.add(ma); veDsDuAn() }
         return v
+    }
+
+    /** 2.17.5 — số cam tối đa mỗi điểm của dự án (1–6). */
+    private fun hopMaxCam(ma: String, hienTai: Int) {
+        val np = android.widget.NumberPicker(this).apply { minValue = 1; maxValue = 6; value = hienTai.coerceIn(1, 6) }
+        AlertDialog.Builder(this).setTitle("Số cam tối đa mỗi điểm").setMessage("Điểm nhiều cam nhất của dự án có bao nhiêu cam? App tìm cam tới số này thì dừng.")
+            .setView(np).setPositiveButton("Lưu") { _, _ -> core.callAttr("dat_so_cam_toi_da", ma, np.value); veDsDuAn() }
+            .setNegativeButton("Huỷ", null).show()
     }
 
     /** Trang Cài đặt chung: user/pass mặc định + tự cài (tách khỏi danh sách dự án). */

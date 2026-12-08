@@ -469,6 +469,47 @@ def ma_da_noi_voi(id_ct, cac_ma):
     return next((m for m in cac_ma if lien_ket(m).get("id") == id_ct), None)
 
 
+def _ma_vt(t):
+    m = re.search(r"\b([A-Za-z]{1,4})\s*-?\s*0*(\d{1,3})\b", str(t or ""))
+    return (m.group(1).upper() + str(int(m.group(2)))) if m and m.group(1).upper() not in ("CAM", "DIEM", "ĐIEM", "HL") else ""
+
+
+def so_cam_moi(da, stt, log=print):
+    """2.17.5 — trước khi cài một điểm: hỏi LiteMark số cam MỚI NHẤT của đúng ghim đó (ghép theo mã vị trí, không có mã thì theo toạ độ ≤ 30 m;
+    LiteMark đánh số lại cũng không lệch). Trả (số cam, ghim) hoặc None nếu không hỏi được / không ghép được."""
+    import math
+    id_ct = (da.get("litemark") or {}).get("id")
+    if not id_ct:
+        return None
+    try:
+        ds = _goi(f"/api/camlink/cong-trinh/{id_ct}/diem", cho=6).get("diem", [])
+    except Exception as e:
+        log(f"   ⚠ Chưa hỏi được LiteMark số cam mới nhất ({e}) → dùng số đang lưu")
+        return None
+    d = da["diem"][stt]
+    ma = _ma_vt(d.get("lm_ten") or d.get("ten"))
+    g = None
+    if ma:
+        trung = [x for x in ds if _ma_vt(x.get("ten")) == ma]
+        g = trung[0] if len(trung) == 1 else None
+    td = (da.get("toa_do") or {}).get(stt)
+    if g is None and td:
+        def kc(x):
+            try:
+                la, ln = float(x["lat"]), float(x["lng"])
+            except (KeyError, TypeError, ValueError):
+                return 1e9
+            return math.hypot((la - td[0]) * 111320, (ln - td[1]) * 111320 * math.cos(math.radians(td[0])))
+        gan = sorted(ds, key=kc)
+        if gan and kc(gan[0]) <= 30 and (len(gan) == 1 or kc(gan[1]) > 30):
+            g = gan[0]
+    if g is None:
+        log(f"   ⚠ Không ghép được điểm {stt} với ghim LiteMark nào (mã «{ma or '—'}») → dùng số cam đang lưu")
+        return None
+    so = int(g.get("so_camera") or 0) + int(g.get("so_camera_bs") or 0)
+    return so, g
+
+
 def tao_du_an_tu_lm(id_ct, ten_ct, log=print):
     """Dựng dự án CamLink từ ghim LiteMark: số điểm, toạ độ, số cam lấy y nguyên — số điểm hai bên TRÙNG NHAU."""
     kq = _goi(f"/api/camlink/cong-trinh/{id_ct}/diem")
