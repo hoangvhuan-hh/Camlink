@@ -99,7 +99,7 @@ class TuXaActivity : Activity() {
             val p = chiTietDangQuet[stt]
             if (p == null) { Toast.makeText(this, "Điểm $stt đang quét — xong điểm này là xem được chi tiết", Toast.LENGTH_SHORT).show(); return }
             val cuon = ScrollView(this).apply { addView(theDiem(p).apply { tag = null }) }
-            AlertDialog.Builder(this).setTitle("Điểm $stt (đang quét cả dự án — bảng đầy đủ hiện khi xong lượt)").setView(cuon).setPositiveButton("Đóng", null).show()
+            AlertDialog.Builder(this).setTitle("Điểm ${soHien(p)} (đang quét cả dự án — bảng đầy đủ hiện khi xong lượt)").setView(cuon).setPositiveButton("Đóng", null).show()
             js("rada.chon('${sach(stt)}')")
             return
         }
@@ -677,7 +677,7 @@ class TuXaActivity : Activity() {
     private fun hienHopChon(nhanh: Boolean, ds: JSONArray) {
         if (dangChay) return
         if (ds.length() == 0) { kiem(nhanh); return }
-        val nhan = Array(ds.length()) { i -> ds.getJSONObject(i).let { "Điểm ${it.optString("stt")} · ${it.optString("ten")}\n   ${it.optString("da_cai")}" } }
+        val nhan = Array(ds.length()) { i -> ds.getJSONObject(i).let { "Điểm ${soHien(it)} · ${it.optString("ten")}\n   ${it.optString("da_cai")}" } }
         val chon = BooleanArray(ds.length()) { i -> ds.getJSONObject(i).optBoolean("tick") }
         val hop = AlertDialog.Builder(this)
             .setTitle("Chọn điểm quét (đã tick sẵn điểm đã cài)")
@@ -837,7 +837,7 @@ class TuXaActivity : Activity() {
         val muc = p.optString("muc")
         val t = the(mauVien[muc] ?: "#5B6776", mauNen[muc] ?: "#FFFFFF")
         t.tag = "diem_${p.optString("stt")}"
-        t.addView(chu("${bieu[muc]} Điểm ${p.optString("stt")}. ${p.optString("ten")}", 16f, true))
+        t.addView(chu("${bieu[muc]} Điểm ${soHien(p)}. ${p.optString("ten")}", 16f, true))
         t.addView(chu("${p.optString("tong")}  ·  ${p.optString("domain")}${if (p.optString("ip").isNotEmpty()) " → " + p.optString("ip") else ""}", 13f, mau = "#3B4654"))
         val mapUrl = p.optString("map")
         if (mapUrl.isNotEmpty()) t.addView(link("📍 Dẫn đường tới điểm (Google Maps)") { moLink(mapUrl) })
@@ -956,7 +956,7 @@ class TuXaActivity : Activity() {
         ct.addView(link("🌐 ${c.optString("web")}") { moLink(c.optString("web")) })
         ct.addView(link("▶ ${c.optString("live").replace(Regex("//[^@/]*@"), "//")}") {
             startActivity(Intent(this, XemLiveActivity::class.java).putExtra("url", c.optString("live"))
-                .putExtra("tieu_de", "Điểm ${p.optString("stt")} · cam ${c.optInt("so")}"))
+                .putExtra("tieu_de", "Điểm ${soHien(p)} · cam ${c.optInt("so")}"))
         })
         ct.addView(chu("User cam: ${c.optString("user")}   Pass cam: ${c.optString("pass")}\n" +
             "User No-IP: ${p.optString("noip_user")}   Pass No-IP: ${p.optString("noip_pass")}" +
@@ -972,7 +972,7 @@ class TuXaActivity : Activity() {
         h1.addView(nut("Mở web") { moLink(c.optString("web")) }, LinearLayout.LayoutParams(0, -2, 1f))
         h1.addView(nut("▶ Xem") {
             startActivity(Intent(this, XemLiveActivity::class.java).putExtra("url", c.optString("live"))
-                .putExtra("tieu_de", "Điểm ${p.optString("stt")} · cam ${c.optInt("so")}"))
+                .putExtra("tieu_de", "Điểm ${soHien(p)} · cam ${c.optInt("so")}"))
         }, LinearLayout.LayoutParams(0, -2, 1f))
         h1.addView(nut("Copy") { copy(thongTin) }, LinearLayout.LayoutParams(0, -2, 1f))
         ct.addView(h1)
@@ -1135,7 +1135,7 @@ class TuXaActivity : Activity() {
         val ten = core.callAttr("ten_sua", viec).toString()
         AlertDialog.Builder(this)
             .setTitle("$ten?")
-            .setMessage("Điểm ${p.optString("stt")}. ${p.optString("ten")} — cam ${c.optInt("so")}\n\nApp sẽ đăng nhập qua ${p.optString("domain")} để làm việc này. Xong tự kiểm tra lại điểm.")
+            .setMessage("Điểm ${soHien(p)}. ${p.optString("ten")} — cam ${c.optInt("so")}\n\nApp sẽ đăng nhập qua ${p.optString("domain")} để làm việc này. Xong tự kiểm tra lại điểm.")
             .setPositiveButton("LÀM") { _, _ -> sua(p, c, viec) }
             .setNegativeButton("Huỷ", null)
             .show()

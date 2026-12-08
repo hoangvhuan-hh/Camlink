@@ -486,6 +486,18 @@ def so_cam_moi(da, stt, log=print):
     except Exception as e:
         log(f"   ⚠ Chưa hỏi được LiteMark số cam mới nhất ({e}) → dùng số đang lưu")
         return None
+    g, ma = ghim_moi_cua(da, stt, ds)
+    if g is None:
+        log(f"   ⚠ Không ghép được điểm {stt} với ghim LiteMark nào (mã «{ma or '—'}») → dùng số cam đang lưu")
+        return None
+    so = int(g.get("so_camera") or 0) + int(g.get("so_camera_bs") or 0)
+    return so, g
+
+
+def ghim_moi_cua(da, stt, ds):
+    """Ghép điểm CamLink `stt` với ghim LiteMark trong danh sách MỚI NHẤT `ds`: theo mã vị trí (duy nhất), không có thì toạ độ ≤ 30 m (duy nhất).
+    Trả (ghim hoặc None, mã)."""
+    import math
     d = da["diem"][stt]
     ma = _ma_vt(d.get("lm_ten") or d.get("ten"))
     g = None
@@ -503,11 +515,7 @@ def so_cam_moi(da, stt, log=print):
         gan = sorted(ds, key=kc)
         if gan and kc(gan[0]) <= 30 and (len(gan) == 1 or kc(gan[1]) > 30):
             g = gan[0]
-    if g is None:
-        log(f"   ⚠ Không ghép được điểm {stt} với ghim LiteMark nào (mã «{ma or '—'}») → dùng số cam đang lưu")
-        return None
-    so = int(g.get("so_camera") or 0) + int(g.get("so_camera_bs") or 0)
-    return so, g
+    return g, ma
 
 
 def tao_du_an_tu_lm(id_ct, ten_ct, log=print):

@@ -195,7 +195,7 @@ class GiamSatActivity : Activity() {
             the.first.background = GradientDrawable().apply { setColor(Color.parseColor("#172029")); cornerRadius = dp(8).toFloat(); setStroke(dp(2), Color.parseColor(mauVien[muc] ?: "#5B6776")) }
             val cs = oLuoi.filter { it.value.p.optString("stt") == stt }
             val l = cs.keys.count { ttCam[it]?.tt == "xanh" }
-            the.second.text = "Điểm $stt · $l/${cs.size} lên · ${cs.values.first().p.optString("ten")}" + khaNangGon(cs.values.first().p, muc)
+            the.second.text = "Điểm ${cs.values.first().p.optString("so_hien").ifEmpty { stt }} · $l/${cs.size} lên · ${cs.values.first().p.optString("ten")}" + khaNangGon(cs.values.first().p, muc)
             the.second.setTextColor(Color.parseColor(when (muc) { "xanh" -> "#7ED6A0"; "vang" -> "#FFD166"; "do" -> "#FF8A80"; else -> "#E7EDF2" }))
         }
         val tm = kq.optInt("so_diem_tm", 0)      // 2.17.7: ghi rõ phạm vi — đang hiện bao nhiêu điểm trên tổng số điểm có tên miền
@@ -277,7 +277,7 @@ class GiamSatActivity : Activity() {
             val k = LinearLayout(this)
             k.orientation = LinearLayout.VERTICAL
             k.setPadding(dp(6), dp(6), dp(6), dp(6))
-            val dau = chu("Điểm ${p.optString("stt")} · ${p.optString("ten")}", 13f, true, "#E7EDF2").apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }
+            val dau = chu("Điểm ${soHien(p)} · ${p.optString("ten")}", 13f, true, "#E7EDF2").apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }
             k.addView(dau)
             theDiem[p.optString("stt")] = k to dau
             val cs = p.optJSONArray("cam") ?: JSONArray()
@@ -328,7 +328,7 @@ class GiamSatActivity : Activity() {
         dau.orientation = LinearLayout.HORIZONTAL
         dau.gravity = Gravity.CENTER_VERTICAL
         dau.addView(Button(this).apply { text = "‹ Lưới"; isAllCaps = false; setOnClickListener { veLuoi() } })
-        dau.addView(chu("Điểm ${p.optString("stt")}. ${p.optString("ten")} · lên $len/$tong", 15f, true, "#E7EDF2").apply { setPadding(dp(8), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f))
+        dau.addView(chu("Điểm ${soHien(p)}. ${p.optString("ten")} · lên $len/$tong", 15f, true, "#E7EDF2").apply { setPadding(dp(8), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f))
         goc.addView(dau)
         goc.addView(chu("${p.optString("domain")} → ${p.optString("ip")} · ${p.optString("tong")}", 12f, false, "#9AA8B5").apply { setPadding(dp(4), 0, dp(4), dp(6)) })
         val diemThat = p.optString("diem_that")
@@ -536,7 +536,7 @@ class GiamSatActivity : Activity() {
                 .setMessage("Nguyên nhân có khả năng sửa từ xa nhưng app chưa có thao tác tự động cho cam này (hoặc chưa vào được web modem). Bấm \"Kiểm tra sâu\" để app quét lại và đề xuất thao tác.")
                 .setPositiveButton("Kiểm tra sâu") { _, _ -> xacMinhDiem(p, true) }.setNegativeButton("Đóng", null).show(); return
         }
-        AlertDialog.Builder(this).setTitle("Sửa từ xa — điểm ${p.optString("stt")}")
+        AlertDialog.Builder(this).setTitle("Sửa từ xa — điểm ${soHien(p)}")
             .setMessage("App sẽ làm:\n" + viec.joinToString("\n") { "• Cam ${it.first}: ${it.third}" } + "\n\nXong tự kiểm tra lại điểm.")
             .setPositiveButton("Sửa") { _, _ ->
                 Toast.makeText(this, "Đang sửa từ xa…", Toast.LENGTH_SHORT).show()

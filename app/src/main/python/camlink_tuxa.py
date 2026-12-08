@@ -197,7 +197,7 @@ def _kiem_diem_goc(stt, d, cd, anh_dir, ma, ho_so=None):
     else:
         so, nguon_so = so_file, "số cam theo file khảo sát (Camera + Camera BS)"
     luc = time.strftime("%H:%M:%S %d/%m/%Y")
-    kq = {"stt": stt, "ten": d["ten"], "domain": dom, "noip_user": d.get("u", ""), "noip_pass": d.get("p", ""),
+    kq = {"stt": stt, "so_hien": str(d.get("so_lm") or stt), "ten": d["ten"], "domain": dom, "noip_user": d.get("u", ""), "noip_pass": d.get("p", ""),
           "ip": "", "tong": "", "muc": XANH, "viec": [], "web_modem": "", "cam": [], "luc": luc,
           "so": so, "so_file": so_file, "nguon_so": nguon_so}
     cams = [{"so": i + 1, "http": C.HTTP[i], "rtsp": C.RTSP[i], "web": f"http://{dom}:{C.HTTP[i]}",
@@ -810,7 +810,7 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
         try:
             r = kiem_diem(k, diem[k], cd, anh_dir, ma, ho_so.get(k))
         except Exception as e:
-            r = {"stt": k, "ten": diem[k]["ten"], "domain": diem[k]["domain"], "muc": DO, "tong": f"LỖI KIỂM TRA: {e}",
+            r = {"stt": k, "so_hien": str(diem[k].get("so_lm") or k), "ten": diem[k]["ten"], "domain": diem[k]["domain"], "muc": DO, "tong": f"LỖI KIỂM TRA: {e}",
                  "viec": ["Kiểm tra lại."], "cam": [], "ip": "", "web_modem": "", "noip_user": "", "noip_pass": ""}
         r["do_luc"] = time.time()          # giờ ĐO THẬT của điểm này (lần chép lại sau giữ nguyên giờ này)
         td = toa_do.get(k)
@@ -1586,7 +1586,7 @@ def rada_html(da, ma, ls, goc):
         if not d.get("domain"):
             continue
         t = td.get(k)
-        ds.append({"stt": str(k), "ten": d.get("ten", ""), "lat": t[0] if t else None, "lng": t[1] if t else None, "muc": truoc.get(str(k)) or "chua"})
+        ds.append({"stt": str(k), "so": str(d.get("so_lm") or k), "ten": d.get("ten", ""), "lat": t[0] if t else None, "lng": t[1] if t else None, "muc": truoc.get(str(k)) or "chua"})
     data = json.dumps(ds, ensure_ascii=False)
     ten = H.escape(da.get("ten", ""))
     page = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
@@ -1628,7 +1628,7 @@ body:not(.quet) .d.do{animation:nhay 1.1s ease-in-out infinite}
 <div id="thieu"><span>Chưa có toạ độ:</span></div>
 <script>
 var D=__DATA__,nut={},coTD=D.filter(function(d){return d.lat!=null}),khong=D.filter(function(d){return d.lat==null});
-function tao(d){var e=document.createElement('div');e.className='d '+(d.muc||'chua');e.textContent=d.stt;e.title=d.ten;
+function tao(d){var e=document.createElement('div');e.className='d '+(d.muc||'chua');e.textContent=d.so||d.stt;e.title=d.ten;
  e.onclick=function(ev){ev.stopPropagation();location.href='camlink://diem/'+encodeURIComponent(d.stt)};nut[d.stt]=e;return e}
 var m=null;
 try{ if(window.L&&coTD.length){ m=L.map('m',{zoomControl:true,attributionControl:true});

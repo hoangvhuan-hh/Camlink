@@ -343,10 +343,66 @@ def lam_moi_so_cam(ma, stt, log=print):
     cu = int(d.get("so") or 0)
     if so > 0:
         d["so"] = d["lm_so"] = so
-    d["lm_stt"] = str(g.get("stt"))
+    d["lm_stt"] = d["so_lm"] = str(g.get("stt"))
     _ghi_du_an(ma, da)
     log(f"   Số cam theo ghim LiteMark {g.get('stt')} «{g.get('ten') or '—'}»: {so}" + (f" (trước lưu {cu})" if so != cu else ""))
     return so if so > 0 else None
+
+
+def lam_moi_so_ghim(ma, log=print, ep=False):
+    """2.17.8 — số điểm HIỆN cho người dùng theo LiteMark hiện tại (LiteMark đánh số lại; thật: TT06 CamLink '26' = LiteMark 29).
+    Lấy lại danh sách ghim (tối đa 10 phút/lần, ep=True thì lấy ngay), ghép theo mã TT / toạ độ, ghi d["so_lm"].
+    Số nội bộ (khoá lịch sử, tên file nhật ký, tên miền) giữ nguyên. LiteMark không trả lời → giữ số lần trước."""
+    import camlink_litemark as L, time as _t
+    log = _cb(log)
+    da = _doc_du_an(ma)
+    id_ct = (da.get("litemark") or {}).get("id")
+    if not id_ct or (not ep and _t.time() - float(da.get("so_lm_luc") or 0) < 600):
+        return 0
+    try:
+        ds = L._goi(f"/api/camlink/cong-trinh/{id_ct}/diem", cho=6).get("diem", [])
+    except Exception as e:
+        log(f"⚠ Chưa lấy được số ghim LiteMark mới nhất ({e}) → giữ số đang hiện")
+        return 0
+    doi = 0
+    for st in da.get("diem", {}):
+        g, _ = L.ghim_moi_cua(da, st, ds)
+        if g is not None and str(g.get("stt")) != str(da["diem"][st].get("so_lm") or ""):
+            da["diem"][st]["so_lm"] = str(g.get("stt")); doi += 1
+    da["so_lm_luc"] = _t.time()
+    _ghi_du_an(ma, da)
+    return doi
+
+
+def lam_moi_so_ghim_tat_ca():
+    """Gọi nền khi mở app: làm mới số điểm theo LiteMark cho mọi dự án nối LiteMark (mỗi dự án tối đa 10 phút/lần)."""
+    n = 0
+    try:
+        ten = os.listdir(_thu_muc_du_an())
+    except OSError:
+        ten = []
+    for f in ten:
+        if f.endswith(".json"):
+            try:
+                n += lam_moi_so_ghim(f[:-5], lambda s: None)
+            except Exception:
+                pass
+    return n
+
+
+def _so_hien(d, stt):
+    return str((d or {}).get("so_lm") or stt)
+
+
+def gan_so_hien(ma, kq):
+    """Gắn "so_hien" (số LiteMark hiện tại) vào từng điểm của kết quả kiểm — màn Kiểm tra từ xa / Giám sát hiện số này."""
+    try:
+        dm = _doc_du_an(ma).get("diem", {})
+    except Exception:
+        dm = {}
+    for p in (kq or {}).get("diem", []):
+        p["so_hien"] = _so_hien(dm.get(str(p.get("stt"))), p.get("stt"))
+    return kq
 
 
 def so_cam_toi_da(ma):
@@ -473,7 +529,7 @@ def khoang_cach_den(ma, stt, lat, lng):
 def ten_diem(ma, stt):
     da = _doc_du_an(ma)
     d = da["diem"][stt]
-    return f"[{da['ten']}] điểm {stt}: {d['ten']} ({d['so']} cam)"
+    return f"[{da['ten']}] điểm {_so_hien(d, stt)}: {d['ten']} ({d['so']} cam)"
 
 
 def tom_tat():
@@ -763,6 +819,10 @@ def ds_du_an():
 def tuxa_chon_diem(ma):
     """2.17.2 — danh sách chọn điểm quét: mọi điểm có tên miền (trừ ghim dùng chung modem), kèm lý do đã cài / chưa;
     tick sẵn điểm ĐÃ CÀI (cài bằng app, có hồ sơ, từng thấy cam). Đã chọn lần trước thì giữ lựa chọn đó (cộng điểm app vừa cài xong)."""
+    try:
+        lam_moi_so_ghim(ma, lambda s: None)      # 2.17.8: số điểm theo LiteMark hiện tại
+    except Exception:
+        pass
     da = _doc_du_an(ma)
     ls = _lich_su_kiem(ma)
     chon = da.get("chon_quet")
@@ -774,7 +834,7 @@ def tuxa_chon_diem(ma):
         ly = diem_da_cai(da, k, ls)
         moi_cai = bool((da.get("da_xong") or {}).get(k) or ((da.get("ho_so") or {}).get(k) or {}).get("cam"))
         tick = (k in chon or moi_cai) if isinstance(chon, list) else bool(ly)
-        out.append({"stt": k, "ten": d.get("ten", ""), "domain": d["domain"], "da_cai": ly or "chưa thấy dấu hiệu đã cài", "tick": tick})
+        out.append({"stt": k, "so_hien": _so_hien(d, k), "ten": d.get("ten", ""), "domain": d["domain"], "da_cai": ly or "chưa thấy dấu hiệu đã cài", "tick": tick})
     # 2.17.7 — điểm thợ CÀI TAY / cam lên SAU lần quét trước: app không có dấu hiệu "đã cài" nên bỏ trống → gõ nhanh tên miền,
     # cam trả lời thì TỰ TICK (anh Huan 08/12: vào tên miền thấy hình mà app không quét tới vì nhớ trạng thái đỏ hôm qua)
     import camlink_tuxa as T
@@ -854,6 +914,7 @@ def tuxa_kiem(ma, log, nhanh=True, chon=None):
             kq["litemark"]["da_gui"] = L.goi_canh_bao(ma, kq, PHIEN_BAN_LOI, log, da)
         except Exception as e:
             log(f"⚠ LiteMark: {e}")
+    gan_so_hien(ma, kq)
     kq["so_diem_tm"] = sum(1 for d in da.get("diem", {}).values() if d.get("domain") and not (d.get("chung") or {}).get("stt"))   # 2.17.7 tiêu đề Giám sát
     ho_so_tu_dong(ma)      # sau mỗi lượt kiểm tra từ xa: hồ sơ hệ thống tự cập nhật (người dùng không phải bấm tạo)
     return json.dumps(kq, ensure_ascii=False)
@@ -1179,6 +1240,7 @@ def tuxa_gan_nhat(ma):
     ls = T.doc_lich_su(GOC, ma)
     if not ls:
         return ""
+    gan_so_hien(ma, ls)
     try:      # 2.17.7: Giám sát ghi đúng phạm vi "đã quét X/Y điểm có tên miền"
         ls["so_diem_tm"] = sum(1 for d in _doc_du_an(ma).get("diem", {}).values() if d.get("domain") and not (d.get("chung") or {}).get("stt"))
     except Exception:
