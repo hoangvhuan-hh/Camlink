@@ -38,6 +38,9 @@
 #   34 Điểm đã xanh trên rada mà bấm vào báo "chưa có kết quả chi tiết — chờ quét xong" . thu_tocdo_duan.py (RADA_CT mỗi điểm)
 #   35 Kiểm tra từ xa quét cả điểm chưa cài (có tên miền nhưng chưa lắp cam) và bắt chờ hết lượt 2 mới thấy hình . thu_chonquet.py (Q1–Q5)
 #   36 App văng khi mở Giám sát: lịch sử kiểm tuxa_<dự án>.json bị nhiều luồng ghi chồng → JSON hỏng (Tân Triều 07/12) . thu_lichsu_hong.py (L1–L4)
+#   37 Thêm cam vào điểm đã cài: cam mới chiếm .200, cam cũ bị đổi IP/port (xếp theo IP rồi gán lại từ đầu) . thu_nhieucam.py (N2)
+#   38 File ghi 4 cam mà thấy 3: app chỉ ghi cảnh báo rồi báo điểm đạt; cam cổng lạ / dải IP khác bị bỏ sót im lặng . thu_nhieucam.py (N3–N5)
+#   39 Điểm 43 Tân Triều: 2 cam mới cùng IP xuất xưởng → app quét 1 lần thấy 1 cam, cài 1 con rồi thôi (tay cài từng con thì lên đủ) . thu_nhieucam.py (N6, N7)
 import os, sys, json, shutil, tempfile, time, socket
 os.environ["CAMLINK_THU_NOI_BO"] = "1"
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/python"))

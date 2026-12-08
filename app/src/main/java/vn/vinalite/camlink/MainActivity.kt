@@ -1284,6 +1284,11 @@ class MainActivity : Activity() {
             .setNegativeButton("Đóng", null)
         if (loai == "sai_pass" || loai == "khoa")
             b.setPositiveButton("Nhập lại user / mật khẩu") { _, _ -> hopUserPass(ma, stt, cau) { caiLai(ma, stt) } }
+        else if (loai == "thieu_cam") {      // 2.17.4: thấy ít cam hơn file → quét lại khi cam lên, hoặc cài trước số cam đang có
+            b.setPositiveButton("Quét lại") { _, _ -> caiLai(ma, stt) }
+            if (j.optInt("thay") > 0) b.setNeutralButton("Cài ${j.optInt("thay")} cam trước") { _, _ -> core.callAttr("dat_cai_thieu"); caiLai(ma, stt) }
+            if (j.optInt("thay") > 0) b.setNegativeButton("Điểm chỉ có ${j.optInt("thay")} cam") { _, _ -> core.callAttr("chot_so_cam", ma, stt, j.optInt("thay")); caiLai(ma, stt) }
+        }
         else b.setPositiveButton("Cài lại") { _, _ -> caiLai(ma, stt) }
         b.show()
     }

@@ -291,7 +291,25 @@ def diem_gan(lat, lng):
 
 def da_cai_xong(kq, dung):
     """Điểm chỉ tính ĐÃ CÀI XONG khi lượt cài chạy trọn 6 bước (không dừng ở bước nào) và mọi cam đều đạt."""
-    return not dung and bool(kq.get("cam")) and all(c.get("ok") for c in kq["cam"])
+    return not dung and bool(kq.get("cam")) and all(c.get("ok") for c in kq["cam"]) and not kq.get("thieu_cam")
+
+
+def chot_so_cam(ma, stt, n):
+    """2.17.4 — file ghi dư cam (vd Phú Lý điểm 4): người dùng xác nhận "điểm chỉ có N cam" → sửa số cam của điểm, lần cài sau không hỏi lại."""
+    try:
+        da = _doc_du_an(ma)
+        if str(stt) in da.get("diem", {}):
+            da["diem"][str(stt)]["so"] = int(n)
+            _ghi_du_an(ma, da)
+    except (OSError, ValueError):
+        pass
+    if str(stt) in C.PHU_LY:
+        C.PHU_LY[str(stt)]["so"] = int(n)
+
+
+def dat_cai_thieu():
+    """2.17.4 — người dùng chọn "Cài N cam trước" ở hộp thiếu cam: lượt cài kế cài số cam đang có, điểm ghi tồn phần thiếu (dùng một lần)."""
+    C.CAI_THIEU = True
 
 
 def buoc_dung():
