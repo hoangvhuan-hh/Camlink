@@ -117,10 +117,14 @@ class Cam:
             if "GetDeviceInformation" in tho: return bao("<Manufacturer>Oryza Systems</Manufacturer><Model>ORZ-ITS52Z120-AAJBMIR80-S1</Model><SerialNumber>S1</SerialNumber><FirmwareVersion>1</FirmwareVersion>")
             if "GetNetworkInterfaces" in tho: return bao(f'<NetworkInterfaces token="eth0"><Info><HwAddress>78:ce:a5:00:8b:{self.ten[-1]}a</HwAddress></Info></NetworkInterfaces>')
             if "GetNetworkProtocols" in tho:
+                them = "".join(f"<NetworkProtocols><Name>HTTPS</Name><Enabled>true</Enabled><Port>{p}</Port></NetworkProtocols>" for p in sorted(getattr(self, "cong_ban", ())))
                 return bao(f"<NetworkProtocols><Name>HTTP</Name><Enabled>true</Enabled><Port>{self.http}</Port></NetworkProtocols>"
-                           f"<NetworkProtocols><Name>RTSP</Name><Enabled>true</Enabled><Port>{self.rtsp}</Port></NetworkProtocols>")
+                           f"<NetworkProtocols><Name>RTSP</Name><Enabled>true</Enabled><Port>{self.rtsp}</Port></NetworkProtocols>" + them)
             if "SetNetworkProtocols" in tho:
                 c = dict(re.findall(r"Name>(\w+)</.*?Port>(\d+)<", tho, re.S))
+                ban = set(getattr(self, "cong_ban", ()))      # cổng dịch vụ khác TRONG cam đang giữ (như cam PTZ điểm 38: "Port in use")
+                if ban & {int(v) for v in c.values()}:
+                    return self.tra(h, 400, '<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope"><s:Body><s:Fault><s:Reason><s:Text>Port in use</s:Text></s:Reason></s:Fault></s:Body></s:Envelope>', "application/soap+xml")
                 bao("<ok/>")
                 if int(c["HTTP"]) != self.http or int(c.get("RTSP", self.rtsp)) != self.rtsp:
                     self.doi(http=int(c["HTTP"]), rtsp=int(c.get("RTSP", self.rtsp)))

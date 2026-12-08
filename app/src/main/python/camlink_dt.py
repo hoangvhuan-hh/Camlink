@@ -102,6 +102,8 @@ CHO_CAM_TRUNG = 12      # giây chờ ở IP cũ khi CHƯA biết còn cam (đí
 CHO_CAM_CHAC = 30       # giây chờ khi dò ONVIF ĐÃ đếm còn cam ở IP đó (chắc chắn có, chỉ chờ mạng nhận ra)
 MAX_CAM = 0             # 2.17.5 — số cam tối đa mỗi điểm của dự án (core nạp trước mỗi lượt); 0 = theo số suất IP/cổng
 T0_CHAY = 0.0           # giờ bắt đầu lượt cài → nhật ký ghi giờ từng bước
+# 2.17.6 — cổng riêng các hãng hay giữ sẵn trong cam (SDK, HTTPS phụ, điều khiển…): không chọn làm cổng web / video khi phải tìm cổng thay thế
+CONG_RIENG_HANG = {443, 8000, 8443, 8554, 37777, 37778, 34567, 34599, 1935, 6000, 7070, 9000}
 
 
 def do_onvif(cho=2.5):
@@ -154,6 +156,8 @@ def mo(host, port, cho=0.7):
 def quet(mang, bo_qua):
     hosts = [str(h) for h in ipaddress.ip_network(mang, strict=False).hosts() if str(h) not in bo_qua]
     viec = [(h, p) for h in hosts for p in PORT_QUET]
+    # 2.17.6: cam ở dải IP app cấp (.200–.209) có thể đang chạy cổng thợ đặt tay (vd PTZ điểm 38: 8088) → quét thêm dải cổng rộng, chỉ ở các IP này
+    viec += [(h, p) for h in hosts if IP_TU <= int(h.rsplit(".", 1)[1]) < IP_TU + 10 for p in range(8086, 8110)]
     with ThreadPoolExecutor(128) as ex:
         kq = list(ex.map(lambda hp: hp if mo(*hp, 0.5) else None, viec))
     tim = {}
@@ -594,6 +598,33 @@ def _cam_ke_tiep(ip, port, con, cam_goc, dau, da_lay, dang_dung, cho=None):
     return None
 
 
+def _doi_cong_trong(ov, http, rtsp, dang_dung_cong, loi):
+    """2.17.6 — cam từ chối cổng (vd PTZ Oryza điểm 38: 'Port in use' vì một dịch vụ khác trong cam giữ cổng đó):
+    đọc cổng cam đang dùng, thử cổng web trống khác (giữ cổng video), rồi mới đổi cả cổng video. Trả (http, rtsp, mô tả) đã đặt được."""
+    try:
+        trong_cam = ov.doc_port()
+    except Exception:
+        trong_cam = {}
+    giu = {v for k, v in trong_cam.items() if k not in ("HTTP", "RTSP")}
+    log(f"   ⚠ Cam từ chối cổng {http}/{rtsp} ({str(loi)[:60]}) — cổng cam đang dùng: "
+        + (", ".join(f"{k} {v}" for k, v in sorted(trong_cam.items())) or "không đọc được"))
+    bo = set(dang_dung_cong) | giu | CONG_RIENG_HANG
+    ung_h = [x for x in list(HTTP) + list(range(HTTP[-1] + 1, HTTP[-1] + 25)) if x != http and x not in bo]
+    ung_r = [x for x in list(RTSP) + list(range(RTSP[-1] + 1, RTSP[-1] + 15)) if x != rtsp and x not in bo]
+    thu = [(h, rtsp) for h in ung_h[:6]] + [(http, r) for r in ung_r[:3]] + [(h, r) for h, r in zip(ung_h[:4], ung_r[:4])]
+    for h, r in thu:
+        try:
+            ov.dat_port(h, r)
+        except Exception as e:
+            log(f"     thử {h}/{r}: {str(e)[:50]}")
+            continue
+        bi = ", ".join(str(x) for x, y in ((http, h), (rtsp, r)) if x != y)
+        mo_ta = f"cổng {bi} bị dịch vụ khác trong cam giữ" + (f" ({', '.join(f'{k} {v}' for k, v in trong_cam.items() if v in (http, rtsp) and k not in ('HTTP', 'RTSP'))})" if any(v in (http, rtsp) for k, v in trong_cam.items() if k not in ("HTTP", "RTSP")) else "")
+        log(f"   ✔ Dùng cổng {h}/{r} thay cho {http}/{rtsp} — {mo_ta}; modem sẽ mở đúng cổng mới")
+        return h, r, mo_ta
+    raise RuntimeError(f"cam từ chối cổng {http}/{rtsp} và cả các cổng thay thế đã thử ({str(loi)[:60]})")
+
+
 def _cau_khac_dai(ip, port, gw):
     p = gw.rsplit(".", 1)[0]
     return (f"Cam {ip}:{port} đang để IP dải khác modem ({p}.x) — điện thoại không vào được cam này. "
@@ -899,6 +930,16 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
                     ket_qua.append(kq)
                     tu_thu_mau(cam_user, cam_pw)
                     return _dung(stt, d, gw, "cau_hinh", "ddns", f"Cam {i + 1} ({ip}): chưa nhập được DDNS — {e}", xong, cam=ket_qua)
+            if ip == ip_moi and port != http:      # 2.17.6: cam đã ở đúng IP nhưng thợ đặt tay cổng khác (vd PTZ điểm 38: 8088) → cổng chạy tốt thì GIỮ
+                try:
+                    r0 = ov.doc_port().get("RTSP") or rtsp
+                except Exception:
+                    r0 = rtsp
+                cong_khac = {k_["http"] for k_ in ket_qua} | {k_["rtsp"] for k_ in ket_qua} | {HTTP[k] for k in da_lay if k != i} | {RTSP[k] for k in da_lay if k != i}
+                if port not in cong_khac and r0 not in cong_khac and mo(ip, r0, 1):
+                    log(f"   Cam {i + 1} đang chạy cổng {port}/{r0} do thợ đặt (quy ước {http}/{rtsp}) → giữ nguyên, modem mở theo cổng này")
+                    http, rtsp = port, r0
+                    kq["http"], kq["rtsp"] = http, rtsp
             if ip == ip_moi and port == http and mo(ip, rtsp, 1):
                 kq["ok"] = True
                 kq["ghi"].append("Đã đúng sẵn — giữ nguyên, không đổi gì")
@@ -908,13 +949,22 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
                 continue
             tien_do(td0 + td1 * 0.25)
             ov.dat_gw_dns(gw)
+            loi_port = None
             try:
                 ov.dat_port(http, rtsp)
             except Exception as e_port:
-                if nt != "unv":
+                if re.search(r"in use|already|conflict|occupied|trùng", str(e_port), re.I):      # 2.17.6: cổng bị dịch vụ khác trong cam giữ → tự lấy cổng trống
+                    dd_cong = {k_["http"] for k_ in ket_qua} | {k_["rtsp"] for k_ in ket_qua} | {HTTP[k] for k in da_lay if k != i} | {RTSP[k] for k in da_lay if k != i}
+                    http, rtsp, mo_ta = _doi_cong_trong(ov, http, rtsp, dd_cong, e_port)
+                    kq["http"], kq["rtsp"] = http, rtsp
+                    kq["ghi"].append(f"Dùng cổng {http}/{rtsp}: {mo_ta}")
+                elif nt != "unv":
                     raise
+                else:
+                    loi_port = e_port
+            if loi_port is not None:
                 import camlink_unv      # cam Uniview: ONVIF không đổi được port → đổi qua LAPI
-                log(f"   · ONVIF không đổi được port ({str(e_port)[:60]}) → đổi qua LAPI của UNV")
+                log(f"   · ONVIF không đổi được port ({str(loi_port)[:60]}) → đổi qua LAPI của UNV")
                 camlink_unv.dat_port(ip, port, cam_user, cam_pw, http, rtsp)
             log(f"   port xong, chờ cam mở {ip}:{http} ...")
             if not cho_len(ip, http, 150 if nt == "unv" else 60):

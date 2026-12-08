@@ -203,6 +203,29 @@ C.PHU_LY["44"].pop("lm_stt", None)
 
 # N13: nhật ký có giờ từng bước
 kt(f"N13: nhật ký ghi giờ từng bước — {nk_co('-- Bước 4/6')[:1]}", nk_co("-- Bước") and all("⏱" in x for x in nk_co("-- Bước")))
+# ---- 2.17.6: điểm 38 Tân Triều (08/12 11:55, nhật ký thật camlink_diem38_1155.txt): cam PTZ ORZ-PTZ52Z30 từ chối cổng 8083 "ONVIF 400: Port in use";
+#      thợ đặt tay PTZ sang 8088 thì lên. Cam giả: một dịch vụ trong cam giữ 8083 (dịch vụ thật là gì CHƯA biết — giả định HTTPS để có chỗ đọc ra).
+# N14: cam 4 từ chối 8083 → app tự lấy cổng trống khác, mở đúng cổng đó trên modem, nhật ký nêu cổng bị chiếm
+for c in CAM: c.tat()
+del CAM[:]
+ptz = Cam("cam4", "127.0.8.84", HE_THONG); ptz.cong_ban = {8083}
+lam_moi(Cam("cam1", "127.0.8.81", HE_THONG), Cam("cam2", "127.0.8.82", HE_THONG), Cam("cam3", "127.0.8.83", HE_THONG), ptz, so=4)
+TRA_DO[:] = []
+C.chay("44", "admin", HE_THONG, "admin", HE_THONG); time.sleep(1)
+nat_ptz = [x for x in Modem.nat if "127.0.8.203" in x]
+kt(f"N14: PTZ từ chối 8083 → tự sang cổng trống, cài đủ 4 cam — {ip_cam()} · NAT cam4: {[x.split('|')[1] for x in nat_ptz]}",
+   not dung() and ptz.ip == "127.0.8.203" and ptz.http not in (8080, 8081, 8082, 8083) and song()
+   and sorted(int(x.split("|")[1]) for x in nat_ptz) == sorted([ptz.http, ptz.rtsp]) and nk_co("8083"))
+
+# N15: điểm 38 hiện tại — 3 cam đúng sẵn + PTZ thợ đã đặt tay .203 / 8088 → cài lại: PTZ GIỮ 8088, không đặt về 8083
+for c in CAM: c.tat()
+del CAM[:]
+ptz = Cam("cam4", "127.0.8.203", HE_THONG, http=8088, rtsp=5543); ptz.cong_ban = {8083}
+lam_moi(Cam("cam1", "127.0.8.200", HE_THONG, http=8080, rtsp=554), Cam("cam2", "127.0.8.201", HE_THONG, http=8081, rtsp=5541),
+        Cam("cam3", "127.0.8.202", HE_THONG, http=8082, rtsp=5542), ptz, so=4)
+C.chay("44", "admin", HE_THONG, "admin", HE_THONG); time.sleep(1)
+kt(f"N15: PTZ đã đặt tay 8088 → giữ nguyên 8088, mở port 8088 trên modem — {ip_cam()}",
+   not dung() and (ptz.ip, ptz.http, ptz.rtsp) == ("127.0.8.203", 8088, 5543) and any("|8088|" in x for x in Modem.nat))
 TRA_DO[:] = []
 for c in CAM: c.tat()
 import gialap_diem as _GD
