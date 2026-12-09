@@ -38,7 +38,9 @@ class DauGhiGia:
             return False
         g = dict(_re.findall(r'(\w+)="?([^",]+)"?', tk))
         m = lambda x: hashlib.md5(x.encode()).hexdigest()
-        return g.get("username") == self.user and g.get("response") == m(f'{m(f"{self.user}:DS:{self.pw}")}:n0nce:{m(f"{h.command}:{g.get("uri")}")}')
+        ha1 = m(self.user + ":DS:" + self.pw)
+        ha2 = m(h.command + ":" + str(g.get("uri")))
+        return g.get("username") == self.user and g.get("response") == m(ha1 + ":n0nce:" + ha2)
 
     def trang(self, p):
         if p.startswith("/ISAPI/System/deviceInfo"):
