@@ -57,7 +57,7 @@ kt("khởi động lại modem", m.khoi_dong()[0] and Md.khoi_dong == 1)
 Md.pw = "admin"; nk.clear()
 m = M.chuan_bi("127.0.0.1", "admin", "admin123", nk.append, C.pass_modem_yeu)
 kt("mật khẩu hệ thống còn yếu → KHÔNG đổi, báo rõ", Md.pw == "admin" and any("còn yếu" in x for x in nk))
-Md.pw = "TemModem#77"
+Md.pw = "XxxXxxxx#99"
 kt("mật khẩu trên tem khác cả hai → không vào, không đoán mò", M.chuan_bi("127.0.0.1", "admin", "Vn@Lite#2026", nk.append, C.pass_modem_yeu) is None)
 Md.pw, Md.kieu_khac = "admin", True
 kt("modem khác kiểu → đứng yên, không ra lệnh nào", M.chuan_bi("127.0.0.1", "admin", "Vn@Lite#2026", nk.append, C.pass_modem_yeu) is None and Md.pw == "admin")

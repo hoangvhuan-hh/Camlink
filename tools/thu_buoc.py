@@ -203,7 +203,7 @@ def dung():
 # ---------- B1: modem SAI mật khẩu (điểm 44) → báo ngay ở bước 2, VẪN cài xong cam, cuối lượt hỏi nhập lại mật khẩu modem
 c1 = Cam("cam1", "127.0.8.181", HE_THONG)
 lam_moi(c1)
-Modem.pw = "ThoVnpt#44"
+Modem.pw = "XxxXxxx#99"
 C.chay("44", "admin", HE_THONG, "admin", HE_THONG)
 d, k = dung(), C.KQ_CUOI
 i_bao = next((i for i, l in enumerate(nk) if "Bước 2/6" in l and "⚠" in l), 10 ** 6)
@@ -225,7 +225,7 @@ kt("B1: hộp tổng kết ghi ✔ các bước đã xong, ✖ đăng nhập mod
 
 # ---------- B2: nhập lại ĐÚNG mật khẩu modem, cài lại → chỉ làm việc còn tồn: mở port. Cam, DDNS giữ nguyên
 nk.clear()
-C.chay("44", "admin", HE_THONG, "admin", "ThoVnpt#44")
+C.chay("44", "admin", HE_THONG, "admin", "XxxXxxx#99")
 d, k = dung(), C.KQ_CUOI
 kt("B2: không còn dừng, cam 'đã đúng sẵn — giữ nguyên', DDNS không ghi lại", not d and k["cam"][0]["ok"] and DDNS_GHI == ["tt-thu-2.ddns.net"]
    and any("đã đúng sẵn (IP" in l for l in nk))

@@ -19,17 +19,9 @@ android {
         buildConfigField("String", "KENH", "\"" + (project.findProperty("kenh")?.toString() ?: "noibo") + "\"")
     }
     buildFeatures { buildConfig = true }
-    signingConfigs {
-        create("chung") {
-            // Khoá ký CỐ ĐỊNH: mọi bản build ra cùng chữ ký → cài đè được, không phải gỡ app.
-            storeFile = file("camlink.jks")
-            storePassword = "camlink123"
-            keyAlias = "camlink"
-            keyPassword = "camlink123"
-        }
-    }
+    // Khoá ký KHÔNG còn nằm trong kho (09/12/2026): gradle ký tạm bằng khoá debug của máy build,
+    // CI ký lại bằng khoá thật (secret KS_MOI_*) kèm xoay khoá từ khoá cũ → máy đã cài bản cũ vẫn cài đè được.
     buildTypes {
-        getByName("debug") { signingConfig = signingConfigs.getByName("chung") }
         getByName("release") { isMinifyEnabled = false }
     }
     compileOptions {

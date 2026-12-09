@@ -29,9 +29,9 @@ def cam(ma, stt, so, len_=True, dom=None):
     return c
 
 # ---- kiểu Phú Lý: 11 điểm, 23 cam (điểm 8 có 3 cam); điểm 6 đang rớt cả 2 cam
-dd = {str(i): {"ten": f"Cột {i}", "domain": f"pl{i}.ddns.net", "u": "ddnsuser", "p": "PassDdns@BiMat3", "so": 3 if i == 8 else 2} for i in range(1, 12)}
+dd = {str(i): {"ten": f"Cột {i}", "domain": f"pl{i}.ddns.net", "u": "ddnsuser", "p": "XxxxXxxx@XxXxx9", "so": 3 if i == 8 else 2} for i in range(1, 12)}
 pl = tao("Camera Xa Phu Ly", {"diem": dd, "toa_do": {str(i): [11.2 + i * 0.01, 107.4] for i in range(1, 12)}, "da_xong": {str(i): "x" for i in range(1, 12)}, "ho_so": {}})
-ds = [{"stt": str(i), "ten": f"Cột {i}", "domain": f"pl{i}.ddns.net", "noip_user": "ddnsuser", "noip_pass": "PassDdns@BiMat3", "muc": "do" if i == 6 else "xanh",
+ds = [{"stt": str(i), "ten": f"Cột {i}", "domain": f"pl{i}.ddns.net", "noip_user": "ddnsuser", "noip_pass": "XxxxXxxx@XxXxx9", "muc": "do" if i == 6 else "xanh",
        "tong": "0/2 cam đạt" if i == 6 else "ĐẠT", "cam": [cam(pl, str(i), n + 1, i != 6) for n in range(3 if i == 8 else 2)]} for i in range(1, 12)]
 with open(T._f_lich_su(G, pl), "w", encoding="utf-8") as fh:
     json.dump({"luc": "15:33:10 26/11/2026", "diem": ds}, fh, ensure_ascii=False)
@@ -49,7 +49,7 @@ kt("H1f: có toạ độ và tên miền, port của từng cam", d8["toa_do"] =
 chuoi = json.dumps(m, ensure_ascii=False)
 chuoi_cam = chuoi.replace("https://www.google.com/maps/", "")      # link chỉ đường Google Maps (https) là thứ duy nhất được phép https
 kt("H1g: KHÔNG có mật khẩu modem / DDNS, không user DDNS, không đường RTSP, không link https, không link LiteMark, không còn trang trung gian xem.html trong dữ liệu hồ sơ",
-   all(x not in chuoi_cam for x in ("PassModem@BiMat2", "PassDdns@BiMat3", "ddnsuser", "rtsp://", "https://", "litemark", "xem.html", "github")))
+   all(x not in chuoi_cam for x in ("PassModem@BiMat2", "XxxxXxxx@XxXxx9", "ddnsuser", "rtsp://", "https://", "litemark", "xem.html", "github")))
 # 2.14.4 — anh Huan chốt 27/11 23:01: app KHÔNG tạo tài khoản nào trên cam. QR mở thẳng ẢNH CAM CHỤP NGAY LÚC QUÉT (http, không cần app),
 # dùng ĐÚNG tài khoản admin khách đã cấp; cạnh mã in user + mật khẩu đó (họ cấp cho mình, hồ sơ chỉ nhắc lại). Ảnh trong báo cáo vẫn giữ.
 kt("H1h: cạnh mã in tài khoản admin khách cấp + link trang cam http không kèm tài khoản",

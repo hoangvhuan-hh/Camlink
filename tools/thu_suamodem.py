@@ -204,7 +204,7 @@ kt("M5: điểm chưa mở cửa modem lúc cài → báo 'chưa có cửa vào 
 
 # ================= sai mật khẩu modem: đúng MỘT lần thử (sai 3 lần modem khoá 3 phút)
 ma, da = du_an()
-Modem.pw = "NhaMangDoiRoi#1"; Modem.vao = 0
+Modem.pw = "XxxXxxxXxxXxx#9"; Modem.vao = 0
 d1 = dict(da["diem"]["1"], _hs=da["ho_so"]["1"])
 ok, tb = T.sua(d1, 2, "them_nat", cd, lambda s: None)
 kt("M6: nhà mạng đổi mật khẩu modem → app thử đúng 1 lần rồi dừng, báo không vào được modem qua cửa từ xa", not ok and Modem.vao == 1 and "Không vào được modem" in tb, (Modem.vao, tb))
