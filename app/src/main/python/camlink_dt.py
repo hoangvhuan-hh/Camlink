@@ -1419,6 +1419,17 @@ TRANG_UNV = ["/LAPI/V1.0/System/DeviceBasicInfo", "/LAPI/V1.0/System/DeviceInfo"
              "/LAPI/V1.0/Network/UPnP", "/LAPI/V1.0/NetWork/UPnP", "/LAPI/V1.0/System/Capabilities",
              "/LAPI/V1.0/Channels/0/Media/Video/Streams/0/LiveStreamURL", "/index.htm", "/cgi-bin/main-cgi"]
 
+# Trang riêng của ĐẦU GHI (GĐ1 đầu ghi, 09/12/2026) — chỉ ĐỌC (GET), để dựng đầu ghi giả theo mẫu thật (quy tắc 13).
+# Hik / hãng dán nhãn Hik (ISAPI): kênh, trạng thái kênh, kích hoạt, mạng, cổng. Dahua / KBVision (CGI): thiết bị từ xa (kênh), mạng, cổng.
+TRANG_DAUGHI = ["/SDK/activateStatus", "/ISAPI/ContentMgmt/InputProxy/channels", "/ISAPI/ContentMgmt/InputProxy/channels/status",
+                "/ISAPI/ContentMgmt/InputProxy/channels/capabilities", "/ISAPI/System/Network/interfaces", "/ISAPI/Security/adminAccesses",
+                "/ISAPI/System/Network/DDNS", "/ISAPI/System/Video/inputs/channels", "/ISAPI/ContentMgmt/ZeroVideo/channels",
+                "/cgi-bin/magicBox.cgi?action=getSystemInfo", "/cgi-bin/magicBox.cgi?action=getProductDefinition",
+                "/cgi-bin/configManager.cgi?action=getConfig&name=RemoteDevice", "/cgi-bin/configManager.cgi?action=getConfig&name=Network",
+                "/cgi-bin/configManager.cgi?action=getConfig&name=DVRIP", "/cgi-bin/configManager.cgi?action=getConfig&name=Web",
+                "/cgi-bin/configManager.cgi?action=getConfig&name=RTSP", "/cgi-bin/configManager.cgi?action=getConfig&name=DDNS",
+                "/cgi-bin/devVideoInput.cgi?action=getCollect", "/cgi-bin/LogicDeviceManager.cgi?action=getCameraState&uniqueChannels[0]=-1"]
+
 
 def thu(cam_user="", cam_pw=""):
     may = ip_may()
@@ -1450,7 +1461,7 @@ def thu(cam_user="", cam_pw=""):
                 except Exception:
                     pass
             for p in ["/", "/ISAPI/System/deviceInfo", "/cgi-bin/magicBox.cgi?action=getDeviceType",
-                      "/onvif/device_service", "/doc/page/login.asp", "/rootDesc.xml", "/igd.xml"] + (TRANG_UNV if ip != gw else []) + trang_modem:
+                      "/onvif/device_service", "/doc/page/login.asp", "/rootDesc.xml", "/igd.xml"] + (TRANG_UNV + TRANG_DAUGHI if ip != gw else []) + trang_modem:
                 try:
                     r = requests.get(goc + p, timeout=5, verify=False,
                                      auth=HTTPDigestAuth(cam_user, cam_pw) if kem_pass_cam else (tk_modem if ip == gw and p in trang_modem else None))
@@ -1481,6 +1492,11 @@ def thu(cam_user="", cam_pw=""):
                         z.writestr(f"{ip}_{port}/onvif_info.txt", json.dumps(ov.thong_tin(), ensure_ascii=False))
                     except Exception as e:
                         z.writestr(f"{ip}_{port}/onvif_info.txt", str(e))
+                    try:      # đầu ghi: số nguồn video / profile = số kênh (chỉ đọc)
+                        um = ov.url_media()
+                        z.writestr(f"{ip}_{port}/onvif_profiles.txt", json.dumps(ov.ds_profile(um), ensure_ascii=False, default=str)[:200000])
+                    except Exception as e:
+                        z.writestr(f"{ip}_{port}/onvif_profiles.txt", str(e)[:300])
     log("Xong. Đã lưu file mẫu (chỉ đọc, không thay đổi gì). App sẽ mở bảng chia sẻ → chọn Zalo/Gmail gửi cho Claude.")
     log("Mục đích: Claude đọc file này để dạy app điều khiển cam/modem loại mới.")
     return zp
