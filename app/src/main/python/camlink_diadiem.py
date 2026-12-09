@@ -217,3 +217,232 @@ def quet_mang(user, pw, log=print, gw=None, may=None, _quet=None, _do_onvif=None
     sau = sum(d.get("sau_dau_ghi", 0) for d in dgs)
     log(f"Thấy {len(dgs)} đầu ghi · {len(cams)} cam trên mạng modem · {sau} cam sau đầu ghi")
     return {"modem": {"ip": gw, "dhcp": None}, "dau_ghi": dgs, "cam": cams, "sau_dau_ghi": sau, "la": la}
+
+
+# ------------------------------------------------------------------ CÀI TỰ ĐỘNG (bộ điều phối — không nói chuyện trực tiếp với thiết bị)
+# Anh Huan 09/12/2026: CHỈ dừng hỏi khi lỗi WiFi hoặc modem. Lỗi cam nào thì bỏ qua, chạy ngầm vòng 2. Tick đồng ý xong app tự chạy hết.
+# `drv` = trình nói chuyện với thiết bị (thật: camlink_dd_trinh.TrinhThat · bài thử: TrinhGia trong tools/thu_cai_dd.py).
+def cai(tb, pa, tk, drv, log=print, tien_do=None, v2_lan=3, v2_cho=120, ngu=None):
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+    ngu = ngu or time.sleep
+    td = tien_do or (lambda pct, chu="": None)
+    gw = tb["modem"]["ip"]
+    mang = _mang(gw)
+    u, mk = tk.get("cam_user") or "admin", tk.get("cam_pw") or ""
+    dom = tk.get("domain") or ""
+    kq = {"dung": None, "cau": "", "cam": {}, "tong": 0, "len_hinh": 0, "ngoai_ok": False, "luat": 0, "vong2": 0, "dau_ghi_ok": None}
+
+    # ---- Bước 1 · WiFi
+    log("-- Bước 1/6 · WiFi điểm")
+    if not drv.wifi_ok(gw):
+        return dict(kq, dung="wifi", cau="Điện thoại chưa vào WiFi của điểm này (không thấy modem)")
+    # ---- Bước 2 · Modem
+    log("-- Bước 2/6 · Đăng nhập modem")
+    td(8, "Đăng nhập modem")
+    m, cau = drv.modem_vao(gw, tk.get("modem_user") or "admin", tk.get("modem_pw") or "", log)
+    if m is None:
+        return dict(kq, dung="modem", cau=cau or "Không vào được modem")
+
+    che_do = pa["che_do"]
+    dgp = pa["dau_ghi"][0] if pa["dau_ghi"] else None
+    dgt = tb["dau_ghi"][0] if tb.get("dau_ghi") else None
+    luat = list(pa["modem_luat"])
+    goc = {c["id"]: c for c in tb.get("cam", [])}
+    S = {}
+    for c in pa["cam"]:
+        S[c["id"]] = {"tt": "cho", "ip": c["ip"], "ip_moi": c["ip_moi"], "kenh": c.get("kenh"), "hang": c.get("hang", ""), "pw": None, "vong": 1,
+                      "http": int(goc.get(c["id"], {}).get("http") or 80), "can_them": "them_vao_dau_ghi" in c["viec"],
+                      "rtsp_ngoai": c.get("rtsp_ngoai"), "len": False}
+
+    def mot_cam(s, ds_pw):
+        """Đăng nhập → kích hoạt nếu cần → đặt IP. Lỗi thì ghi trạng thái, KHÔNG ném lỗi ra ngoài."""
+        try:
+            st, pw = drv.cam_trang_thai(s["ip"], s["http"], u, ds_pw)
+            if st == "chua_kich_hoat":
+                if not drv.cam_kich_hoat(s["ip"], s["http"], mk, s["hang"]):
+                    s["tt"] = "chua_kich_hoat"; return
+                st, pw = drv.cam_trang_thai(s["ip"], s["http"], u, ds_pw)
+            if st != "ok":
+                s["tt"] = st; return
+            s["pw"] = pw
+            if s["ip"] != s["ip_moi"]:
+                if not drv.cam_dat_ip(s["ip"], s["http"], u, pw, s["ip_moi"]):
+                    s["tt"] = "loi_ip"; return
+                s["ip"] = s["ip_moi"]
+            s["tt"] = "ok"
+        except Exception as e:
+            s["tt"], s["loi"] = "loi", str(e)[:120]
+
+    def luot_cam(ds, ds_pw):
+        """Một lượt qua các cam `ds`: cam trùng IP đi lần lượt từng con (đổi IP con này xong con kế mới trả lời), nhóm khác nhau chạy song song 8."""
+        nhom = {}
+        for s in ds:
+            nhom.setdefault(s["ip"], []).append(s)
+        dang_o = {s["ip"] for s in S.values()}
+
+        def chay_nhom(nh):
+            ket = False
+            for s in nh:
+                if ket:
+                    s["tt"] = "ket_ip"; continue        # con trước còn chiếm IP chung → vòng 2
+                dich_ban = s["ip_moi"] != s["ip"] and s["ip_moi"] in dang_o and any(o is not s and o["ip"] == s["ip_moi"] for o in S.values())
+                if dich_ban:
+                    s["tt"] = "ket_ip"; continue        # IP đích còn cam khác đang đứng → vòng sau
+                mot_cam(s, ds_pw)
+                if s["tt"] != "ok" and len(nh) > 1 and s["ip"] != s["ip_moi"]:
+                    ket = True
+        with ThreadPoolExecutor(8) as ex:
+            list(ex.map(chay_nhom, nhom.values()))
+
+    def vao_dau_ghi(ds):
+        if not dgp:
+            return
+        for s in ds:
+            if s["tt"] == "ok" and s["can_them"] and s["kenh"]:
+                try:
+                    ok = drv.dg_them_kenh(dgp["ip_moi"], int(dgt.get("http") or 80), u, mk, s["kenh"], s["ip"], u, s["pw"], s["hang"])
+                except Exception as e:
+                    ok, s["loi"] = False, str(e)[:120]
+                if ok:
+                    s["can_them"] = False
+                else:
+                    s["tt"] = "chua_vao_dau_ghi"
+
+    def do_len(ds):
+        for s in ds:
+            if s["tt"] != "ok":
+                s["len"] = False; continue
+            try:
+                if che_do == "qua_dau_ghi" and s["kenh"]:
+                    s["len"] = bool(drv.kenh_len(dom, dgp["rtsp_ngoai"], s["kenh"], u, mk))
+                elif s["rtsp_ngoai"]:
+                    s["len"] = bool(drv.cam_len(dom, s["rtsp_ngoai"], u, s["pw"]))
+            except Exception:
+                s["len"] = False
+
+    # ---- Bước 3 · cam
+    log(f"-- Bước 3/6 · Đăng nhập, kích hoạt, đặt IP {len(S)} cam")
+    td(15, f"Đặt IP {len(S)} cam")
+    cho = [s for s in S.values()]
+    for _ in range(3):            # vài lượt để gỡ dần các cam "kẹt IP" (đích còn cam khác đứng)
+        luot_cam(cho, [mk])
+        cho = [s for s in S.values() if s["tt"] == "ket_ip"]
+        if not cho:
+            break
+    log(f"   {sum(s['tt'] == 'ok' for s in S.values())}/{len(S)} cam xong; cam chưa được để vòng 2 (không dừng)")
+    # ---- Bước 4 · đầu ghi + tên miền
+    log("-- Bước 4/6 · Đầu ghi, tên miền")
+    td(55, "Đầu ghi + tên miền")
+    if dgp:
+        try:
+            kq["dau_ghi_ok"] = True
+            if dgp["ip_moi"] != dgp["ip"]:
+                kq["dau_ghi_ok"] = bool(drv.dg_dat_ip(dgt, u, mk, dgp["ip_moi"]))
+        except Exception as e:
+            kq["dau_ghi_ok"] = False; log(f"   ✖ Đặt IP đầu ghi: {str(e)[:100]}")
+        vao_dau_ghi(S.values())
+
+    def dat_ten_mien():
+        if not dom:
+            return
+        try:
+            if dgp:
+                drv.dat_ddns("dau_ghi", dgp["ip_moi"], int(dgt.get("http") or 80), u, mk, dgt.get("hang", "hik"), dom, tk.get("ddns_u", ""), tk.get("ddns_p", ""))
+            else:
+                dau = next((s for s in S.values() if s["tt"] == "ok"), None)
+                if dau:
+                    drv.dat_ddns("cam", dau["ip"], dau["http"], u, dau["pw"], dau["hang"], dom, tk.get("ddns_u", ""), tk.get("ddns_p", ""))
+        except Exception as e:
+            log(f"   ✖ Đặt tên miền: {str(e)[:100]}")
+    dat_ten_mien()
+    # ---- Bước 5 · modem
+    log(f"-- Bước 5/6 · Mở {len(luat)} cổng trên modem")
+    td(70, "Mở cổng modem")
+    try:
+        kq["luat"] = int(drv.modem_mo(m, luat, log) or 0)
+    except Exception as e:
+        log(f"   ✖ Mở cổng modem: {str(e)[:100]}")
+    # ---- Bước 6 · kiểm từ ngoài
+    log("-- Bước 6/6 · Kiểm từ ngoài")
+    td(80, "Kiểm từ ngoài")
+    try:
+        ng = drv.kiem_ngoai(dom, luat, log) or {}
+        kq["ngoai_ok"] = bool(ng) and all(ng.values())
+    except Exception:
+        kq["ngoai_ok"] = False
+    do_len(S.values())
+
+    # ---- Vòng 2 (chạy ngầm): cam sai mật khẩu → thử mật khẩu khác đã biết; cam chưa thấy → quét lại; cam cắm sau → cấp IP + kênh kế tiếp
+    du_kien = int(pa["tu_lam"].get("tim_thieu") or 0)
+    ds_pw2 = [mk] + [p for p in (tk.get("mk_them") or []) if p and p != mk]
+    for lan in range(v2_lan):
+        ton = [s for s in S.values() if s["tt"] != "ok"]
+        if not ton and du_kien <= 0:
+            break
+        kq["vong2"] = lan + 1
+        td(85 + lan * 4, f"Vòng 2 · lượt {lan + 1}")
+        ngu(v2_cho)
+        moi = []
+        if du_kien > 0:
+            biet = {s["ip"] for s in S.values()} | {gw} | ({dgp["ip_moi"], dgp["ip"]} if dgp else set())
+            try:
+                tim = drv.quet_moi(biet, u, mk) or []
+            except Exception:
+                tim = []
+            dung = {_duoi(s["ip_moi"]) for s in S.values()} | ({_duoi(dgp["ip_moi"])} if dgp else set()) | {_duoi(gw)}
+            for c in tim:
+                if c["id"] in S:
+                    continue
+                d = max(dung) + 1
+                while d in dung or d > 254:
+                    d = d + 1 if d < 254 else 20
+                dung.add(d)
+                kenh = None
+                if che_do == "qua_dau_ghi":
+                    k_max = max([s["kenh"] or 0 for s in S.values()] + [int(dgt.get("kenh_dung") or 0)])
+                    kenh = k_max + 1 if k_max + 1 <= int(dgt.get("kenh_tong") or 0) else None
+                s = {"tt": "cho", "ip": c["ip"], "ip_moi": f"{mang}.{d}", "kenh": kenh, "hang": c.get("hang", ""), "pw": None, "vong": 2,
+                     "http": int(c.get("http") or 80), "can_them": bool(kenh), "rtsp_ngoai": None, "len": False}
+                if che_do == "tung_cam":
+                    cg = _Cong([l["ngoai"] for l in luat])
+                    w = cg.lay(WEB_NGOAI_DAU, range(WEB_NGOAI_DAU + 1, WEB_NGOAI_DAU + 400)); r = cg.lay(None, RTSP_NGOAI_DAU)
+                    s["rtsp_ngoai"] = r
+                    them = [{"ten": f"cam_{c['id']}_web", "ngoai": w, "trong_ip": s["ip_moi"], "trong_cong": s["http"]},
+                            {"ten": f"cam_{c['id']}_rtsp", "ngoai": r, "trong_ip": s["ip_moi"], "trong_cong": int(c.get("rtsp") or 554)}]
+                    luat += them
+                    try:
+                        drv.modem_mo(m, them, log)
+                    except Exception:
+                        pass
+                S[c["id"]] = s; moi.append(s); du_kien -= 1
+        for s in ton:
+            s["vong"] = 2
+        luot_cam(ton + moi, ds_pw2)
+        vao_dau_ghi(ton + moi)
+        if not dgp and dom and not any(x["len"] for x in S.values()):
+            dat_ten_mien()
+        do_len(ton + moi)
+
+    # ---- Tổng kết
+    sau = int(tb.get("sau_dau_ghi") or 0)
+    sau_len = 0
+    if dgp and sau:
+        da = {s["kenh"] for s in S.values() if s["kenh"]} | set((dgt.get("kenh_cua") or {}).values())
+        ds_k = dgt.get("kenh_poe") or [k for k in range(1, int(dgt.get("kenh_dung") or 0) + 1) if k not in da][:sau]
+        for k in ds_k:
+            try:
+                sau_len += 1 if drv.kenh_len(dom, dgp["rtsp_ngoai"], k, u, mk) else 0
+            except Exception:
+                pass
+    for i, s in S.items():
+        kq["cam"][i] = {k: s[k] for k in ("tt", "ip", "kenh", "vong", "len")}
+        if s.get("loi"):
+            kq["cam"][i]["loi"] = s["loi"]
+    kq["tong"] = sau + len(S)
+    kq["len_hinh"] = sau_len + sum(1 for s in S.values() if s["len"])
+    kq["chua_duoc"] = {i: s["tt"] for i, s in S.items() if s["tt"] != "ok"}
+    kq["thieu"] = max(0, du_kien)
+    td(100, "Xong")
+    log(f"✔ Xong: {kq['len_hinh']}/{kq['tong']} cam lên hình" + (f" · {len(kq['chua_duoc'])} cam chưa được" if kq["chua_duoc"] else ""))
+    return kq
