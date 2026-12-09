@@ -446,3 +446,196 @@ def cai(tb, pa, tk, drv, log=print, tien_do=None, v2_lan=3, v2_cho=120, ngu=None
     td(100, "Xong")
     log(f"✔ Xong: {kq['len_hinh']}/{kq['tong']} cam lên hình" + (f" · {len(kq['chua_duoc'])} cam chưa được" if kq["chua_duoc"] else ""))
     return kq
+
+
+# ------------------------------------------------------------------ DỰ ÁN MỘT ĐỊA ĐIỂM — lưu riêng ở <GOC>/diadiem/, màn hình DiaDiemActivity gọi các hàm dd_*
+import os, json
+_TRINH = None         # bài thử gán trình giả vào đây
+
+
+def _thu_muc():
+    import camlink_core as K
+    p = os.path.join(K.GOC, "diadiem")
+    os.makedirs(p, exist_ok=True)
+    return p
+
+
+def _doc(ma):
+    with open(os.path.join(_thu_muc(), ma + ".json"), encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def _ghi(ma, da):
+    p = os.path.join(_thu_muc(), ma + ".json")
+    with open(p + ".tmp", "w", encoding="utf-8") as fh:
+        json.dump(da, fh, ensure_ascii=False)
+    os.replace(p + ".tmp", p)
+
+
+def dd_ds():
+    out = []
+    for f in sorted(os.listdir(_thu_muc())):
+        if f.endswith(".json"):
+            try:
+                da = _doc(f[:-5]); kq = da.get("kq") or {}
+                out.append({"ma": f[:-5], "ten": da.get("ten", ""), "loai": da.get("loai", "B"),
+                            "tom_tat": (f"{kq.get('len_hinh', 0)}/{kq.get('tong', 0)} cam lên" if kq.get("tong") else "chưa cài")})
+            except Exception:
+                pass
+    return json.dumps(out, ensure_ascii=False)
+
+
+def dd_tao(ten, loai, cam_pw, so_du_kien, domain="", ddns_u="", ddns_p="", cam_user="admin"):
+    ma = re.sub(r"[^a-z0-9]+", "-", _khong_dau(ten).lower()).strip("-") or "dia-diem"
+    goc, i = ma, 2
+    while os.path.exists(os.path.join(_thu_muc(), ma + ".json")):
+        ma = f"{goc}-{i}"; i += 1
+    _ghi(ma, {"ten": ten.strip(), "loai": loai or "B", "so_du_kien": int(so_du_kien or 0),
+              "tk": {"cam_user": cam_user or "admin", "cam_pw": cam_pw, "modem_user": "admin", "modem_pw": "", "domain": domain.strip(),
+                     "ddns_u": ddns_u.strip(), "ddns_p": ddns_p, "mk_them": []}})
+    return ma
+
+
+def _khong_dau(s):
+    import unicodedata
+    s = unicodedata.normalize("NFD", s.replace("đ", "d").replace("Đ", "D"))
+    return "".join(c for c in s if unicodedata.category(c) != "Mn")
+
+
+def dd_dat(ma, khoa, gia_tri):
+    """Sửa một ô tài khoản: modem_pw, modem_user, cam_pw, domain, ddns_u, ddns_p; khoa='mk_them' thì thêm vào danh sách mật khẩu thử ở vòng 2."""
+    da = _doc(ma)
+    if khoa == "mk_them":
+        if gia_tri and gia_tri not in da["tk"]["mk_them"]:
+            da["tk"]["mk_them"].append(gia_tri)
+    else:
+        da["tk"][khoa] = gia_tri
+    _ghi(ma, da)
+    return True
+
+
+def _cb(x):
+    """Hàm ghi nhật ký từ Android (đối tượng có .ghi) hoặc hàm Python."""
+    if x is None:
+        return lambda *_: None
+    return getattr(x, "ghi", x)
+
+
+def _mang_may(may_ip, gw, log):
+    import camlink_dt as C
+    C.LOG_CB = log
+    if gw:
+        C.GW = gw
+    if may_ip:
+        os.environ["CAMLINK_MAY"] = may_ip
+
+
+def dd_quet(ma, may_ip="", gw="", log=None):
+    """Quét mạng + lập phương án (CHỈ ĐỌC thiết bị). Trả JSON cho màn Phương án."""
+    log = _cb(log)
+    da = _doc(ma); tk = da["tk"]
+    if _TRINH is not None and hasattr(_TRINH, "quet_gia"):
+        tb = _TRINH.quet_gia()
+    else:
+        _mang_may(may_ip, gw, log)
+        tb = quet_mang(tk["cam_user"], tk["cam_pw"], log, gw=gw or None, may=may_ip or None)
+    pa = lap_phuong_an(tb, {"che_do": "qua_dau_ghi" if tb["dau_ghi"] else "tung_cam", "so_du_kien": da.get("so_du_kien")})
+    da["tb"], da["pa"] = tb, pa
+    da["loai"] = "B" if tb["dau_ghi"] else "C"
+    _ghi(ma, da)
+    return dd_phuong_an(ma)
+
+
+def dd_phuong_an(ma):
+    da = _doc(ma); tb, pa, tk = da.get("tb"), da.get("pa"), da["tk"]
+    if not pa:
+        return ""
+    t, tl = pa["tom_tat"], pa["tu_lam"]
+    so_cam = t["tim_thay"]
+    dong = [["Khách xem", f"{t['xem_qua_dau_ghi']} cam qua đầu ghi" if pa["che_do"] == "qua_dau_ghi" else f"{len(pa['cam'])} cam, mỗi cam một cổng"],
+            ["IP tĩnh", t["khoi_ip"]],
+            ["Tên miền", tk.get("domain") or "chưa nhập — kiểm bằng IP của điểm"],
+            ["Mở trên modem", f"{t['cong_mo']} cổng"]]
+    tu = []
+    for nhan, k in (("Kích hoạt cam mới", "kich_hoat"), ("Đặt IP tĩnh", "doi_ip"), ("Thử lại cam sai mật khẩu (vòng 2)", "thu_lai_mk"), ("Tìm lại cam chưa thấy (vòng 2)", "tim_thieu")):
+        if tl.get(k):
+            tu.append([nhan, str(tl[k])])
+    them = sum(1 for c in pa["cam"] if "them_vao_dau_ghi" in c["viec"])
+    if them:
+        tu.append(["Thêm cam vào kênh đầu ghi", str(them)])
+    dg = tb["dau_ghi"][0] if tb["dau_ghi"] else None
+    chi_tiet = ([f"Đầu ghi {dg.get('model', '')}: {pa['dau_ghi'][0]['ip']} → {pa['dau_ghi'][0]['ip_moi']} · web {pa['dau_ghi'][0]['http_ngoai']} · video {pa['dau_ghi'][0]['rtsp_ngoai']}"] if dg else [])
+    for c in pa["cam"]:
+        chi_tiet.append(f"Cam {c['ip']} → {c['ip_moi']}" + (f" · kênh {c['kenh']}" if c.get("kenh") else "") + (f" · web {c['http_ngoai']} · video {c['rtsp_ngoai']}" if c.get("mo_cong") else ""))
+    return json.dumps({"tieu_de": f"Tìm thấy {so_cam}" + (f"/{da['so_du_kien']}" if da.get("so_du_kien") else "") + " cam",
+                       "thiet_bi": (f"1 đầu ghi {dg.get('model', '')} ({dg['kenh_dung']}/{dg['kenh_tong']} kênh) · " if dg else "Không có đầu ghi · ")
+                                   + f"{len(tb['cam'])} cam trên mạng modem" + (f" · {tb['sau_dau_ghi']} cam sau đầu ghi" if tb["sau_dau_ghi"] else ""),
+                       "dong": dong, "tu_lam": tu, "loi": pa["loi"], "chi_tiet": chi_tiet, "so_cam": so_cam}, ensure_ascii=False)
+
+
+def dd_cai(ma, may_ip="", gw="", log=None):
+    """Chạy cài tự động. Trả JSON kết quả; dung = 'wifi' | 'modem' | None."""
+    log = _cb(log)
+    da = _doc(ma); tb, pa, tk = da["tb"], da["pa"], da["tk"]
+    if _TRINH is not None:
+        drv = _TRINH
+    else:
+        _mang_may(may_ip, gw, log)
+        import camlink_dd_trinh
+        drv = camlink_dd_trinh.TrinhThat(tb["modem"]["ip"], (tb["dau_ghi"][0].get("hang") if tb["dau_ghi"] else "hik"))
+    nk = []
+
+    def ghi(s):
+        nk.append(s)
+        log(s)
+    kq = cai(tb, pa, tk, drv, ghi, tien_do=lambda pct, chu="": log(f"TIEN_DO {int(pct)}|{chu}"),
+             **({"ngu": _TRINH.ngu, "v2_cho": 0} if _TRINH is not None and hasattr(_TRINH, "ngu") else {}))
+    da = _doc(ma)
+    da["kq"], da["nhat_ky"] = kq, nk[-400:]
+    da["host_ngoai"] = getattr(drv, "host_ngoai", "") or tk.get("domain", "")
+    _ghi(ma, da)
+    return dd_ket_qua(ma)
+
+
+def dd_ket_qua(ma):
+    da = _doc(ma); kq = da.get("kq")
+    if not kq:
+        return ""
+    ten = {"sai_mk": "sai mật khẩu", "khong_thay": "không thấy trên mạng", "chua_kich_hoat": "chưa kích hoạt được", "ket_ip": "kẹt IP trùng",
+           "chua_vao_dau_ghi": "chưa thêm được vào đầu ghi", "loi_ip": "chưa đổi được IP", "loi": "lỗi khác", "cho": "chưa xử lý"}
+    con = [f"Cam {kq['cam'][i]['ip']}: {ten.get(tt, tt)}" for i, tt in (kq.get("chua_duoc") or {}).items()]
+    khong_len = [f"Cam {c['ip']}" + (f" (kênh {c['kenh']})" if c.get("kenh") else "") + ": cài xong nhưng chưa thấy hình từ ngoài"
+                 for c in kq["cam"].values() if c["tt"] == "ok" and not c["len"]]
+    return json.dumps({"dung": kq["dung"], "cau": kq["cau"], "len_hinh": kq["len_hinh"], "tong": kq["tong"], "chua_duoc": len(kq.get("chua_duoc") or {}),
+                       "thieu": kq.get("thieu", 0), "con": con + khong_len, "vong2": kq.get("vong2", 0), "ngoai_ok": kq.get("ngoai_ok", False),
+                       "luat": kq.get("luat", 0)}, ensure_ascii=False)
+
+
+def dd_giam_sat(ma):
+    """Kết quả theo đúng dạng màn Giám sát (GiamSatActivity) đọc: mỗi 16 kênh là một nhóm."""
+    da = _doc(ma); kq, pa, tb, tk = da.get("kq") or {}, da["pa"], da["tb"], da["tk"]
+    h = da.get("host_ngoai") or tk.get("domain") or ""
+    u, mk = tk["cam_user"], tk["cam_pw"]
+    from urllib.parse import quote
+    tkq = f"{quote(u, safe='')}:{quote(mk, safe='')}@"
+    cams = []
+    if pa["che_do"] == "qua_dau_ghi":
+        dgp, dgt = pa["dau_ghi"][0], tb["dau_ghi"][0]
+        len_theo_kenh = {c["kenh"]: c["len"] for c in (kq.get("cam") or {}).values() if c.get("kenh")}
+        tong_kenh = max([int(dgt.get("kenh_dung") or 0)] + list(len_theo_kenh))
+        dahua = dgt.get("hang") == "dahua"
+        for k in range(1, tong_kenh + 1):
+            duong = (lambda s: f"/cam/realmonitor?channel={k}&subtype={s}") if dahua else (lambda s: f"/Streaming/Channels/{k}0{s + 1}")
+            cams.append({"so": k, "nhan": f"Kênh {k}", "muc": "xanh" if len_theo_kenh.get(k, True) else "do", "http": dgp["http_ngoai"],
+                         "live": f"rtsp://{tkq}{h}:{dgp['rtsp_ngoai']}{duong(0)}", "live_phu": f"rtsp://{tkq}{h}:{dgp['rtsp_ngoai']}{duong(1)}"})
+    else:
+        for i, c in enumerate(pa["cam"], 1):
+            s = (kq.get("cam") or {}).get(c["id"], {})
+            cams.append({"so": i, "nhan": f"Cam {i}", "muc": "xanh" if s.get("len") else "do", "http": c["http_ngoai"],
+                         "live": f"rtsp://{tkq}{h}:{c['rtsp_ngoai']}/", "live_phu": ""})
+    diem = []
+    for i in range(0, len(cams), 16):
+        nh = cams[i:i + 16]
+        diem.append({"stt": str(i // 16 + 1), "so_hien": str(i // 16 + 1), "ten": f"{nh[0]['nhan']}–{nh[-1]['so']}", "domain": h,
+                     "muc": "xanh" if all(c["muc"] == "xanh" for c in nh) else "vang", "cam": nh})
+    return json.dumps({"du_an": da["ten"], "luc": "", "diem": diem, "so_diem_tm": len(diem)}, ensure_ascii=False)

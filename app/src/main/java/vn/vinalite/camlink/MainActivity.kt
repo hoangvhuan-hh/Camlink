@@ -1620,6 +1620,7 @@ class MainActivity : Activity() {
         them("📜", "Nhật ký lần chạy", "Từng bước app đã làm", khoaKhiChay = false) { xemNhatKy() }
         t.addView(nhan("Cài điểm"))
         them("📍", "Chọn điểm bằng tay", "Khi GPS không nhận đúng điểm") { chonDiem(chiKiemTra = false) }
+        them("🏠", "Nhà / xưởng (một địa điểm)", "Có đầu ghi hoặc cam lẻ · app tự cài", khoaKhiChay = false) { startActivity(Intent(this, DiaDiemActivity::class.java)) }
         them("📡", "Thu mẫu thiết bị", "Gặp modem / cam lạ") { thuMau() }
         t.addView(nhan("Dự án & cài đặt"))
         them("📁", "Dự án", "File cấu hình từng dự án", khoaKhiChay = false) { chonTrang(5) }

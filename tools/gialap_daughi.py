@@ -27,6 +27,18 @@ class DauGhiGia:
         self.kenh = list(kenh or [])
         self.user, self.pw = user, pw
         self.goi = []
+        self.cho_ghi, self.mk_kenh, self.ddns = False, {}, {}
+        self.mang = {"ip": "192.168.1.64", "kieu": "dynamic", "gw": "192.168.1.1"}
+
+    def xac_thuc(self, h):
+        """Digest như đầu ghi Hik thật (không qop): response = md5(md5(user:realm:pw):nonce:md5(METHOD:uri))."""
+        import hashlib, re as _re
+        tk = h.headers.get("Authorization", "")
+        if not tk.startswith("Digest"):
+            return False
+        g = dict(_re.findall(r'(\w+)="?([^",]+)"?', tk))
+        m = lambda x: hashlib.md5(x.encode()).hexdigest()
+        return g.get("username") == self.user and g.get("response") == m(f'{m(f"{self.user}:DS:{self.pw}")}:n0nce:{m(f"{h.command}:{g.get("uri")}")}')
 
     def trang(self, p):
         if p.startswith("/ISAPI/System/deviceInfo"):
@@ -38,6 +50,13 @@ class DauGhiGia:
                     f'<RacmCap><inputProxyNums>{self.toi_da}</inputProxyNums></RacmCap></DeviceCap>')
         if p.rstrip("/") == "/ISAPI/ContentMgmt/InputProxy/channels":
             return f'<InputProxyChannelList version="1.0" {NS} size="{len(self.kenh)}">' + "".join(_kenh_ip(k) for k in self.kenh) + "</InputProxyChannelList>"
+        if p.startswith("/ISAPI/System/Network/interfaces/1/ipAddress"):
+            return (f'<IPAddress version="1.0" {NS}><ipVersion>v4</ipVersion><addressingType>{self.mang["kieu"]}</addressingType>'
+                    f'<ipAddress>{self.mang["ip"]}</ipAddress><subnetMask>255.255.255.0</subnetMask>'
+                    f'<DefaultGateway><ipAddress>{self.mang["gw"]}</ipAddress></DefaultGateway></IPAddress>')
+        if p.startswith("/ISAPI/System/Network/DDNS/1"):
+            return (f'<DDNS version="1.0" {NS}><id>1</id><enabled>{self.ddns.get("enabled", "false")}</enabled><provider>NO-IP</provider>'
+                    f'<deviceDomainName>{self.ddns.get("ten", "")}</deviceDomainName><userName>{self.ddns.get("user", "")}</userName><password></password></DDNS>')
         if p.startswith("/ISAPI/System/Video/inputs/channels"):
             if not self.analog:
                 return None
@@ -56,20 +75,37 @@ class DauGhiGia:
 
             def do_GET(self):
                 gia.goi.append(("GET", self.path))
-                import base64
-                tk = self.headers.get("Authorization", "")
-                dung = tk.startswith("Digest") or tk == "Basic " + base64.b64encode(f"{gia.user}:{gia.pw}".encode()).decode()
-                if not tk.startswith(("Basic", "Digest")):
-                    self.send_response(401); self.send_header("WWW-Authenticate", 'Basic realm="DS"'); self.end_headers(); return
-                if not dung:
-                    self.send_response(401); self.send_header("WWW-Authenticate", 'Basic realm="DS"'); self.end_headers(); return
+                if not gia.xac_thuc(self):
+                    self.send_response(401); self.send_header("WWW-Authenticate", 'Digest realm="DS", nonce="n0nce"'); self.end_headers(); return
                 b = gia.trang(self.path)
                 if b is None:
                     self.send_response(403); self.end_headers(); return
                 self.send_response(200); self.send_header("Content-Type", "application/xml"); self.end_headers(); self.wfile.write(b.encode())
 
             def do_PUT(self):
-                gia.goi.append(("PUT", self.path)); self.send_response(403); self.end_headers()
+                import re as _re
+                gia.goi.append((self.command, self.path))
+                than = self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode("utf-8", "ignore")
+                if not gia.xac_thuc(self):
+                    self.send_response(401); self.send_header("WWW-Authenticate", 'Digest realm="DS", nonce="n0nce"'); self.end_headers(); return
+                if not gia.cho_ghi:
+                    self.send_response(403); self.end_headers(); return
+                lay = lambda t: (_re.search(rf"<{t}>([^<]*)</{t}>", than) or [None, ""])[1]
+                p = self.path
+                if "/InputProxy/channels" in p:      # ⚠ theo tài liệu ISAPI, chưa có mẫu thật
+                    k = {"id": int(lay("id")), "ten": lay("name"), "ip": lay("ipAddress"), "cong": int(lay("managePortNo") or 0),
+                         "giao_thuc": lay("proxyProtocol"), "mode": "manual"}
+                    if len(gia.kenh) >= gia.toi_da and not any(x["id"] == k["id"] for x in gia.kenh):
+                        self.send_response(400); self.end_headers(); self.wfile.write(b"<ResponseStatus><statusString>Channel full</statusString></ResponseStatus>"); return
+                    gia.kenh = [x for x in gia.kenh if x["id"] != k["id"]] + [k]
+                    gia.mk_kenh[k["id"]] = lay("password")
+                elif p.startswith("/ISAPI/System/Network/interfaces/1/ipAddress"):
+                    gia.mang.update(ip=lay("ipAddress"), kieu=lay("addressingType"))
+                elif p.startswith("/ISAPI/System/Network/DDNS/1"):
+                    gia.ddns = {"enabled": lay("enabled"), "ten": lay("deviceDomainName"), "user": lay("userName")}
+                else:
+                    self.send_response(403); self.end_headers(); return
+                self.send_response(200); self.end_headers(); self.wfile.write(b"<ResponseStatus><statusString>OK</statusString></ResponseStatus>")
 
             do_POST = do_PUT
 
