@@ -1421,7 +1421,7 @@ TRANG_UNV = ["/LAPI/V1.0/System/DeviceBasicInfo", "/LAPI/V1.0/System/DeviceInfo"
 
 # Trang riêng của ĐẦU GHI (GĐ1 đầu ghi, 09/12/2026) — chỉ ĐỌC (GET), để dựng đầu ghi giả theo mẫu thật (quy tắc 13).
 # Hik / hãng dán nhãn Hik (ISAPI): kênh, trạng thái kênh, kích hoạt, mạng, cổng. Dahua / KBVision (CGI): thiết bị từ xa (kênh), mạng, cổng.
-TRANG_DAUGHI = ["/SDK/activateStatus", "/ISAPI/ContentMgmt/InputProxy/channels", "/ISAPI/ContentMgmt/InputProxy/channels/status",
+TRANG_DAUGHI = ["/SDK/activateStatus", "/ISAPI/System/capabilities", "/ISAPI/ContentMgmt/InputProxy/channels", "/ISAPI/ContentMgmt/InputProxy/channels/status",
                 "/ISAPI/ContentMgmt/InputProxy/channels/capabilities", "/ISAPI/System/Network/interfaces", "/ISAPI/Security/adminAccesses",
                 "/ISAPI/System/Network/DDNS", "/ISAPI/System/Video/inputs/channels", "/ISAPI/ContentMgmt/ZeroVideo/channels",
                 "/cgi-bin/magicBox.cgi?action=getSystemInfo", "/cgi-bin/magicBox.cgi?action=getProductDefinition",

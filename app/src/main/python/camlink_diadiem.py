@@ -1,6 +1,7 @@
 # CamLink — dự án MỘT ĐỊA ĐIỂM (loại B: có đầu ghi · loại C: cam lẻ). GĐ1 anh Huan chốt 09/12/2026.
 # TÁCH HẲN khỏi loại A (Tân Triều, Phú Lý, Tà Lài): file riêng, thư mục dữ liệu riêng, không sửa luồng cũ.
 # Bài thử: tools/thu_phuongan_dd.py (lập phương án), tools/thu_giu_loai_a.py (loại A không đổi).
+import re
 
 # Cổng dịch vụ của hãng trên đầu ghi (app xem của hãng — iVMS / DMSS — đi qua cổng này)
 CONG_DICH_VU = {"hik": 8000, "dahua": 37777, "kbvision": 37777, "unv": 7070}
@@ -71,8 +72,15 @@ def lap_phuong_an(tb, tuy):
     dem_ip = {}
     for _, x in tb_all:
         dem_ip[x["ip"]] = dem_ip.get(x["ip"], 0) + 1
+    kenh_cua = {}
+    for d in dgs:
+        for ipk, k in (d.get("kenh_cua") or {}).items():
+            kenh_cua[ipk] = (d["id"], k)
     giu = {}
     for loai, x in tb_all:
+        if loai == "cam" and x["ip"] in kenh_cua and dem_ip[x["ip"]] == 1:
+            giu[id(x)] = _duoi(x["ip"])      # đã có kênh trong đầu ghi theo IP này: KHÔNG đổi IP
+            continue
         if x.get("tinh") and _mang(x["ip"]) == mang and dem_ip[x["ip"]] == 1 and not (dhcp and dhcp[0] <= _duoi(x["ip"]) <= dhcp[1]):
             giu[id(x)] = _duoi(x["ip"])
     can = len(tb_all)
@@ -119,7 +127,9 @@ def lap_phuong_an(tb, tuy):
             viec.append("doi_ip")
         x = {"id": c["id"], "ip": c["ip"], "ip_moi": ip, "hang": c.get("hang", ""), "viec": viec, "mo_cong": False, "kenh": None,
              "http_ngoai": None, "rtsp_ngoai": None}
-        if che_do == "qua_dau_ghi":
+        if che_do == "qua_dau_ghi" and c["ip"] in kenh_cua and id(c) in giu:
+            x["kenh"] = kenh_cua[c["ip"]][1]          # đã ở trong đầu ghi → giữ kênh, không thêm lại
+        elif che_do == "qua_dau_ghi":
             d0 = dgs[0]
             if kenh_ke[d0["id"]] < int(d0.get("kenh_tong") or 0):
                 kenh_ke[d0["id"]] += 1
@@ -152,3 +162,58 @@ def lap_phuong_an(tb, tuy):
             "tom_tat": {"tim_thay": tim_thay, "xem_qua_dau_ghi": xem, "cong_mo": len(luat),
                         "khoi_ip": f"{mang}.{dau}–{dau + can - 1}" if can else ""},
             "tu_lam": tu_lam, "loi": loi}
+
+
+# ------------------------------------------------------------------ QUÉT MẠNG (chỉ đọc)
+def _hang_onvif(h):
+    h = (h or "").lower()
+    for k, v in (("hik", "hik"), ("dahua", "dahua"), ("kbvision", "dahua"), ("imou", "dahua"), ("uniview", "unv"), ("unv", "unv"), ("oryza", "oryza"), ("ezviz", "hik")):
+        if k in h:
+            return v
+    return "onvif"
+
+
+def quet_mang(user, pw, log=print, gw=None, may=None, _quet=None, _do_onvif=None):
+    """Tìm và phân loại thiết bị trong mạng modem (CHỈ ĐỌC). Trả dữ liệu đúng dạng lap_phuong_an cần:
+    {"modem": {"ip","dhcp"}, "dau_ghi": [...], "cam": [...], "sau_dau_ghi": n, "la": [thiết bị không nhận ra]}"""
+    import ipaddress
+    from concurrent.futures import ThreadPoolExecutor
+    import camlink_dt as C, camlink_daughi as DG
+    gw = gw or C.GW or "192.168.1.1"
+    may = may or C.ip_may()
+    mang = str(ipaddress.ip_network(f"{gw}/24", strict=False))
+    tien_to = gw.rsplit(".", 1)[0]
+    log(f"Đang quét mạng {mang} …")
+    tim = dict((_quet or C.quet)(mang, {gw, may}))
+    for ip, port in ((_do_onvif or C.do_onvif)() or {}).items():
+        tim.setdefault(ip, port)
+
+    def mot(ip_port):
+        ip, port = ip_port
+        try:
+            h = DG.doc(ip, port, user, pw, tien_to)
+        except Exception:
+            h = None
+        if h and h.get("la_dau_ghi"):
+            return ("dau_ghi", {"id": f"dg_{ip}", "ip": ip, "http": port, "rtsp": 554, "hang": "hik", "model": h["model"], "kenh_tong": h["kenh_tong"],
+                                "kenh_dung": h["kenh_dung"], "kenh_cua": h["kenh_cua"], "sau_dau_ghi": h["sau_dau_ghi"], "lan": h["lan"]})
+        if h and h.get("trang_thai") == "sai_mk":
+            return ("cam", {"id": f"c_{ip}", "ip": ip, "http": port, "rtsp": 554, "hang": "hik", "trang_thai": "sai_mk"})
+        ov = C.Onvif(ip, port, user, pw)
+        if not ov.co():
+            return ("la", {"ip": ip, "http": port})
+        try:
+            tt = ov.thong_tin()
+            return ("cam", {"id": f"c_{ip}", "ip": ip, "http": port, "rtsp": 554, "hang": _hang_onvif(tt.get("hang")), "model": tt.get("model", ""), "trang_thai": "ok"})
+        except Exception as e:
+            sai = re.search(r"not ?auth|unauthori|sender|401|password", str(e), re.I)
+            return ("cam", {"id": f"c_{ip}", "ip": ip, "http": port, "rtsp": 554, "hang": "onvif", "trang_thai": "sai_mk" if sai else "loi"})
+
+    with ThreadPoolExecutor(16) as ex:
+        kq = list(ex.map(mot, sorted(tim.items())))
+    dgs = [x for k, x in kq if k == "dau_ghi"]
+    cams = [x for k, x in kq if k == "cam"]
+    la = [x for k, x in kq if k == "la"]
+    sau = sum(d.get("sau_dau_ghi", 0) for d in dgs)
+    log(f"Thấy {len(dgs)} đầu ghi · {len(cams)} cam trên mạng modem · {sau} cam sau đầu ghi")
+    return {"modem": {"ip": gw, "dhcp": None}, "dau_ghi": dgs, "cam": cams, "sau_dau_ghi": sau, "la": la}
