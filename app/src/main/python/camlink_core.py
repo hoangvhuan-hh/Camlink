@@ -502,6 +502,15 @@ def thu_mau(may_ip, gw, log):
     return C.thu(cd.get("cam_user", ""), cd.get("cam_pw", "")) or ""
 
 
+def thu_mau_tu_xa(host, port, user, pw, log):
+    """2.18.1 — thu mẫu đầu ghi Hik qua tên miền (CHỈ ĐỌC). Trả đường dẫn file zip, "" nếu không thu được."""
+    import camlink_daughi as DG
+    host = re.sub(r"^https?://", "", (host or "").strip()).split("/")[0]
+    if ":" in host:
+        host, port = host.rsplit(":", 1)
+    return DG.thu_mau_tu_xa(host, int(port or 80), (user or "admin").strip(), pw or "", C.thu_muc_ra(), _cb(log)) or ""
+
+
 def file_ket_qua_moi_nhat():
     d = os.path.join(GOC, "ketqua")
     fs = sorted((os.path.join(d, f) for f in os.listdir(d)), key=os.path.getmtime, reverse=True)

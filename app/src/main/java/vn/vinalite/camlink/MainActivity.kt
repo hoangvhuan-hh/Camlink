@@ -22,6 +22,7 @@ import android.provider.OpenableColumns
 import android.text.InputType
 import android.widget.Button
 import android.widget.EditText
+import android.widget.Toast
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -1383,6 +1384,30 @@ class MainActivity : Activity() {
         }
     }
 
+    // 2.18.1 — thu mẫu đầu ghi Hik qua tên miền (chỉ đọc), tài khoản người dùng tự nhập trong app
+    private fun thuMauTuXa() {
+        val khung = LinearLayout(this); khung.orientation = LinearLayout.VERTICAL; khung.setPadding(dp(20), dp(8), dp(20), 0)
+        fun o(goiY: String, gt: String = ""): EditText { val e = EditText(this); e.hint = goiY; e.setText(gt); e.setSingleLine(); khung.addView(e); return e }
+        val oHost = o("Tên miền, vd: abc.cameraddns.net"); val oCong = o("Cổng web, vd: 8080", "8080")
+        val oUser = o("User đầu ghi", "admin"); val oPw = o("Mật khẩu đầu ghi")
+        AlertDialog.Builder(this).setTitle("Thu mẫu đầu ghi từ xa").setMessage("App chỉ ĐỌC thông tin (kênh, mạng, cổng, tên miền), không đổi gì trên đầu ghi. Mật khẩu được che trong file mẫu.")
+            .setView(khung).setNegativeButton("Huỷ", null)
+            .setPositiveButton("Thu mẫu") { _, _ ->
+                val host = oHost.text.toString().trim(); val cong = oCong.text.toString().trim()
+                val user = oUser.text.toString().trim(); val pw = oPw.text.toString()
+                if (host.isEmpty() || pw.isEmpty()) { Toast.makeText(this, "Nhập tên miền và mật khẩu đầu ghi", Toast.LENGTH_SHORT).show(); return@setPositiveButton }
+                log.text = ""
+                chayNen("Thu mẫu đầu ghi $host (chỉ đọc)", coTomTat = true) {
+                    val zp = core.callAttr("thu_mau_tu_xa", host, cong, user, pw, nhatKy)?.toString() ?: ""
+                    if (zp.isNotEmpty() && File(zp).exists()) {
+                        ui.post { guiFile(File(zp), "Gửi file mẫu đầu ghi cho Claude") }
+                        listOf("DAT", "Đã thu xong file mẫu đầu ghi.\nBảng chia sẻ vừa mở → chọn Zalo/Gmail gửi cho Claude.")
+                    } else
+                        listOf("LOI", "Không thu được mẫu — xem dòng ✖ trong nhật ký (sai mật khẩu, sai cổng hoặc không kết nối được).")
+                }
+            }.show()
+    }
+
     // ---------------- Gửi kết quả ----------------
     // ---------------- cập nhật đè ----------------
     private val maZip = 31
@@ -1622,6 +1647,7 @@ class MainActivity : Activity() {
         them("📍", "Chọn điểm bằng tay", "Khi GPS không nhận đúng điểm") { chonDiem(chiKiemTra = false) }
         them("🏠", "Nhà / xưởng (một địa điểm)", "Có đầu ghi hoặc cam lẻ · app tự cài", khoaKhiChay = false) { startActivity(Intent(this, DiaDiemActivity::class.java)) }
         them("📡", "Thu mẫu thiết bị", "Gặp modem / cam lạ") { thuMau() }
+        them("🌐", "Thu mẫu đầu ghi từ xa", "Qua tên miền · chỉ đọc") { thuMauTuXa() }
         t.addView(nhan("Dự án & cài đặt"))
         them("📁", "Dự án", "File cấu hình từng dự án", khoaKhiChay = false) { chonTrang(5) }
         them("⚙️", "Cài đặt chung", "User/pass mặc định · tự cài", khoaKhiChay = false) { chonTrang(6) }

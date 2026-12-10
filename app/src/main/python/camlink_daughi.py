@@ -1,7 +1,7 @@
 # CamLink — ĐỌC đầu ghi (GĐ1 một địa điểm, 09/12/2026). CHỈ ĐỌC: không có lệnh ghi nào ở file này.
 # Hik và các hãng dán nhãn Hik (ISAPI). Dạng dữ liệu theo 6 đời đầu ghi Hik thật (xem tools/gialap_daughi.py).
 # Dahua: chờ mẫu thật (nút Thu mẫu đã đọc sẵn các trang Dahua).
-import re
+import os, re
 import requests
 from requests.auth import HTTPBasicAuth, HTTPDigestAuth
 
@@ -151,3 +151,56 @@ def dat_ip_isapi(ip, port, user, pw, ip_moi, gw):
 
 def _x(v):
     return str(v).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+# ------------------------------------------------------------------ THU MẪU TỪ XA (chỉ GET) — 2.18.1
+TRANG_MAU = ["/ISAPI/System/deviceInfo", "/ISAPI/System/capabilities", "/SDK/activateStatus",
+             "/ISAPI/ContentMgmt/InputProxy/channels", "/ISAPI/ContentMgmt/InputProxy/channels/status", "/ISAPI/ContentMgmt/InputProxy/channels/capabilities",
+             "/ISAPI/ContentMgmt/InputProxy/capabilities", "/ISAPI/ContentMgmt/InputProxy/search", "/ISAPI/System/Video/inputs/channels",
+             "/ISAPI/System/Network/interfaces", "/ISAPI/System/Network/interfaces/1/ipAddress", "/ISAPI/System/Network/interfaces/1/capabilities",
+             "/ISAPI/Security/adminAccesses", "/ISAPI/System/Network/ports", "/ISAPI/System/Network/DDNS", "/ISAPI/System/Network/DDNS/1",
+             "/ISAPI/System/Network/DDNS/capabilities", "/ISAPI/System/Network/UPnP", "/ISAPI/System/Network/UPnP/ports/status",
+             "/ISAPI/Streaming/channels", "/ISAPI/Streaming/status", "/ISAPI/System/Network/extension", "/ISAPI/System/Network/PPPoE/1/status",
+             "/ISAPI/System/time", "/ISAPI/Security/userCheck", "/ISAPI/ContentMgmt/PoE", "/ISAPI/System/Network/PoE", "/ISAPI/System/workingstatus?format=json"]
+
+
+def thu_mau_tu_xa(host, port, user, pw, thu_muc, log=print):
+    """Đọc các trang CHỈ ĐỌC của một đầu ghi Hik qua tên miền:cổng → file zip (đã che mật khẩu). Sai mật khẩu → trả "" và báo."""
+    import zipfile, time
+    d = _Isapi(host, int(port), user, pw, cho=20)
+    try:
+        ma, x = d.get("/ISAPI/System/deviceInfo")
+    except requests.RequestException as e:
+        log(f"✖ Không kết nối được {host}:{port} — {str(e)[:80]}")
+        return ""
+    if ma == 401:
+        log("✖ Sai user hoặc mật khẩu đầu ghi — không thu mẫu.")
+        return ""
+    if ma != 200:
+        log(f"✖ {host}:{port} trả mã {ma} — có thể không phải đầu ghi Hik.")
+        return ""
+    zp = os.path.join(thu_muc, f"camlink_mau_tuxa_{time.strftime('%Y%m%d_%H%M%S')}.zip")
+
+    def che(t):
+        for bi_mat in {pw, requests.utils.quote(pw, safe="")}:
+            if bi_mat:
+                t = t.replace(bi_mat, "***")
+        return re.sub(r"(<password>)[^<]*(</password>)", r"\1***\2", t)
+
+    ds = list(TRANG_MAU)
+    for k in _khoi(d.get("/ISAPI/ContentMgmt/InputProxy/channels")[1], "InputProxyChannel")[:64]:
+        i = _the(k, "id")
+        if i:
+            ds += [f"/ISAPI/ContentMgmt/InputProxy/channels/{i}", f"/ISAPI/ContentMgmt/InputProxy/channels/{i}/status"]
+    with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("doc_truoc.txt", f"Thu mẫu TỪ XA (chỉ GET) {host}:{port} lúc {time.strftime('%d/%m/%Y %H:%M')}\n")
+        for i, p in enumerate(ds, 1):
+            try:
+                ma, t = d.get(p)
+            except requests.RequestException as e:
+                ma, t = 0, str(e)[:200]
+            ten = re.sub(r"[^A-Za-z0-9]+", "_", p.replace("/ISAPI/", "")).strip("_")
+            z.writestr(f"{ten}.txt", f"GET {p}\nMÃ {ma}\n\n{che(t)[:300000]}")
+            log(f"  {i}/{len(ds)} {p} → {ma}")
+    log(f"✔ Xong: {os.path.basename(zp)}")
+    return zp
