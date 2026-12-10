@@ -421,7 +421,9 @@ def dat_so_cam_toi_da(ma, n):
 
 
 # ------------------------------------------------------------------ 2.19.0: mẫu thiết bị tự gửi về kho nhận của VINA LITE
-MAU_URL = os.environ.get("CAMLINK_MAU_URL", "")      # trống = chưa bật kho nhận → mẫu nằm hàng chờ trên máy, không mất
+# Kho nhận bật 10/12/2026 (Cloudflare Worker camlink-ai + KV camlink-kho-mau, tài khoản của anh Huan). Mã k= là mã nhận diện app, không phải mật khẩu:
+# chỉ cho GỬI mẫu vào kho; xem / tải mẫu cần đăng nhập Cloudflare. Bộ thử đặt CAMLINK_MAU_URL rỗng → không bao giờ gọi ra kho thật.
+MAU_URL = os.environ.get("CAMLINK_MAU_URL", "https://camlink-ai.hoangvhuan.workers.dev/mau?k=cloo1nb3zfrs4i5vovhq7rjj")
 MAU_TOI_DA = 20 * 1024 * 1024
 _KHOA_GUI_MAU = threading.Lock()
 

@@ -47,7 +47,7 @@ def main():
     if doi:
         ds = [n for n in ds if n in doi]
     mang_gia = du_quyen_mang_gia()
-    mt = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
+    mt = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1", CAMLINK_MAU_URL="")      # bài thử không gọi ra kho nhận mẫu thật
     xanh, do, bo = [], [], []
     bd = time.time()
     for n in ds:

@@ -36,6 +36,16 @@ kt(f"T3: mẫu có trang modem ({sum(1 for n in ten if n.startswith('127.0.8.1_'
    any(n.startswith("127.0.8.1_") for n in ten) and "nhat_ky.txt" in ten and "Bước 2/6" in z.read("nhat_ky.txt").decode("utf-8"))
 kt("T3: mẫu không chứa mật khẩu nào (cam, modem đã lưu)", HE_THONG not in tat_ca and MK_RIENG not in tat_ca and MK_SAI not in tat_ca)
 
+# ---------------- G0: bản phát hành trỏ sẵn về kho nhận của VINA LITE; bộ thử (chay_test đặt CAMLINK_MAU_URL rỗng) thì KHÔNG gọi ra kho thật
+import subprocess
+lenh = "import sys; sys.path.insert(0, %r); import camlink_core as K; print(K.MAU_URL)" % os.path.dirname(K.__file__)
+mt = {k: v for k, v in os.environ.items() if k != "CAMLINK_MAU_URL"}
+ra = subprocess.run([sys.executable, "-c", lenh], env=mt, capture_output=True, text=True).stdout.strip()
+kt(f"G0: bản phát hành có sẵn địa chỉ kho nhận — {ra.split('?')[0]}", ra.startswith("https://camlink-ai.hoangvhuan.workers.dev/mau?k="))
+ra = subprocess.run([sys.executable, "-c", lenh], env=dict(mt, CAMLINK_MAU_URL=""), capture_output=True, text=True).stdout.strip()
+kt("G0: đặt CAMLINK_MAU_URL rỗng (bộ thử) → tắt gửi, không gọi ra kho thật", ra == "")
+kt("G0: bộ chạy thử tự đặt CAMLINK_MAU_URL rỗng cho mọi bài", 'CAMLINK_MAU_URL=""' in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "chay_test.py"), encoding="utf-8").read())
+
 # ---------------- hàng chờ gửi
 K.khoi_tao(tempfile.mkdtemp(prefix="camlink_tuthumau_"))
 kq_dir = os.path.join(K.GOC, "ketqua"); os.makedirs(kq_dir, exist_ok=True)

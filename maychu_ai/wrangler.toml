@@ -2,7 +2,7 @@ name = "camlink-ai"
 main = "worker.js"
 compatibility_date = "2026-12-01"
 
-# Kho nhận mẫu thiết bị (2.19.0) — tạo bằng `npx wrangler kv namespace create KHO_MAU` rồi bỏ dấu # và dán id:
-# [[kv_namespaces]]
-# binding = "KHO_MAU"
-# id = "<id do wrangler in ra>"
+# Kho nhận mẫu thiết bị — KV camlink-kho-mau, đã tạo và gắn trên trang Cloudflare ngày 10/12/2026 (biến MA_APP đặt ở Settings của Worker):
+[[kv_namespaces]]
+binding = "KHO_MAU"
+id = "f0500ab76bea466eaa4d101870f40ef4"
