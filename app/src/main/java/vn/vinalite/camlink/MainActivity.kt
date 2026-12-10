@@ -662,6 +662,7 @@ class MainActivity : Activity() {
 
     /** Cài lại điểm sau khi người dùng nhập user/pass riêng: chưa ở WiFi thì app tự vào WiFi của điểm trước. */
     private fun caiLai(ma: String, stt: String) {
+        if (ban()) return      // 2.18.2: một lúc một lượt cài
         val ten = core.callAttr("ten_diem", ma, stt).toString()
         if (mangWifi().first.isEmpty() && wifiDiem(ma, stt).first.isNotEmpty() && android.os.Build.VERSION.SDK_INT >= 29 && cbRieng == null)
             vaoWifiRoiCai(ma, stt, ten, -1)
@@ -678,7 +679,7 @@ class MainActivity : Activity() {
             .setCancelable(false)
             .create()
         hopTuDong = hop
-        val chay = { if (hopTuDong === hop) { hopTuDong = null; hop.dismiss(); nhatKy.ghi("Tự cài: $ten (GPS cách $m m, WiFi $gw)"); chayDiem(ma, stt, ten) } }
+        val chay = { if (hopTuDong === hop) { hopTuDong = null; hop.dismiss(); nhatKy.ghi("Tự cài: $ten (GPS cách $m m, WiFi $gw)"); chayDiem(ma, stt, ten, "tự cài theo GPS" + (if (m >= 0) " (cách $m m)" else "")) } }
         val dem = object : Runnable {
             override fun run() {
                 if (hopTuDong !== hop) return
@@ -935,7 +936,7 @@ class MainActivity : Activity() {
             .setNeutralButton("Để sau", null)
         if (app.isNotEmpty()) hop.setNegativeButton("Ghi tên miền app lên cam") { _, _ ->
             try { core.callAttr("dat_ghi_de_ddns") } catch (e: Exception) { }
-            chayDiem(ma, stt, ten)
+            chayDiem(ma, stt, ten, "bấm Ghi tên miền app lên cam")
         }
         hop.show()
     }
@@ -1118,7 +1119,7 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("Xác nhận trước khi cài")
             .setMessage(noiDung.toString())
-            .setPositiveButton("ĐÚNG, BẮT ĐẦU CÀI") { _, _ -> chayDiem(ma, stt, ten) }
+            .setPositiveButton("ĐÚNG, BẮT ĐẦU CÀI") { _, _ -> chayDiem(ma, stt, ten, "bấm Cài điểm này") }
             .setNeutralButton("Việc khác…") { _, _ ->
                 AlertDialog.Builder(this).setTitle(ten)
                     .setItems(arrayOf("🔁 Đổi tên miền cho điểm này", "🔍 Chỉ kiểm tra từ xa (không cài)")) { _, i ->
@@ -1217,7 +1218,8 @@ class MainActivity : Activity() {
 
     private var diemCuoi: Pair<String, String>? = null      // điểm vừa cài — để nhập user/pass riêng rồi cài lại khi chưa đạt
 
-    private fun chayDiem(ma: String, stt: String, ten: String) {
+    private fun chayDiem(ma: String, stt: String, ten: String, nguon: String = "cài lại / quét lại") {
+        if (ban()) return      // 2.18.2: đang cài một điểm thì không khởi động lượt cài khác (TT06 10/12: hai lượt chồng nhau ghi lẫn)
         diemCuoi = Pair(ma, stt)
         // 2.15.0 — BƯỚC 1 · WiFi (Huan chốt 04/12): cả nút "Cài điểm này" cũng vào WiFi đã lưu của điểm trước, sai thì hỏi nhập WiFi riêng điểm
         val (tenWifiDiem, _) = wifiDiem(ma, stt)
@@ -1243,7 +1245,8 @@ class MainActivity : Activity() {
             try {
                 if (!choModem(gw, 120)) return@chayNen listOf("LOI", "Không thấy modem $gw sau 2 phút.\n• Modem đang khởi động lại: chờ đèn Internet sáng ổn định rồi cài lại.\n• Hoặc điện thoại chưa vào đúng WiFi modem của điểm này.")
                 batCanhModem(gw)
-                core.callAttr("chay", ma, stt, may, gw, nhatKy)
+                val tra = core.callAttr("chay", ma, stt, may, gw, nhatKy, nguon)?.toString() ?: ""
+                if (tra.startsWith("BAN|")) return@chayNen listOf("LOI", tra.removePrefix("BAN|"))      // lõi đang cài điểm khác → không đọc kết quả của lượt kia
                 kq = core.callAttr("tom_tat").asList().map { it.toString() }
                 dungO = try { core.callAttr("buoc_dung").toString() } catch (_: Exception) { "" }
             } finally {
@@ -1285,6 +1288,10 @@ class MainActivity : Activity() {
             .setNegativeButton("Đóng", null)
         if (loai == "sai_pass" || loai == "khoa")
             b.setPositiveButton("Nhập lại user / mật khẩu") { _, _ -> hopUserPass(ma, stt, cau) { caiLai(ma, stt) } }
+        else if (loai == "sai_diem") {      // 2.18.2: cam tại chỗ mang tên miền của điểm khác → chuyển sang đúng điểm, không mời ghi đè
+            val dung = j.optString("dung_diem")
+            if (dung.isNotEmpty()) b.setPositiveButton("Chuyển sang " + j.optString("dung_ten").ifEmpty { "điểm của cam" }) { _, _ -> caiLai(ma, dung) }
+        }
         else if (loai == "thieu_cam") {      // 2.17.4: thấy ít cam hơn file → quét lại khi cam lên, hoặc cài trước số cam đang có
             b.setPositiveButton("Quét lại") { _, _ -> caiLai(ma, stt) }
             if (j.optInt("thay") > 0) b.setNeutralButton("Cài ${j.optInt("thay")} cam trước") { _, _ -> core.callAttr("dat_cai_thieu"); caiLai(ma, stt) }

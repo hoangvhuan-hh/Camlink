@@ -896,6 +896,18 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
             if vt == 0:      # DDNS chỉ nhập ở cam số nhỏ nhất của điểm (một modem một tên miền)
                 tm_cam = ten_mien_tren_cam(nt, ip, port, cam_user, cam_pw)
                 tm_app = str(d.get("domain") or "").strip().lower()
+                # 2.18.2 — KIỂM ĐÚNG ĐIỂM: cam tại chỗ đang mang tên miền của một điểm KHÁC trong dự án → đang cài nhầm điểm.
+                # Dừng trước khi ghi bất cứ gì lên cam, không mời ghi đè (kể cả khi đã bấm "ghi tên miền app lên cam").
+                khac = next((o for o, d2 in PHU_LY.items() if str(o) != str(stt) and tm_cam
+                             and str(d2.get("domain") or "").strip().lower() == tm_cam), None) if tm_cam != tm_app else None
+                if khac is not None:
+                    d2 = PHU_LY[khac]
+                    GHI_DE_DDNS = False
+                    return _dung(stt, d, gw, "cau_hinh", "sai_diem",
+                                 f"Cam ở đây đang mang tên miền {tm_cam} của điểm {d2.get('so_lm') or khac}: {d2.get('ten', '')}, "
+                                 f"còn bạn đang cài điểm {d.get('so_lm') or stt}: {d['ten']} ({tm_app or 'chưa có tên miền'}). "
+                                 f"App CHƯA đổi gì trên cam. Chuyển sang cài điểm {d2.get('so_lm') or khac}: {d2.get('ten', '')}.",
+                                 xong, cam=ket_qua, dung_diem=str(khac), dung_ten=str(d2.get("ten", "")))
                 try:
                     if tm_cam and tm_cam != tm_app and not ghi_de_ddns:
                         # cam (cài tay / cài trước) đang dùng tên miền khác → KHÔNG tự ghi đè, để người dùng chọn sau lượt chạy

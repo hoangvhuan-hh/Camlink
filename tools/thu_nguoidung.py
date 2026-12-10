@@ -115,4 +115,15 @@ chon_pl = json.loads(K.tuxa_chon_diem(pl)); chon_tt = json.loads(K.tuxa_chon_die
 print("   HỘP CHỌN ĐIỂM Phú Lý:", [(x["stt"], x["tick"], x["da_cai"][:20]) for x in chon_pl][:3], "…")
 kt("N13: hộp chọn điểm quét — Phú Lý tick sẵn đủ 11 điểm đã cài; Tân Triều chưa có tên miền → danh sách rỗng (không hỏi)",
    len(chon_pl) == 11 and all(x["tick"] for x in chon_pl) and chon_tt == [])
+# N14 (2.18.2): đang cài một điểm mà bấm cài điểm khác → chỉ hiện MỘT câu "đang cài …", không mở lượt thứ hai, không hỏi gì thêm.
+# (Hộp "cam thuộc điểm khác → Chuyển sang điểm đúng" đi trọn đường trên cam giả ở tools/thu_motluot.py mục D1.)
+import threading, time as _t
+goc_chay = C.chay; C.chay = lambda *a, **k: _t.sleep(1.2)
+K.lam_moi_so_cam = lambda *a, **k: None
+th = threading.Thread(target=lambda: K.chay(pl, "1", "", "", lambda s: None, "bấm Cài điểm này")); th.start(); _t.sleep(0.3)
+thay = []
+tra = K.chay(pl, "2", "", "", thay.append, "tự cài theo GPS"); th.join(); C.chay = goc_chay
+print("   BẤM CÀI ĐIỂM 2 KHI ĐANG CÀI ĐIỂM 1 →", thay)
+kt("N14: đang cài điểm 1 mà khởi động cài điểm 2 → màn chỉ hiện một câu 'Đang cài … Cột 1 …', lượt thứ hai không chạy",
+   tra.startswith("BAN|") and len(thay) == 1 and "Cột 1" in thay[0])
 print(f"\n✓ đi thử như người dùng: {dat}/{dat} đạt")

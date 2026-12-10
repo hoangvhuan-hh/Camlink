@@ -6,6 +6,7 @@ Mỗi file khảo sát Excel = 1 dự án, lưu riêng ở <app>/duan/<mã>.json
 User/pass cam + modem dùng chung cho mọi dự án (camlink_caidat.json).
 GPS tìm điểm gần nhất trên TẤT CẢ dự án → tự chọn đúng dự án + điểm.
 """
+import threading
 import json, os, re, time, unicodedata
 import camlink_dt as C
 
@@ -419,7 +420,38 @@ def dat_so_cam_toi_da(ma, n):
     return da["max_cam"]
 
 
-def chay(ma, stt, may_ip, gw, log):
+_KHOA_CAI = threading.Lock()      # 2.18.2 — một lúc MỘT lượt cài: lõi dùng chung nhật ký / kết quả, hai lượt chồng nhau là ghi lẫn (TT06 10/12)
+_DANG_CAI = {}
+
+
+def dang_cai():
+    """Số nội bộ của điểm đang cài ('' nếu không có lượt cài nào đang chạy)."""
+    return str(_DANG_CAI.get("stt") or "")
+
+
+def chay(ma, stt, may_ip, gw, log, nguon=""):
+    """Cài một điểm. Đang có lượt cài khác → trả "BAN|<câu báo>" ngay, không đụng gì tới lượt đang chạy. Xong thì trả ""."""
+    if not _KHOA_CAI.acquire(blocking=False):
+        try:
+            ten = ten_diem(_DANG_CAI.get("ma"), _DANG_CAI.get("stt"))
+        except Exception:
+            ten = f"điểm {_DANG_CAI.get('stt', '?')}"
+        cau = f"Đang cài {ten} — chờ lượt này xong rồi mới cài điểm khác."
+        try:
+            _cb(log)("⛔ " + cau)
+        except Exception:
+            pass
+        return "BAN|" + cau
+    _DANG_CAI.update(ma=ma, stt=str(stt))
+    try:
+        _chay_that(ma, stt, may_ip, gw, log, nguon)
+    finally:
+        _DANG_CAI.clear()
+        _KHOA_CAI.release()
+    return ""
+
+
+def _chay_that(ma, stt, may_ip, gw, log, nguon=""):
     log = _cb(log)
     C.LOG_CB, C.GW = log, gw or None
     if may_ip:
@@ -444,6 +476,8 @@ def chay(ma, stt, may_ip, gw, log):
     if do:      # Huan chốt 25/11: lần cài kế tiếp chỉ đi sửa việc CHƯA xong; việc đã xong kiểm nhanh thấy còn đúng thì giữ nguyên
         log(f"Lần trước còn dở {len(do)} việc: " + ", ".join(b.get("ngan") or b.get("viec", "") for b in do)
             + " → lần này chỉ xử lý các việc đó; việc đã xong giữ nguyên.")
+    if nguon:
+        C.log(f"Khởi động: {nguon}")      # 2.18.2: lượt cài do đâu bắt đầu (tự cài theo GPS / bấm tay / cài lại) — để đọc nhật ký biết ngay
     C.chay(stt, cd["cam_user"], cd["cam_pw"], cd.get("modem_user", "admin"), cd.get("modem_pw", "admin"))
     for loai, kd in list(C.KHOA_DUNG.items()):      # thiết bị vào được bằng khoá dự phòng → ghi nhớ RIÊNG cho điểm (mặc định giữ nguyên)
         r = da["diem"][stt].setdefault("rieng", {})

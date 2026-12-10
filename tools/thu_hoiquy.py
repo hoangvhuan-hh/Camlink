@@ -46,6 +46,7 @@
 #   42 Điểm 38 Tân Triều: cam PTZ từ chối 8083 "Port in use" → app dừng; thợ đặt tay 8088 thì lần cài sau app lại ép về 8083 và không thấy cam ở 8088 . thu_nhieucam.py (N14, N15)
 #   43 Giám sát Tân Triều chỉ 13 cam dù hơn 20 cam đang lên: điểm cài tay hôm qua bị đỏ không có dấu hiệu "đã cài" nên không được tick quét lại . thu_chonquet.py (Q6, Q7)
 #   44 Tân Triều: đứng ở TT06, LiteMark báo điểm 29 nhưng CamLink báo "điểm 26" (số lúc nhận dự án; số 29 của CamLink lại là TT01) . thu_so_lm.py (L1–L4)
+#   45 TT06 10/12: hai lượt cài (điểm 26 và 27) chạy chồng trên cùng modem → nhật ký lẫn, so tên miền nhầm điểm, mời ghi đè tên miền điểm khác lên cam . thu_motluot.py (M1, M2, D1–D4, G1)
 import os, sys, json, shutil, tempfile, time, socket
 os.environ["CAMLINK_THU_NOI_BO"] = "1"
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/python"))
