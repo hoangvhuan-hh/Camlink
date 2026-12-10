@@ -420,6 +420,64 @@ def dat_so_cam_toi_da(ma, n):
     return da["max_cam"]
 
 
+# ------------------------------------------------------------------ 2.19.0: mẫu thiết bị tự gửi về kho nhận của VINA LITE
+MAU_URL = os.environ.get("CAMLINK_MAU_URL", "")      # trống = chưa bật kho nhận → mẫu nằm hàng chờ trên máy, không mất
+MAU_TOI_DA = 20 * 1024 * 1024
+_KHOA_GUI_MAU = threading.Lock()
+
+
+def _so_mau_da_gui():
+    f = os.path.join(GOC, "ketqua", "mau_da_gui.json")
+    try:
+        with open(f, encoding="utf-8") as fh:
+            return f, json.load(fh)
+    except (OSError, ValueError):
+        return f, {}
+
+
+def gui_mau_cho(log=print):
+    """Gửi các file mẫu (camlink_mau_*.zip) CHƯA gửi về kho nhận. Mất mạng / kho lỗi → giữ nguyên hàng chờ, lần sau gửi lại.
+    Trả JSON {"gui": số vừa gửi, "cho": số còn chờ}. Chỉ gửi file mẫu (đã che mật khẩu lúc thu), không gửi gì khác."""
+    import urllib.request
+    log = _cb(log)
+    if not _KHOA_GUI_MAU.acquire(blocking=False):
+        return json.dumps({"gui": 0, "cho": -1})
+    try:
+        d = os.path.join(GOC, "ketqua")
+        f_so, so = _so_mau_da_gui()
+        cho = [x for x in sorted(os.listdir(d)) if x.startswith("camlink_mau_") and x.endswith(".zip") and x not in so] if os.path.isdir(d) else []
+        gui = 0
+        for ten in list(cho) if MAU_URL else []:
+            p = os.path.join(d, ten)
+            try:
+                if os.path.getsize(p) > MAU_TOI_DA:
+                    so[ten] = {"bo": "quá lớn"}
+                    cho.remove(ten)
+                    continue
+                with open(p, "rb") as fh:
+                    than = fh.read()
+                req = urllib.request.Request(MAU_URL, data=than, method="POST", headers={
+                    "Content-Type": "application/zip", "X-Ten": ten, "X-Phien-Ban": PHIEN_BAN_LOI, "User-Agent": "CamLink"})
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    ma = str(json.loads(r.read().decode("utf-8") or "{}").get("ma") or "")
+                if not ma:
+                    break
+                so[ten] = {"ma": ma, "luc": time.strftime("%d/%m/%Y %H:%M")}
+                cho.remove(ten)
+                gui += 1
+                log(f"✔ Đã gửi mẫu thiết bị về VINA LITE — mã số {ma}")
+            except Exception:
+                break      # mất mạng / kho lỗi: dừng lượt này, file vẫn nằm hàng chờ
+        if gui or any("bo" in v for v in so.values()):
+            tam = f_so + ".tam"
+            with open(tam, "w", encoding="utf-8") as fh:
+                json.dump(so, fh, ensure_ascii=False)
+            os.replace(tam, f_so)
+        return json.dumps({"gui": gui, "cho": len(cho)})
+    finally:
+        _KHOA_GUI_MAU.release()
+
+
 _KHOA_CAI = threading.Lock()      # 2.18.2 — một lúc MỘT lượt cài: lõi dùng chung nhật ký / kết quả, hai lượt chồng nhau là ghi lẫn (TT06 10/12)
 _DANG_CAI = {}
 
@@ -448,6 +506,8 @@ def chay(ma, stt, may_ip, gw, log, nguon=""):
     finally:
         _DANG_CAI.clear()
         _KHOA_CAI.release()
+    if MAU_URL:      # lượt cài vừa tự thu mẫu → gửi nền (không bắt người dùng chờ; mất mạng thì lần mở app sau gửi)
+        threading.Thread(target=lambda: gui_mau_cho(log), daemon=True).start()
     return ""
 
 

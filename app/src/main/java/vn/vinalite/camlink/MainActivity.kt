@@ -2215,7 +2215,7 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), maViTriTuDong)
         }
         ui.postDelayed({ xetTuDong() }, 800)
-        Thread { try { core.callAttr("lam_moi_so_ghim_tat_ca") } catch (_: Exception) {} }.start()      // 2.17.8: số điểm theo LiteMark hiện tại (10 phút/lần)
+        Thread { try { core.callAttr("lam_moi_so_ghim_tat_ca"); core.callAttr("gui_mau_cho") } catch (_: Exception) {} }.start()      // 2.17.8: số điểm theo LiteMark hiện tại (10 phút/lần)
         if (::dhThe.isInitialized && doHoa) lamMoiTrangChu()
     }
 

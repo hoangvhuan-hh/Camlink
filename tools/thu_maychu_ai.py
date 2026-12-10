@@ -16,6 +16,21 @@ kt("A3 khoá lạ trong bước bị chặn", (await thu('{"lam":"get","duong":"
 kt("A4 xong + chỗ đọc lại đi qua", (await thu('{"lam":"xong","doc_nat":{"duong":"/nat.html"}}')).lam === "xong");
 kt("A5 trả chữ rác → bo", (await thu('không biết')).lam === "bo");
 const r = await w.fetch(new Request("https://x/?k=sai",{method:"POST",body:"{}"}),{MA_APP:"a"}); kt("A6 sai mã app → 403", r.status === 403);
+// ---- 2.19.0 kho nhận mẫu (KV giả trong bộ nhớ)
+const kho = new Map(); const KV = { put: async (k, v, o) => kho.set(k, { v, m: o.metadata }), get: async (k) => (kho.get(k) || {}).v || null,
+  list: async () => ({ keys: [...kho.entries()].map(([name, x]) => ({ name, metadata: x.m })) }) };
+const env2 = { MA_APP: "a", MA_QUAN_TRI: "q", KHO_MAU: KV };
+const zip = new Uint8Array([0x50, 0x4b, 3, 4, 9, 9, 9]);
+let r7 = await w.fetch(new Request("https://x/mau?k=a", { method: "POST", body: zip, headers: { "x-ten": "camlink_mau_1.zip", "x-phien-ban": "2.19.0" } }), env2); const j7 = await r7.json();
+kt("A7 app gửi mẫu zip → nhận mã số, kho có 1 mẫu", r7.status === 200 && !!j7.ma && kho.size === 1);
+kt("A8 sai mã app → 403, không lưu", (await w.fetch(new Request("https://x/mau?k=sai", { method: "POST", body: zip }), env2)).status === 403 && kho.size === 1);
+kt("A9 thân không phải zip → 400, không lưu", (await w.fetch(new Request("https://x/mau?k=a", { method: "POST", body: "xin chao day khong phai zip" }), env2)).status === 400 && kho.size === 1);
+kt("A10 xem danh sách cần mã quản trị (mã app không xem được)", (await w.fetch(new Request("https://x/mau/ds?k=a"), env2)).status === 403);
+const ds = await (await w.fetch(new Request("https://x/mau/ds?k=q"), env2)).json();
+kt("A11 quản trị thấy danh sách có tên file + phiên bản", ds.length === 1 && ds[0].ma === j7.ma && ds[0].ten === "camlink_mau_1.zip" && ds[0].phien_ban === "2.19.0");
+const tai = new Uint8Array(await (await w.fetch(new Request("https://x/mau/tai?k=q&ma=" + j7.ma), env2)).arrayBuffer());
+kt("A12 quản trị tải lại đúng file đã gửi", tai.length === 7 && tai[0] === 0x50);
+kt("A13 chưa gắn kho → 503 (app giữ hàng chờ)", (await w.fetch(new Request("https://x/mau?k=a", { method: "POST", body: zip }), { MA_APP: "a" })).status === 503);
 process.exit(hong ? 1 : 0);
 '''
 with tempfile.TemporaryDirectory() as t:

@@ -36,8 +36,37 @@ function layJson(chu) {
 export default {
   async fetch(req, env) {
     const tl = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { "content-type": "application/json; charset=utf-8" } });
+    const u = new URL(req.url);
+    // ---- 2.19.0 KHO NHẬN MẪU: app tự gửi file mẫu thiết bị (zip, đã che mật khẩu) khi lượt cài bị kẹt. Lưu ở KV `KHO_MAU`.
+    //   POST /mau?k=MA_APP        (thân = zip, X-Ten = tên file)  → {ma}
+    //   GET  /mau/ds?k=MA_QUAN_TRI                                 → danh sách [{ma, ten, luc, cỡ, phien_ban}]
+    //   GET  /mau/tai?k=MA_QUAN_TRI&ma=...                         → file zip
+    if (u.pathname.startsWith("/mau")) {
+      if (!env.KHO_MAU) return tl({ loi: "chưa bật kho mẫu" }, 503);
+      if (u.pathname === "/mau" && req.method === "POST") {
+        if (!env.MA_APP || u.searchParams.get("k") !== env.MA_APP) return tl({ loi: "sai mã app" }, 403);
+        const than = await req.arrayBuffer();
+        const dau = new Uint8Array(than.slice(0, 2));
+        if (than.byteLength < 4 || than.byteLength > 20 * 1024 * 1024 || dau[0] !== 0x50 || dau[1] !== 0x4b) return tl({ loi: "không phải file mẫu" }, 400);
+        const luc = new Date().toISOString();
+        const ma = luc.slice(2, 10).replace(/-/g, "") + "-" + Math.random().toString(36).slice(2, 7).toUpperCase();
+        const ten = String(req.headers.get("x-ten") || "").replace(/[^\w.-]/g, "_").slice(0, 80);
+        await env.KHO_MAU.put("mau:" + ma, than, { metadata: { ten, luc, co: than.byteLength, phien_ban: String(req.headers.get("x-phien-ban") || "").slice(0, 20) } });
+        return tl({ ma });
+      }
+      if (!env.MA_QUAN_TRI || u.searchParams.get("k") !== env.MA_QUAN_TRI) return tl({ loi: "sai mã quản trị" }, 403);
+      if (u.pathname === "/mau/ds") {
+        const ds = await env.KHO_MAU.list({ prefix: "mau:" });
+        return tl(ds.keys.map(k => ({ ma: k.name.slice(4), ...(k.metadata || {}) })));
+      }
+      if (u.pathname === "/mau/tai") {
+        const b = await env.KHO_MAU.get("mau:" + (u.searchParams.get("ma") || ""), "arrayBuffer");
+        return b ? new Response(b, { headers: { "content-type": "application/zip" } }) : tl({ loi: "không có mẫu này" }, 404);
+      }
+      return tl({ loi: "không có đường này" }, 404);
+    }
     if (req.method !== "POST") return tl({ loi: "chỉ nhận POST" }, 405);
-    if (env.MA_APP && new URL(req.url).searchParams.get("k") !== env.MA_APP) return tl({ loi: "sai mã app" }, 403);
+    if (env.MA_APP && u.searchParams.get("k") !== env.MA_APP) return tl({ loi: "sai mã app" }, 403);
     let v;
     try { v = await req.json(); } catch { return tl({ lam: "bo" }); }
     const giu = Array.isArray(v.cho_giu) ? v.cho_giu.filter(x => typeof x === "string").join(", ") : "{user}, {pw}, {port}, {ip}, {ten}";

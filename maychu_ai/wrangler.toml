@@ -1,3 +1,8 @@
 name = "camlink-ai"
 main = "worker.js"
 compatibility_date = "2026-12-01"
+
+# Kho nhận mẫu thiết bị (2.19.0) — tạo bằng `npx wrangler kv namespace create KHO_MAU` rồi bỏ dấu # và dán id:
+# [[kv_namespaces]]
+# binding = "KHO_MAU"
+# id = "<id do wrangler in ra>"

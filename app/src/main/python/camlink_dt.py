@@ -45,6 +45,8 @@ def thu_muc_ra():
 
 NHAT_KY = []
 CAN_MAU = []
+MODEM_TU_CHOI = False   # 2.19.0 — lượt cài này modem đã từ chối đăng nhập → lúc tự thu mẫu KHÔNG thử đăng nhập modem thêm (tránh khoá tài khoản)
+_TK_CAM = ("", "")       # user/pass cam của lượt cài đang chạy — để tự thu mẫu ở mọi chỗ dừng
 KQ_CUOI = {}   # thiết bị app chưa biết cách điều khiển → tự thu mẫu cuối lượt
 TM_LECH = {}          # cam đang dùng tên miền KHÁC tên miền app lưu cho điểm: {"stt", "cam", "app"} → app hỏi người dùng, không tự ghi đè
 GHI_DE_DDNS = False   # người dùng đã chọn "ghi tên miền của điểm lên cam" → lượt chạy kế ghi đè (dùng một lần)
@@ -557,6 +559,10 @@ def _dung(stt, d, gw, buoc, loai, cau, xong=(), cam=(), luat=(), **them):
                "modem_kieu": "", "sua_tu_xa": {}, "upnp": False, "luat": [{"ten": t, "port": p, "ip": ip} for t, p, ip in luat], "viec_con": [cau], "bao_cao": bao_cao, "dung": dict(DUNG),
                "cam": [{"so": k["so"], "ip": k["ip"], "http": k["http"], "rtsp": k["rtsp"], "model": k.get("model", ""),
                         "hang": k.get("hang", ""), "serial": k.get("serial", ""), "mac": k.get("mac", ""), "ok": bool(k.get("ok")), "ghi": "; ".join(k["ghi"])} for k in cam]}
+    try:
+        tu_thu_mau(*_TK_CAM)      # 2.19.0: dừng ở đâu cũng tự thu mẫu nếu lượt này gặp thiết bị kẹt
+    except Exception as e:
+        log(f"   · tự thu mẫu: {str(e)[:80]}")
     _ghi_nhat_ky(stt)
     return None
 
@@ -639,7 +645,8 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
     gw = GW or ".".join(may.split(".")[:3]) + ".1"
     log(f"Máy này {may}, modem {gw}")
     tien_do(5)
-    global LY_DO_0CAM, TM_LECH, GHI_DE_DDNS, DUNG_VI_MAT_MODEM, CAI_THIEU, T0_CHAY
+    global LY_DO_0CAM, TM_LECH, GHI_DE_DDNS, DUNG_VI_MAT_MODEM, CAI_THIEU, T0_CHAY, MODEM_TU_CHOI, _TK_CAM
+    MODEM_TU_CHOI, _TK_CAM = False, (cam_user, cam_pw)
     T0_CHAY = time.time()
     DUNG.clear()
     KHOA_DUNG.clear()
@@ -674,6 +681,12 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
             else:
                 CAN_MAU.append("modem")
                 modem_loi = ("chua_biet", "App chưa nhận ra loại modem này và modem tắt UPnP nên chưa mở port được — đã lưu mẫu modem để bổ sung")
+        if modem_loi and modem_loi[0] != "mang":
+            # 2.19.0 — KẸT ở modem là tự thu mẫu (kể cả khi đã nhận ra kiểu modem mà mọi khoá bị từ chối, như TT06 10/12):
+            # khách dùng app không có ai bấm "Thu mẫu" hộ. Modem đã từ chối thì mẫu chỉ đọc trang công khai, không đăng nhập thêm.
+            if "modem" not in CAN_MAU:
+                CAN_MAU.append("modem")
+            MODEM_TU_CHOI = modem_loi[0] in ("sai_pass", "khoa")
         if modem_loi:
             log(f"⚠ Bước 2/6 · Đăng nhập modem: {modem_loi[1]} → app vẫn cài cam, cuối lượt sẽ hỏi nhập lại user / mật khẩu modem")
     else:
@@ -1321,10 +1334,16 @@ def tu_thu_mau(cam_user, cam_pw):
     if CAN_MAU:
         log("")
         log(f"Gặp thiết bị app chưa biết ({', '.join(sorted(set(CAN_MAU)))}) → tự lưu mẫu để Claude bổ sung lệnh ...")
-        thu(cam_user, cam_pw)
+        try:
+            thu(cam_user, cam_pw, tu_dong=True)
+        finally:
+            del CAN_MAU[:]      # mỗi lượt cài thu một lần
 
 
-def _thu_modem(z, thu_muc, goc, tk):
+_tu_thu_mau_that = tu_thu_mau      # bài thử thay tu_thu_mau bằng hàm rỗng; tên này giữ bản thật
+
+
+def _thu_modem(z, thu_muc, goc, tk, khong_dn=False):
     """Chỉ ĐỌC: mã trang đăng nhập modem, đăng nhập bằng user/pass modem đã lưu (MỘT lần), đọc trang mở port + mã của trang đó, rồi đăng xuất."""
     import camlink_modem
 
@@ -1339,6 +1358,10 @@ def _thu_modem(z, thu_muc, goc, tk):
     v = camlink_modem.VnptLuci(may, tk[0], tk[1], cong)
     if v.nhan_ra():      # ---- modem VNPT AX3000 GPON ONT
         bc = {"kieu": "VNPT AX3000 / iGate (luci riêng)", "goc": v.goc}
+        if khong_dn:      # modem đã từ chối trong lượt cài → không thử thêm lần nào (3 lần sai là modem khoá)
+            bc["dang_nhap"] = "bỏ qua — modem đã từ chối mọi khoá trong lượt cài"
+            ghi("vnpt_bao_cao.json", bc)
+            return
         bc["dang_nhap"] = v.dang_nhap()
         bc["buoc_ket"], bc["lan_dau"] = v.buoc, v.lan_dau
         ghi("vnpt_bao_cao.json", bc)
@@ -1410,7 +1433,9 @@ def _thu_modem(z, thu_muc, goc, tk):
             ghi(ten_file(f) + ".LOI.txt", str(e)[:300])
     o = camlink_modem.Owrt(may, tk[0], tk[1], cong)
     bc = {"nhan_ra_luci": o.nhan_ra()}
-    if bc["nhan_ra_luci"]:
+    if bc["nhan_ra_luci"] and khong_dn:
+        bc["dang_nhap"], bc["ghi_chu"] = False, "bỏ qua — modem đã từ chối mọi khoá trong lượt cài"
+    elif bc["nhan_ra_luci"]:
         bc["dang_nhap"] = o.dang_nhap()
         bc["user_dung"] = o.user if bc["dang_nhap"] else ""
         bc["buoc_ket"] = o.buoc
@@ -1443,7 +1468,11 @@ TRANG_DAUGHI = ["/SDK/activateStatus", "/ISAPI/System/capabilities", "/ISAPI/Con
                 "/cgi-bin/devVideoInput.cgi?action=getCollect", "/cgi-bin/LogicDeviceManager.cgi?action=getCameraState&uniqueChannels[0]=-1"]
 
 
-def thu(cam_user="", cam_pw=""):
+def thu(cam_user="", cam_pw="", tu_dong=False):
+    """tu_dong=True: gọi từ lượt cài bị kẹt — kèm nhật ký lượt cài; modem đã từ chối thì không đăng nhập modem thêm."""
+    khong_dn = bool(tu_dong and MODEM_TU_CHOI)
+    if khong_dn:
+        log("   · modem đã từ chối đăng nhập → mẫu chỉ đọc trang công khai, không đăng nhập modem thêm")
     may = ip_may()
     gw = GW or ".".join(may.split(".")[:3]) + ".1"
     log(f"Quét mạng {gw} ...")
@@ -1476,7 +1505,7 @@ def thu(cam_user="", cam_pw=""):
                       "/onvif/device_service", "/doc/page/login.asp", "/rootDesc.xml", "/igd.xml"] + (TRANG_UNV + TRANG_DAUGHI if ip != gw else []) + trang_modem:
                 try:
                     r = requests.get(goc + p, timeout=5, verify=False,
-                                     auth=HTTPDigestAuth(cam_user, cam_pw) if kem_pass_cam else (tk_modem if ip == gw and p in trang_modem else None))
+                                     auth=HTTPDigestAuth(cam_user, cam_pw) if kem_pass_cam else (tk_modem if ip == gw and p in trang_modem and not khong_dn else None))
                     than = r.text[:200000]
                     for bi_mat in (cam_pw, tk_modem[1]):      # file mẫu được gửi đi → che mật khẩu nếu trang có nhúng
                         if bi_mat and len(bi_mat) >= 4:
@@ -1493,7 +1522,7 @@ def thu(cam_user="", cam_pw=""):
                     pass
             if ip == gw:      # modem: thu thêm phần đăng nhập + mở port (chỉ ĐỌC) để Claude viết lệnh cho đúng kiểu modem
                 try:
-                    _thu_modem(z, f"{ip}_{port}", goc, tk_modem)
+                    _thu_modem(z, f"{ip}_{port}", goc, tk_modem, khong_dn)
                 except Exception as e_md:
                     z.writestr(f"{ip}_{port}/modem_LOI.txt", str(e_md)[:300])
             ov = Onvif(ip, port, cam_user, cam_pw)
@@ -1509,6 +1538,15 @@ def thu(cam_user="", cam_pw=""):
                         z.writestr(f"{ip}_{port}/onvif_profiles.txt", json.dumps(ov.ds_profile(um), ensure_ascii=False, default=str)[:200000])
                     except Exception as e:
                         z.writestr(f"{ip}_{port}/onvif_profiles.txt", str(e)[:300])
+        if tu_dong:      # một file kể đủ chuyện: kèm nhật ký lượt cài (che mọi mật khẩu app đang biết)
+            nk_ = "\n".join(NHAT_KY)
+            for bi_mat in {cam_pw, tk_modem[1]} | {k[1] for k in CHUM.get("cam", []) + CHUM.get("modem", []) if len(k) > 1}:
+                if bi_mat and len(bi_mat) >= 4:
+                    nk_ = nk_.replace(bi_mat, "***")
+            z.writestr("nhat_ky.txt", nk_)
+    if tu_dong:
+        log("✔ Đã tự lưu mẫu thiết bị (chỉ đọc, không thay đổi gì) — app sẽ tự gửi về khi có mạng.")
+        return zp
     log("Xong. Đã lưu file mẫu (chỉ đọc, không thay đổi gì). App sẽ mở bảng chia sẻ → chọn Zalo/Gmail gửi cho Claude.")
     log("Mục đích: Claude đọc file này để dạy app điều khiển cam/modem loại mới.")
     return zp
