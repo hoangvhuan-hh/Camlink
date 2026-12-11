@@ -29,7 +29,80 @@ import re
 from urllib.parse import quote, unquote
 
 
+import threading
+import hashlib
+
 TIEU_DE = "HỒ SƠ HỆ THỐNG CAMERA HIỆN TẠI"
+# 2.21.1 (anh Huan chốt 11/12 23:21 — mở mục Hồ sơ "rất lâu", tưởng app không chạy):
+#  · ảnh cam thu còn RONG_ANH px trước khi đưa vào PDF (ô in 44 mm → vẫn trên 340 điểm/inch); ảnh gốc trên máy và đường ảnh trong QR giữ nguyên
+#  · chỉ vẽ lại khi NỘI DUNG hồ sơ đổi (dấu nội dung nằm trong file .ban), không theo giờ ghi của file nguồn
+#  · một lúc chỉ một lượt vẽ, có tiến độ cho màn hình hỏi; mỗi lượt ghi giờ từng bước vào ketqua/camlink_hoso_gio.txt
+RONG_ANH = 640
+_KHOA_VE = threading.Lock()
+_TD = {"chay": False, "ma": "", "i": 0, "n": 0, "buoc": ""}
+
+
+def tien_do():
+    """Tiến độ lượt lập hồ sơ đang chạy, cho màn hình hiện %: {chay, ma, i, n, phan_tram, buoc}."""
+    d = dict(_TD)
+    d["phan_tram"] = min(99 if d["chay"] else 100, int(d["i"] * 100 / d["n"])) if d["n"] else 0
+    return d
+
+
+def _thu_muc_nho(duong):
+    """Chỗ để ảnh đã thu nhỏ: cạnh thư mục ketqua/, KHÔNG nằm trong ketqua/ (không lẫn vào file gửi kết quả)."""
+    return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(duong))), "anh_nho")
+
+
+def _anh_nho(f, thu_muc, rong):
+    """Bản thu nhỏ (cạnh dài ≤ rong) của ảnh f, làm một lần rồi dùng lại tới khi ảnh gốc đổi. Lỗi gì cũng trả ảnh gốc."""
+    try:
+        g = os.path.join(thu_muc, hashlib.md5(f.encode("utf-8")).hexdigest()[:16] + f"_{rong}.jpg")
+        if os.path.exists(g) and os.path.getmtime(g) >= os.path.getmtime(f):
+            return g      # (không đổi giờ file: giờ của ảnh nhỏ phải ≥ giờ ảnh gốc mới còn dùng được)
+        from PIL import Image as _PILImage
+        im = _PILImage.open(f)
+        if max(im.size) <= rong:
+            return f
+        ti = rong / float(max(im.size))
+        im.draft("RGB", (max(1, int(im.size[0] * ti)), max(1, int(im.size[1] * ti))))      # ảnh JPEG: giải nén thẳng ở cỡ 1/2, 1/4, 1/8 → nhanh gấp nhiều lần mở cỡ gốc
+        im = im.convert("RGB")
+        im.thumbnail((rong, rong))
+        os.makedirs(thu_muc, exist_ok=True)
+        tam = g + f".{threading.get_ident()}.tam"
+        im.save(tam, "JPEG", quality=78)
+        os.replace(tam, g)
+        return g
+    except Exception:
+        return f
+
+
+def dau_noi_dung(m):
+    """Dấu của NỘI DUNG hồ sơ (bỏ giờ lập): hai lần dấu giống nhau = vẽ ra hai file giống nhau → khỏi vẽ lại. Tính cả ảnh (giờ ghi + cỡ)."""
+    d = {k: v for k, v in m.items() if k != "lap_luc"}
+    anh = []
+    for p in m.get("diem") or []:
+        for c in p.get("cam") or []:
+            f = c.get("anh") or ""
+            try:
+                anh.append((f, int(os.path.getmtime(f)), os.path.getsize(f)) if f else ("",))
+            except OSError:
+                anh.append((f, 0, 0))
+    return hashlib.sha1((json.dumps(d, ensure_ascii=False, sort_keys=True, default=str) + json.dumps(anh)).encode("utf-8")).hexdigest()
+
+
+def _ghi_gio(duong, dong):
+    """Thêm một dòng giờ đo vào ketqua/camlink_hoso_gio.txt (giữ 50 dòng mới nhất) — để biết trên máy thật mỗi bước mất bao lâu."""
+    try:
+        f = os.path.join(os.path.dirname(os.path.abspath(duong)), "camlink_hoso_gio.txt")
+        cu = []
+        if os.path.exists(f):
+            with open(f, encoding="utf-8") as fh:
+                cu = fh.read().splitlines()[-49:]
+        with open(f, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(cu + [dong]) + "\n")
+    except Exception:
+        pass
 THUC_HIEN = "Báo cáo được thực hiện bằng app CamLink"      # anh Huan 27/11: hồ sơ gửi đi đâu cũng mang tên app
 TEN_APP, MAU_APP = "CamLink", "#175CD3"      # tên app in ĐẬM, màu riêng, to hơn — không để chìm trong dòng chữ xám
 
@@ -110,14 +183,49 @@ def _qr_png(data, qz=4, vien=4):
     buf = io.BytesIO(); im.save(buf, "PNG"); return buf.getvalue()
 
 
-def _dung_qr_song_song(ds_ma):
-    """Dựng trước mọi mã QR (mỗi mã một lần) — chạy song song để vẽ hồ sơ nhiều cam nhanh. Trả {chuỗi: bytes PNG}."""
+def _dung_qr_song_song(ds_ma, thu_muc=""):
+    """Dựng trước mọi mã QR (mỗi mã một lần) — chạy song song để vẽ hồ sơ nhiều cam nhanh. Trả {chuỗi: bytes PNG}.
+    2.21.1: có thu_muc thì mã đã dựng được giữ lại (tên file = dấu của chuỗi) — lần vẽ sau chỉ dựng mã MỚI; dựng mã là bước tốn máy nhất khi ảnh đã nhỏ."""
     from concurrent.futures import ThreadPoolExecutor
     ma = sorted({x for x in ds_ma if x})
     if not ma:
         return {}
+
+    def _mot(x):
+        g = os.path.join(thu_muc, "qr_" + hashlib.sha1(x.encode("utf-8")).hexdigest()[:20] + ".png") if thu_muc else ""
+        if g:
+            try:
+                with open(g, "rb") as fh:
+                    b = fh.read()
+                if b[:4] == b"\x89PNG":
+                    os.utime(g)
+                    return b
+            except OSError:
+                pass
+        b = _qr_png(x)
+        if g:
+            try:
+                os.makedirs(thu_muc, exist_ok=True)
+                tam = g + f".{threading.get_ident()}.tam"
+                with open(tam, "wb") as fh:
+                    fh.write(b)
+                os.replace(tam, g)
+            except OSError:
+                pass
+        return b
     with ThreadPoolExecutor(min(8, len(ma))) as ex:
-        return dict(zip(ma, ex.map(_qr_png, ma)))
+        return dict(zip(ma, ex.map(_mot, ma)))
+
+
+def _don_tam(thu_muc, ngay=30):
+    """Bỏ ảnh nhỏ / mã QR dựng sẵn đã quá `ngay` ngày không dùng tới (cam đã gỡ, mật khẩu đã đổi) — chỉ trong thư mục tạm của hồ sơ."""
+    try:
+        for f in os.listdir(thu_muc):
+            g = os.path.join(thu_muc, f)
+            if time.time() - os.path.getmtime(g) > ngay * 86400:
+                os.remove(g)
+    except OSError:
+        pass
 
 
 def link_anh(anh_url, user, pw):
@@ -236,8 +344,10 @@ def tep(goc, ma):
     return os.path.join(goc, "ketqua", f"HoSo_HeThongCamera_{ma}.pdf")
 
 
-def ve_pdf(m, duong):
-    """Vẽ đúng những gì du_lieu() trả: 1 trang tổng + mỗi ghim một trang."""
+def ve_pdf(m, duong, rong_anh=RONG_ANH):
+    """Vẽ đúng những gì du_lieu() trả: 1 trang tổng + các điểm nối liền. rong_anh=0: nhúng ảnh gốc như bản ≤ 2.21.0 (chỉ để đo so sánh)."""
+    t_dau = time.time()
+    dau_nd = dau_noi_dung(m)
     import camlink_theodoi as TD
     from reportlab.lib.pagesizes import A4
     from reportlab.lib import colors
@@ -280,7 +390,26 @@ def ve_pdf(m, duong):
     e += [Spacer(1, 20 * mm), HRFlowable(width="100%", thickness=0.8, color=VIEN, spaceAfter=3 * mm)]      # chừa chỗ ký rồi nối luôn các điểm, không ngắt trang
     fd = lambda s_, mau: f'<font name="{dam}" color="{mau}">{s_}</font>'
     import io as _io
-    qr_png = _dung_qr_song_song([c.get("qr") for p in m["diem"] for c in p["cam"]])
+    from concurrent.futures import ThreadPoolExecutor
+    ds_anh = sorted({c["anh"] for p in m["diem"] for c in p["cam"] if c.get("anh")})
+    _TD.update(i=0, n=max(1, len(ds_anh) + 1 + 2 * len(m["diem"])), buoc="thu nhỏ ảnh", ma=m.get("ma", ""))
+    nho = {}
+    tm = _thu_muc_nho(duong) if rong_anh else ""
+    if rong_anh and ds_anh:
+        def _mot(f):
+            g = _anh_nho(f, tm, rong_anh); _TD["i"] += 1; return g
+        with ThreadPoolExecutor(min(4, len(ds_anh))) as ex:
+            nho = dict(zip(ds_anh, ex.map(_mot, ds_anh)))
+    else:
+        _TD["i"] += len(ds_anh)
+    t_anh = time.time()
+    _TD["buoc"] = "dựng mã QR"
+    qr_png = _dung_qr_song_song([c.get("qr") for p in m["diem"] for c in p["cam"]], tm)
+    if tm:
+        _don_tam(tm)
+    _TD["i"] += 1
+    t_qr = time.time()
+    _TD["buoc"] = "dựng trang"
     for p in m["diem"]:
         n, ok = len(p["cam"]), sum(1 for c in p["cam"] if c["dat"])
         kq_d = f"ĐẠT {ok}/{n} cam" if n and ok == n else (f"CHƯA ĐẠT {n - ok}/{n} cam" if n else "Chưa có cam")
@@ -303,7 +432,7 @@ def ve_pdf(m, duong):
             o_anh = ""
             if c["anh"]:
                 try:
-                    im = Image(c["anh"])
+                    im = Image(nho.get(c["anh"]) or c["anh"])
                     ti = im.imageHeight / float(im.imageWidth or 1)
                     im.drawWidth, im.drawHeight = R_ANH, min(R_ANH * ti, 26 * mm)
                     o_anh = im
@@ -331,6 +460,7 @@ def ve_pdf(m, duong):
             e.append(KeepTogether(dau + [Spacer(1, 1 * mm)] + ([bang] if bang else []) + [ke]))
         else:                   # điểm nhiều cam: cho phép sang trang, nhưng tên điểm không nằm trơ trọi cuối trang
             e += [CondPageBreak(42 * mm)] + dau + [Spacer(1, 1 * mm), bang, ke]
+        _TD["i"] += 1
     os.makedirs(os.path.dirname(duong), exist_ok=True)
     tam = duong + ".tam"
     def chan(cv, doc):      # chân mọi trang: tên app + số trang
@@ -347,37 +477,60 @@ def ve_pdf(m, duong):
         cv.drawRightString(A4[0] - 16 * mm, 8 * mm, f"Trang {doc.page}")
         cv.restoreState()
 
-    SimpleDocTemplate(tam, pagesize=A4, leftMargin=16 * mm, rightMargin=16 * mm, topMargin=16 * mm, bottomMargin=14 * mm,
+    class _Tai(SimpleDocTemplate):      # mỗi điểm kết bằng một đường kẻ → qua đường kẻ là xong một điểm
+        def afterFlowable(self, fl):
+            if isinstance(fl, HRFlowable):
+                _TD["i"] = min(_TD["n"], _TD["i"] + 1)
+    _Tai(tam, pagesize=A4, leftMargin=16 * mm, rightMargin=16 * mm, topMargin=16 * mm, bottomMargin=14 * mm,
                       title=f"Hồ sơ hệ thống camera hiện tại — {m['du_an']}", author="CamLink").build(e, onFirstPage=chan, onLaterPages=chan)
     os.replace(tam, duong)
     try:      # dấu phiên bản app đã vẽ file này → cập nhật app xong, lần mở kế tiếp biết phải vẽ lại
         import camlink_phien_ban as PB
         with open(duong + ".ban", "w", encoding="utf-8") as fh:
-            fh.write(PB.PHIEN_BAN)
+            fh.write(PB.PHIEN_BAN + "\n" + dau_nd)
+        t_xong = time.time()
+        n_cam = sum(len(p["cam"]) for p in m["diem"])
+        _ghi_gio(duong, f"{time.strftime('%d/%m %H:%M:%S')} · {m.get('ma', '')} · {len(m['diem'])} điểm · {n_cam} cam ({len(ds_anh)} ảnh) · ảnh {t_anh - t_dau:.1f}s · "
+                        f"QR {t_qr - t_anh:.1f}s · dựng trang {t_xong - t_qr:.1f}s · tổng {t_xong - t_dau:.1f}s · {os.path.getsize(duong) / 1e6:.1f} MB · bản {PB.PHIEN_BAN}")
     except Exception:
         pass
     return duong
 
 
-def can_ve_lai(goc, ma):
+def can_ve_lai(goc, ma, m=None):
     """File hồ sơ đang có còn ĐÚNG không? Phải vẽ lại khi: chưa có file · file do bản app khác vẽ (vừa cập nhật app) ·
-    dữ liệu của dự án (file dự án, lượt kiểm tra từ xa, bằng chứng lúc cài) mới hơn file. Không chạm mạng."""
-    import glob
-    import camlink_core as K
-    import camlink_tuxa as T
+    NỘI DUNG hồ sơ khác lần vẽ trước (2.21.1: so dấu nội dung, không so giờ ghi file — file dự án bị ghi lại mỗi 10 phút dù không đổi gì). Không chạm mạng."""
     import camlink_phien_ban as PB
     f = tep(goc, ma)
     if not os.path.exists(f):
         return True
     try:
         with open(f + ".ban", encoding="utf-8") as fh:
-            if fh.read().strip() != PB.PHIEN_BAN:
-                return True
+            dong = fh.read().split()
     except OSError:
         return True
-    t = os.path.getmtime(f)
-    nguon = [os.path.join(K._thu_muc_du_an(), ma + ".json"), T._f_lich_su(goc, ma)] + glob.glob(os.path.join(goc, "ketqua", f"sodo_{ma}_*.json"))
-    return any(os.path.exists(x) and os.path.getmtime(x) > t for x in nguon)
+    if len(dong) < 2 or dong[0] != PB.PHIEN_BAN:
+        return True
+    return dong[1] != dau_noi_dung(m if m is not None else du_lieu(goc, ma))
+
+
+def lap(goc, ma, cho=False):
+    """Bảo đảm file hồ sơ của dự án là bản HIỆN TẠI; chỉ vẽ khi cần. Trả (đường file, có_vẽ, bận).
+    Một lúc chỉ một lượt vẽ: đang có lượt khác thì cho=False trả bận ngay (màn hình cứ hiện tiến độ), cho=True thì chờ tới lượt."""
+    if not _KHOA_VE.acquire(blocking=cho):
+        return "", False, True
+    try:
+        m = du_lieu(goc, ma)
+        f = tep(goc, ma)
+        if not can_ve_lai(goc, ma, m):
+            return f, False, False
+        _TD.update(chay=True, ma=ma, i=0, n=1, buoc="đọc dữ liệu")
+        try:
+            return ve_pdf(m, f), True, False
+        finally:
+            _TD.update(chay=False)
+    finally:
+        _KHOA_VE.release()
 
 
 def tao(goc, ma):

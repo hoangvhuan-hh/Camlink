@@ -66,8 +66,12 @@ kt("N7: Trang chủ 1 điểm lỗi → bấm là tới thẳng Phú Lý điểm
 kt("N8: hộp chọn dự án kiểm tra chỉ có Phú Lý + Tà Lài; Tân Triều chưa cài không hiện", sorted(r[1] for r in K.ds_du_an_kiem()) == ["Camera Xa Phu Ly", "Dự án cam an ninh Tà Lài mở rộng"])
 # ---- mục Hồ sơ hệ thống camera hiện tại (một dòng trong tab Thêm)
 hs_ = json.loads(K.ho_so_ds())
-kt("N9: mục Hồ sơ hệ thống camera hiện tại chỉ có Phú Lý + Tà Lài (đã cài); Tân Triều chưa cài không hiện; mỗi dòng có file sẵn, không cần bấm tạo",
-   sorted(x["ten"] for x in hs_) == ["Camera Xa Phu Ly", "Dự án cam an ninh Tà Lài mở rộng"] and all(x["tep"] and os.path.exists(x["tep"]) for x in hs_))
+# 2.21.1: mở mục chỉ LIỆT KÊ (hiện ngay); dòng chưa có file ghi "bấm để lập", bấm là lập đúng dự án đó. Sau mỗi lượt kiểm / cài, lõi vẫn tự xuất file như cũ.
+mo_ = {x["ma"]: json.loads(K.ho_so_mo(x["ma"])) for x in hs_}
+kt("N9: mục Hồ sơ hệ thống camera hiện tại chỉ có Phú Lý + Tà Lài (đã cài); Tân Triều chưa cài không hiện; bấm dòng nào là có file của dự án đó",
+   sorted(x["ten"] for x in hs_) == ["Camera Xa Phu Ly", "Dự án cam an ninh Tà Lài mở rộng"] and all(r["tep"] and os.path.exists(r["tep"]) and not r["loi"] for r in mo_.values()))
+hs_ = json.loads(K.ho_so_ds())
+kt("N9b: mở lại mục Hồ sơ: mọi dòng đã có file hiện tại (không còn 'bấm để lập'), bấm là mở ngay", all(x["tep"] and not x["can_ve"] for x in hs_))
 x = next(x for x in hs_ if x["ten"] == "Camera Xa Phu Ly")
 kt("N10: dòng Phú Lý nói đúng sự thật: 21/23 cam đạt (điểm 6 đang rớt) — khớp Trang chủ", (x["dat"], x["cam"]) == (21, 23) and tq["dat"] - 0 >= 21)
 # ---- 2.12.22: mở hồ sơ ra, người cầm file (không có LiteMark, không có CamLink) phải vào xem được từng cam
@@ -138,4 +142,28 @@ kt("N15: cài từ xa mà điểm không có cửa → một câu 'cần một n
 # (Chuỗi, chỉ giám sát, thay modem, hồ sơ theo kênh, cam nhập tay: in màn hình và soát ở tools/thu_mr.py.)
 import camlink_diadiem as _D
 kt("N16: chưa có địa điểm nào → danh sách chuỗi rỗng, không có dòng tổng thừa", _j.loads(_D.dd_chuoi()) == [])
+# N17 (2.21.1): mục "Hồ sơ hệ thống camera hiện tại" — bấm là thấy danh sách NGAY (không vẽ gì), mỗi dòng nói thật file đang ở trạng thái nào.
+def _dong_hs(d):      # đúng câu chữ màn hình ghép (MainActivity.hoSoNghiemThu)
+    return d["ten"] + " — " + ("✔" if d["chua"] == 0 and d["cam"] > 0 else "⚠") + f" Đạt {d['dat']}/{d['cam']} cam · " + (
+        "chưa lập — bấm để lập" if not d["tep"] else ("bản cũ — bấm để cập nhật" if d["can_ve"] else "cập nhật " + d["luc"]))
+_ve = []; _goc_ve = H.ve_pdf
+H.ve_pdf = lambda m_, f_, *a, **k: (_ve.append(m_["ma"]), _goc_ve(m_, f_, *a, **k))[1]
+for _d in _j.loads(K.ho_so_ds()):      # các bước thử phía trên đã đổi dữ liệu bằng tay; trên máy thật mỗi lượt kiểm / cài xong lõi tự gọi hàm này
+    K.ho_so_tu_dong(_d["ma"])
+_ve.clear()
+man = [_dong_hs(d) for d in _j.loads(K.ho_so_ds())]
+print("   MỤC HỒ SƠ (mở lại, không gì đổi):"); [print("     ·", x) for x in man]
+kt("N17a: mở mục Hồ sơ không vẽ gì; 2 dòng (Phú Lý, Tà Lài) đều 'cập nhật <giờ>', không có dòng Tân Triều, không có chữ thừa",
+   _ve == [] and len(man) == 2 and all("cập nhật " in x and "bấm" not in x for x in man) and not any("tân triều" in x.lower() or "tan trieu" in x.lower() for x in man))
+_f = H.tep(K.GOC, pl); open(_f + ".ban", "w").write("2.21.0")      # vừa cập nhật app: file do bản trước vẽ
+man = [_dong_hs(d) for d in _j.loads(K.ho_so_ds())]
+print("   MỤC HỒ SƠ (vừa cập nhật app):"); [print("     ·", x) for x in man]
+kt("N17b: file do bản app trước vẽ → đúng dòng đó ghi 'bản cũ — bấm để cập nhật', dòng kia giữ nguyên; vẫn chưa vẽ gì",
+   _ve == [] and sum("bản cũ — bấm để cập nhật" in x for x in man) == 1 and "Phu Ly" in next(x for x in man if "bản cũ" in x))
+_r = _j.loads(K.ho_so_mo(pl)); _td = _j.loads(K.ho_so_tien_do())
+kt("N17c: bấm dòng Phú Lý → lập đúng 1 hồ sơ (Phú Lý), xong có file, tiến độ báo hết chạy; mở lại mục thì dòng đó về 'cập nhật <giờ>'",
+   _ve == [pl] and _r["tep"] and _td["chay"] is False and all("bấm" not in _dong_hs(d) for d in _j.loads(K.ho_so_ds())))
+_kt_src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/java/vn/vinalite/camlink/MainActivity.kt"), encoding="utf-8").read()
+kt("N17d: câu chữ trên màn hình đúng như bài thử in ra", all(x in _kt_src for x in ("chưa lập — bấm để lập", "bản cũ — bấm để cập nhật", "Đang lập hồ sơ · ")))
+H.ve_pdf = _goc_ve
 print(f"\n✓ đi thử như người dùng: {dat}/{dat} đạt")

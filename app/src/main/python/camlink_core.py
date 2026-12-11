@@ -350,6 +350,9 @@ def lam_moi_so_cam(ma, stt, log=print):
     return so if so > 0 else None
 
 
+_SO_LM_LUC = {}      # lần gần nhất hỏi LiteMark số ghim của từng dự án (trong bộ nhớ)
+
+
 def lam_moi_so_ghim(ma, log=print, ep=False):
     """2.17.8 — số điểm HIỆN cho người dùng theo LiteMark hiện tại (LiteMark đánh số lại; thật: TT06 CamLink '26' = LiteMark 29).
     Lấy lại danh sách ghim (tối đa 10 phút/lần, ep=True thì lấy ngay), ghép theo mã TT / toạ độ, ghi d["so_lm"].
@@ -358,7 +361,7 @@ def lam_moi_so_ghim(ma, log=print, ep=False):
     log = _cb(log)
     da = _doc_du_an(ma)
     id_ct = (da.get("litemark") or {}).get("id")
-    if not id_ct or (not ep and _t.time() - float(da.get("so_lm_luc") or 0) < 600):
+    if not id_ct or (not ep and _t.time() - max(float(da.get("so_lm_luc") or 0), _SO_LM_LUC.get(ma, 0)) < 600):
         return 0
     try:
         ds = L._goi(f"/api/camlink/cong-trinh/{id_ct}/diem", cho=6).get("diem", [])
@@ -370,8 +373,10 @@ def lam_moi_so_ghim(ma, log=print, ep=False):
         g, _ = L.ghim_moi_cua(da, st, ds)
         if g is not None and str(g.get("stt")) != str(da["diem"][st].get("so_lm") or ""):
             da["diem"][st]["so_lm"] = str(g.get("stt")); doi += 1
-    da["so_lm_luc"] = _t.time()
-    _ghi_du_an(ma, da)
+    _SO_LM_LUC[ma] = _t.time()
+    if doi:      # 2.21.1: không đổi số nào thì KHÔNG ghi lại file dự án (nhịp 10 phút nhớ trong bộ nhớ) — file không đổi thì đừng làm nó trông như mới
+        da["so_lm_luc"] = _t.time()
+        _ghi_du_an(ma, da)
     return doi
 
 
@@ -1537,18 +1542,22 @@ def ho_so_tao(ma):
 
 
 def ho_so_tu_dong(ma):
-    """Lõi tự gọi sau lượt kiểm tra từ xa / sau bằng chứng lúc cài. KHÔNG BAO GIỜ ném lỗi ra ngoài (không được làm hỏng lượt kiểm)."""
+    """Lõi tự gọi sau lượt kiểm tra từ xa / sau bằng chứng lúc cài. KHÔNG BAO GIỜ ném lỗi ra ngoài (không được làm hỏng lượt kiểm).
+    2.21.1: nội dung hồ sơ không đổi so với file đang có thì không vẽ lại."""
     try:
+        import camlink_hoso as H
         da = _doc_du_an(ma)
         if not any(diem_da_cai(da, k, _lich_su_kiem(ma)) for k in da.get("diem", {})):
             return ""      # dự án chưa cài cam nào: chưa có gì để lập hồ sơ
-        return ho_so_tao(ma)
+        return H.lap(GOC, ma, cho=True)[0]
     except Exception:
         return ""
 
 
 def ho_so_ds():
-    """Mục 'Hồ sơ hệ thống camera hiện tại': mỗi dự án ĐÃ CÀI cam một dòng {ma, ten, cam, dat, chua, luc, tep}. File chưa có, do bản app CŨ vẽ, hoặc dữ liệu đã đổi thì vẽ lại ngay khi mở mục này."""
+    """Mục 'Hồ sơ hệ thống camera hiện tại': mỗi dự án ĐÃ CÀI cam một dòng {ma, ten, cam, dat, chua, luc, tep, can_ve}.
+    2.21.1: KHÔNG vẽ gì ở đây (trước: vẽ lại mọi dự án rồi mới hiện danh sách → chờ rất lâu). tep = file đang có ('' nếu chưa có);
+    can_ve = file chưa có / đã cũ → bấm dự án đó thì ho_so_mo() mới lập, có tiến độ."""
     import camlink_hoso as H
     out = []
     for r in ds_du_an_kiem():
@@ -1556,13 +1565,29 @@ def ho_so_ds():
         try:
             m = H.du_lieu(GOC, ma)
             f = H.tep(GOC, ma)
-            if H.can_ve_lai(GOC, ma):      # chưa có · do bản app cũ vẽ · dữ liệu mới hơn file → vẽ lại, mở ra luôn là bản hiện tại
-                f = H.ve_pdf(m, f)
+            co = os.path.exists(f)
             out.append({"ma": ma, "ten": m["du_an"], "cam": m["tong"]["cam"], "dat": m["tong"]["dat"], "chua": m["tong"]["chua"],
-                        "luc": time.strftime("%H:%M %d/%m/%Y", time.localtime(os.path.getmtime(f))), "tep": f})
+                        "luc": time.strftime("%H:%M %d/%m/%Y", time.localtime(os.path.getmtime(f))) if co else "", "tep": f if co else "",
+                        "can_ve": H.can_ve_lai(GOC, ma, m)})
         except Exception as e:
-            out.append({"ma": ma, "ten": str(r[1]), "cam": 0, "dat": 0, "chua": 0, "luc": "", "tep": "", "loi": str(e)[:120]})
+            out.append({"ma": ma, "ten": str(r[1]), "cam": 0, "dat": 0, "chua": 0, "luc": "", "tep": "", "can_ve": True, "loi": str(e)[:120]})
     return json.dumps(out, ensure_ascii=False)
+
+
+def ho_so_mo(ma):
+    """Bấm một dự án trong mục Hồ sơ: file còn đúng thì trả ngay, chưa có / đã cũ thì lập (chỉ dự án này). JSON {tep, ve, ban, loi}.
+    ban=True: đang có lượt lập hồ sơ khác chạy — màn hình cứ hiện tiến độ rồi gọi lại."""
+    import camlink_hoso as H
+    try:
+        f, ve, ban = H.lap(GOC, str(ma))
+        return json.dumps({"tep": f, "ve": ve, "ban": ban, "loi": ""}, ensure_ascii=False)
+    except Exception as e:
+        return json.dumps({"tep": "", "ve": False, "ban": False, "loi": str(e)[:160]}, ensure_ascii=False)
+
+
+def ho_so_tien_do():
+    import camlink_hoso as H
+    return json.dumps(H.tien_do(), ensure_ascii=False)
 
 
 def diem_loi_tat_ca():

@@ -1370,9 +1370,14 @@ class MainActivity : Activity() {
     }
 
     private fun moSoDoGanNhat() {
-        val j = core.callAttr("so_do_gan_nhat").toString()
-        if (j.isEmpty()) { nhatKy.ghi("Chưa có lần chạy nào có sơ đồ."); return }
-        startActivity(Intent(this, SoDoActivity::class.java).putExtra("du_lieu", j))
+        thread {      // 2.21.1: hỏi lõi ở luồng nền — lõi đang bận (lập hồ sơ, quét) thì màn hình vẫn bấm được
+            val j = try { core.callAttr("so_do_gan_nhat").toString() } catch (_: Exception) { "" }
+            ui.post {
+                if (isFinishing) return@post
+                if (j.isEmpty()) nhatKy.ghi("Chưa có lần chạy nào có sơ đồ.")
+                else startActivity(Intent(this, SoDoActivity::class.java).putExtra("du_lieu", j))
+            }
+        }
     }
 
     private fun kiemTraTuXa(ma: String, stt: String, ten: String) {
@@ -1550,17 +1555,22 @@ class MainActivity : Activity() {
     }
 
     private fun guiKetQua() {
-        val fs = core.callAttr("file_ket_qua_moi_nhat").asList().map { File(it.toString()) }
-        if (fs.isEmpty()) {
-            nhatKy.ghi("Chưa có kết quả nào để gửi.")
-            return
+        thread {      // 2.21.1: hỏi lõi ở luồng nền
+            val fs = try { core.callAttr("file_ket_qua_moi_nhat").asList().map { File(it.toString()) } } catch (_: Exception) { emptyList<File>() }
+            ui.post {
+                if (isFinishing) return@post
+                if (fs.isEmpty()) {
+                    nhatKy.ghi("Chưa có kết quả nào để gửi.")
+                    return@post
+                }
+                val uris = ArrayList<Uri>(fs.map { FileProvider.getUriForFile(this, "vn.vinalite.camlink.files", it) })
+                val i = Intent(Intent.ACTION_SEND_MULTIPLE)
+                i.type = "*/*"
+                i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                startActivity(Intent.createChooser(i, "Gửi kết quả CamLink"))
+            }
         }
-        val uris = ArrayList<Uri>(fs.map { FileProvider.getUriForFile(this, "vn.vinalite.camlink.files", it) })
-        val i = Intent(Intent.ACTION_SEND_MULTIPLE)
-        i.type = "*/*"
-        i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
-        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        startActivity(Intent.createChooser(i, "Gửi kết quả CamLink"))
     }
 
     // ================================================================= 2.4: GIAO DIỆN ĐỒ HOẠ (tuỳ chọn)
@@ -1792,9 +1802,10 @@ class MainActivity : Activity() {
     /** MỘT chỗ duy nhất cho hồ sơ hệ thống camera hiện tại (Huan chốt 26/11: nằm trong phần hồ sơ, không làm rối màn hình). File do lõi TỰ xuất sau mỗi lượt
      *  kiểm tra từ xa / sau khi cài xong điểm — ở đây chỉ mở hoặc gửi. Chỉ liệt kê dự án đã cài cam. */
     private fun hoSoNghiemThu() {
-        thread {
+        thread {      // 2.21.1: chỉ ĐỌC danh sách (không vẽ gì) nên hiện ngay; bấm dự án nào mới lập hồ sơ dự án đó
             val ds = try { org.json.JSONArray(core.callAttr("ho_so_ds").toString()) } catch (_: Exception) { org.json.JSONArray() }
             ui.post {
+                if (isFinishing) return@post
                 if (ds.length() == 0) {
                     AlertDialog.Builder(this).setTitle("Hồ sơ hệ thống camera hiện tại").setMessage("Chưa có dự án nào đã cài cam.\nCài xong điểm đầu tiên là hồ sơ tự có ở đây.")
                         .setPositiveButton("Đóng", null).show()
@@ -1802,14 +1813,64 @@ class MainActivity : Activity() {
                 }
                 val nhan = Array(ds.length()) { i -> ds.getJSONObject(i).let { d ->
                     d.optString("ten") + "\n" + (if (d.optInt("chua") == 0 && d.optInt("cam") > 0) "✔" else "⚠") +
-                        " Đạt ${d.optInt("dat")}/${d.optInt("cam")} cam · cập nhật ${d.optString("luc")}" } }
+                        " Đạt ${d.optInt("dat")}/${d.optInt("cam")} cam · " +
+                        (if (d.optString("tep").isEmpty()) "chưa lập — bấm để lập"
+                         else if (d.optBoolean("can_ve")) "bản cũ — bấm để cập nhật"
+                         else "cập nhật ${d.optString("luc")}") } }
                 AlertDialog.Builder(this).setTitle("Hồ sơ hệ thống camera hiện tại")
                     .setItems(nhan) { _, i ->
-                        val f = ds.getJSONObject(i).optString("tep")
-                        if (f.isEmpty()) android.widget.Toast.makeText(this, "Chưa tạo được hồ sơ: " + ds.getJSONObject(i).optString("loi"), android.widget.Toast.LENGTH_LONG).show()
-                        else TheoDoi.moPdf(this, f, "Hồ sơ hệ thống camera hiện tại")
+                        val d = ds.getJSONObject(i)
+                        if (!d.optBoolean("can_ve") && d.optString("tep").isNotEmpty()) TheoDoi.moPdf(this, d.optString("tep"), "Hồ sơ hệ thống camera hiện tại")
+                        else lapHoSo(d.optString("ma"), d.optString("ten"))
                     }
                     .setNegativeButton("Đóng", null).show()
+            }
+        }
+    }
+
+    /** 2.21.1 — lập / cập nhật hồ sơ MỘT dự án ở luồng nền. Hộp tiến độ hiện % liên tục và không bấm ra ngoài được (chặn bấm trùng);
+     *  lõi cũng chỉ cho một lượt vẽ một lúc: đang có lượt khác thì hộp này chờ rồi lấy file. */
+    private fun lapHoSo(ma: String, ten: String) {
+        val tv = TextView(this)
+        tv.text = "Đang chuẩn bị…"
+        tv.textSize = 15f
+        tv.setPadding(dp(22), dp(14), dp(22), dp(8))
+        val pb = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+        pb.max = 100
+        val khung = LinearLayout(this)
+        khung.orientation = LinearLayout.VERTICAL
+        khung.addView(tv)
+        val lpPb = LinearLayout.LayoutParams(-1, -2)
+        lpPb.setMargins(dp(22), 0, dp(22), dp(16))
+        khung.addView(pb, lpPb)
+        val hop = AlertDialog.Builder(this).setTitle("Đang lập hồ sơ · $ten").setView(khung).setCancelable(false).show()
+        val xong = java.util.concurrent.atomic.AtomicBoolean(false)
+        thread {      // hỏi tiến độ ở luồng nền, chỉ đưa con số lên màn hình
+            while (!xong.get()) {
+                val t = try { org.json.JSONObject(core.callAttr("ho_so_tien_do").toString()) } catch (_: Exception) { org.json.JSONObject() }
+                ui.post {
+                    if (!xong.get() && t.optBoolean("chay")) {
+                        pb.progress = t.optInt("phan_tram")
+                        tv.text = "Đang ${t.optString("buoc")} · ${t.optInt("phan_tram")}%"
+                    }
+                }
+                try { Thread.sleep(300) } catch (_: Exception) {}
+            }
+        }
+        thread {
+            var r = org.json.JSONObject()
+            for (lan in 0 until 600) {      // lõi đang lập hồ sơ khác (tự cập nhật sau lượt kiểm) → chờ tới lượt, tối đa 5 phút
+                r = try { org.json.JSONObject(core.callAttr("ho_so_mo", ma).toString()) } catch (e: Exception) { org.json.JSONObject().put("loi", e.message ?: "lỗi") }
+                if (!r.optBoolean("ban")) break
+                try { Thread.sleep(500) } catch (_: Exception) {}
+            }
+            xong.set(true)
+            ui.post {
+                try { hop.dismiss() } catch (_: Exception) {}
+                if (isFinishing) return@post
+                val f = r.optString("tep")
+                if (f.isEmpty()) android.widget.Toast.makeText(this, "Chưa lập được hồ sơ: " + r.optString("loi").ifEmpty { "app đang bận, thử lại sau ít phút" }, android.widget.Toast.LENGTH_LONG).show()
+                else TheoDoi.moPdf(this, f, "Hồ sơ hệ thống camera hiện tại")
             }
         }
     }
@@ -1935,8 +1996,14 @@ class MainActivity : Activity() {
 
     /** Trang Dự án: phần trên CỐ ĐỊNH không cuộn (＋ Dự án mới · Cài đặt chung · nhãn lọc · ô tìm); bên dưới là danh sách cuộn. */
     private fun dungTrangDuAn() {
+        thread {      // 2.21.1: đọc dự án ở luồng nền rồi mới dựng trang — lõi đang bận thì màn hình không đứng
+            val j = try { org.json.JSONObject(core.callAttr("tom_tat_du_an").toString()) } catch (_: Exception) { org.json.JSONObject() }
+            ui.post { if (!isFinishing) { dhDuLieu = j; dungTrangDuAnVoi() } }
+        }
+    }
+
+    private fun dungTrangDuAnVoi() {
         dhDuAn.removeAllViews()
-        dhDuLieu = try { org.json.JSONObject(core.callAttr("tom_tat_du_an").toString()) } catch (_: Exception) { org.json.JSONObject() }
         val ds = dhDuLieu.optJSONArray("du_an") ?: org.json.JSONArray()
         var soDang = 0; var soXong = 0
         for (i in 0 until ds.length()) if (ds.getJSONObject(i).optBoolean("hoan_thanh")) soXong++ else soDang++
@@ -1980,7 +2047,7 @@ class MainActivity : Activity() {
                 t.gravity = android.view.Gravity.CENTER
                 t.background = bo(if (chon) M_XANH else M_THE, 18, if (chon) null else M_VIEN)
                 t.setPadding(dp(10), dp(8), dp(10), dp(8))
-                t.setOnClickListener { dhLoc = ma; dungTrangDuAn() }
+                t.setOnClickListener { dhLoc = ma; dungTrangDuAnVoi() }
                 val lp = LinearLayout.LayoutParams(0, -2, 1f); lp.rightMargin = dp(6)
                 loc.addView(t, lp)
             }

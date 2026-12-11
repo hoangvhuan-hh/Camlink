@@ -139,7 +139,13 @@ object TheoDoi {
     }
 
     fun danhSach(act: Activity) {
-        val d = ds()
+        thread {      // 2.21.1: hỏi lõi ở luồng nền — lõi đang bận thì màn hình vẫn bấm được
+            val d = ds()
+            act.runOnUiThread { if (!act.isFinishing) danhSachVoi(act, d) }
+        }
+    }
+
+    private fun danhSachVoi(act: Activity, d: JSONArray) {
         if (d.length() == 0) {
             AlertDialog.Builder(act).setTitle("Theo dõi ổn định")
                 .setMessage("Chưa theo dõi điểm nào.\n\nMở một điểm → bấm \"📈 Theo dõi\" → chọn thời gian. App theo dõi mọi cam của điểm, rớt quá 5 phút báo ngay, hết giờ ra báo cáo PDF.")
