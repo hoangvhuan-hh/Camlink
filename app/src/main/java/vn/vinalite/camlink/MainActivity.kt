@@ -1429,6 +1429,33 @@ class MainActivity : Activity() {
     }
 
     // 2.18.1 — thu mẫu đầu ghi Hik qua tên miền (chỉ đọc), tài khoản người dùng tự nhập trong app
+    // 2.20.0 — cài phần CAM của một điểm từ xa khi modem của điểm đã mở cổng tới cam (có IP WAN). App dò cửa trước, không có cửa thì nói thật.
+    private fun caiTuXa() {
+        if (!sanSang() || ban()) return
+        val ds = core.callAttr("danh_sach").asList().map { it.toString() }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("Cài từ xa điểm nào?").setItems(ds) { _, i ->
+            val k = core.callAttr("khoa_theo_so_thu_tu", i).asList()
+            val ma = k[0].toString(); val stt = k[1].toString()
+            val ten = core.callAttr("ten_diem", ma, stt).toString()
+            val o = EditText(this); o.hint = "IP WAN của điểm, vd: 113.161.20.5"; o.setSingleLine()
+            val khung = LinearLayout(this); khung.setPadding(dp(20), dp(8), dp(20), 0); khung.addView(o, LinearLayout.LayoutParams(-1, -2))
+            AlertDialog.Builder(this).setTitle("Cài từ xa — $ten")
+                .setMessage("Chỉ cài được khi modem của điểm đã mở cổng tới cam. App dò trước (chỉ đọc), có cổng tới cam thì khai báo + nhập tên miền, KHÔNG đổi IP hay cổng của cam.")
+                .setView(khung).setNegativeButton("Huỷ", null)
+                .setPositiveButton("Dò và cài") { _, _ ->
+                    val host = o.text.toString().trim()
+                    if (host.isEmpty()) { Toast.makeText(this, "Nhập IP WAN của điểm", Toast.LENGTH_SHORT).show(); return@setPositiveButton }
+                    if (ban()) return@setPositiveButton
+                    log.text = ""
+                    chayNen("Cài từ xa $ten", coTomTat = true) {
+                        val tra = core.callAttr("cai_tu_xa", ma, stt, host, nhatKy)?.toString() ?: ""
+                        if (tra.startsWith("BAN|")) return@chayNen listOf("LOI", tra.removePrefix("BAN|"))
+                        val j = try { org.json.JSONObject(tra) } catch (e: Exception) { org.json.JSONObject() }
+                        listOf(if (j.optBoolean("dat")) "DAT" else "CHUA", "$ten\n\n" + j.optString("cau").ifEmpty { "Không có kết quả — xem Nhật ký lần chạy." })
+                    }
+                }.show()
+        }.setNegativeButton("Đóng", null).show()
+    }
     private fun thuMauTuXa() {
         val khung = LinearLayout(this); khung.orientation = LinearLayout.VERTICAL; khung.setPadding(dp(20), dp(8), dp(20), 0)
         fun o(goiY: String, gt: String = ""): EditText { val e = EditText(this); e.hint = goiY; e.setText(gt); e.setSingleLine(); khung.addView(e); return e }
@@ -1689,6 +1716,7 @@ class MainActivity : Activity() {
         them("📜", "Nhật ký lần chạy", "Từng bước app đã làm", khoaKhiChay = false) { xemNhatKy() }
         t.addView(nhan("Cài điểm"))
         them("📍", "Chọn điểm bằng tay", "Khi GPS không nhận đúng điểm") { chonDiem(chiKiemTra = false) }
+        them("🛰", "Cài từ xa (có IP WAN)", "Khi modem của điểm đã mở cổng tới cam") { caiTuXa() }
         them("🏠", "Nhà / xưởng (một địa điểm)", "Có đầu ghi hoặc cam lẻ · app tự cài", khoaKhiChay = false) { startActivity(Intent(this, DiaDiemActivity::class.java)) }
         them("📡", "Thu mẫu thiết bị", "Gặp modem / cam lạ") { thuMau() }
         them("🌐", "Thu mẫu đầu ghi từ xa", "Qua tên miền · chỉ đọc") { thuMauTuXa() }

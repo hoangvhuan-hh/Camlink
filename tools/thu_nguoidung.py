@@ -126,4 +126,12 @@ tra = K.chay(pl, "2", "", "", thay.append, "tự cài theo GPS"); th.join(); C.c
 print("   BẤM CÀI ĐIỂM 2 KHI ĐANG CÀI ĐIỂM 1 →", thay)
 kt("N14: đang cài điểm 1 mà khởi động cài điểm 2 → màn chỉ hiện một câu 'Đang cài … Cột 1 …', lượt thứ hai không chạy",
    tra.startswith("BAN|") and len(thay) == 1 and "Cột 1" in thay[0])
+# N15 (2.20.0): "Cài từ xa (có IP WAN)" ở điểm chưa ai mở cổng → màn chỉ hiện MỘT câu nói thật, không hỏi thêm, không hứa cài được.
+# (Đường cài trọn qua cổng đã mở: tools/thu_caixa.py X4.)
+import json as _j
+thay = []
+tra = _j.loads(K.cai_tu_xa(pl, "1", "127.0.9.99", thay.append))
+print("   CÀI TỪ XA Ở ĐIỂM KHÔNG CÓ CỬA →", tra.get("cau"))
+kt("N15: cài từ xa mà điểm không có cửa → một câu 'cần một người tại chỗ', không báo đạt",
+   tra.get("dat") is False and tra.get("dung") == "khong_cua" and "tại chỗ" in tra.get("cau", ""))
 print(f"\n✓ đi thử như người dùng: {dat}/{dat} đạt")

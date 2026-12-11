@@ -549,6 +549,63 @@ def chay(ma, stt, may_ip, gw, log, nguon=""):
     return ""
 
 
+def do_cua_tu_xa(host, log=print):
+    """2.20.0 — dò xem địa chỉ WAN này có cửa nào tới cam / modem (chỉ đọc). Trả JSON."""
+    import camlink_caixa
+    return json.dumps(camlink_caixa.do_cua(camlink_caixa.phan_giai(str(host).strip()) or str(host).strip(), _cb(log)), ensure_ascii=False)
+
+
+def cai_tu_xa(ma, stt, host, log=print):
+    """2.20.0 — cài phần CAM của điểm qua địa chỉ WAN (IP WAN / tên miền) khi modem đã mở cổng tới cam. Chung khoá một-lượt với cài tại chỗ.
+    Trả JSON kết quả (dat, dung, cau, cam, nhat_ky) hoặc "BAN|<câu báo>" khi đang có lượt cài khác."""
+    import camlink_caixa
+    if not _KHOA_CAI.acquire(blocking=False):
+        try:
+            ten = ten_diem(_DANG_CAI.get("ma"), _DANG_CAI.get("stt"))
+        except Exception:
+            ten = f"điểm {_DANG_CAI.get('stt', '?')}"
+        cau = f"Đang cài {ten} — chờ lượt này xong rồi mới cài điểm khác."
+        try:
+            _cb(log)("⛔ " + cau)
+        except Exception:
+            pass
+        return "BAN|" + cau
+    _DANG_CAI.update(ma=ma, stt=str(stt))
+    try:
+        goc = _cb(log)
+        dong = []
+
+        def ghi(s):
+            dong.append(str(s))
+            goc(s)
+        da = _doc_du_an(ma)
+        C.PHU_LY.clear()
+        C.PHU_LY.update(da["diem"])
+        cd = C.cd_diem(da["diem"][str(stt)], C.doc_cai_dat())
+        ghi("Khởi động: cài từ xa qua IP WAN")
+        try:
+            kq = camlink_caixa.cai(C.PHU_LY, str(stt), str(host).strip(), cd["cam_user"], cd["cam_pw"], ghi)
+        except Exception as e:
+            kq = {"dat": False, "dung": "loi", "cau": f"Lỗi khi cài từ xa: {str(e)[:150]}"}
+            ghi("✖ " + kq["cau"])
+        try:
+            f = os.path.join(GOC, "ketqua", f"camlink_{ma}_diem{stt}_tuxa_{time.strftime('%H%M')}.txt")
+            os.makedirs(os.path.dirname(f), exist_ok=True)
+            nd = "\n".join(dong)
+            for bi_mat in {cd.get("cam_pw", ""), cd.get("modem_pw", ""), str(da["diem"][str(stt)].get("p") or "")}:
+                if bi_mat and len(bi_mat) >= 4:
+                    nd = nd.replace(bi_mat, "***")
+            with open(f, "w", encoding="utf-8") as fh:
+                fh.write(nd)
+            kq["nhat_ky"] = f
+        except OSError:
+            pass
+        return json.dumps(kq, ensure_ascii=False)
+    finally:
+        _DANG_CAI.clear()
+        _KHOA_CAI.release()
+
+
 def _chay_that(ma, stt, may_ip, gw, log, nguon=""):
     log = _cb(log)
     C.LOG_CB, C.GW = log, gw or None
