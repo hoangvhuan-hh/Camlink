@@ -353,11 +353,48 @@ class MainActivity : Activity() {
                     capNhatTieuDe()
                     if (coTomTat && ketQua != null) hienKetQua(viec, ketQua)
                     else datTrangThai("✔ Xong: $viec", XANH)
+                    ui.postDelayed({ Thread { xetGuiMau() }.start() }, 1200)      // 2.19.2: lượt vừa xong có mẫu chờ → hỏi (lần đầu) hoặc gửi (đã đồng ý)
                 }
             }
         }
     }
 
+    // 2.19.2 — mẫu cấu hình chỉ gửi khi người dùng ĐÃ đồng ý. Chưa từng hỏi mà có mẫu chờ → hỏi đúng một lần; đã đồng ý → gửi nền.
+    private var dangHoiGuiMau = false
+    private fun xetGuiMau() {      // gọi từ luồng nền
+        try {
+            val r = org.json.JSONObject(core.callAttr("gui_mau_cho", nhatKy).toString())
+            if (r.optBoolean("can_hoi")) ui.post { hoiGuiMau() }
+        } catch (_: Exception) { }
+    }
+    private fun hoiGuiMau() {
+        if (dangHoiGuiMau || isFinishing) return
+        dangHoiGuiMau = true
+        val chon = { co: Boolean ->
+            dangHoiGuiMau = false
+            Thread { try { core.callAttr("dat_mau_dong_y", co); if (co) core.callAttr("gui_mau_cho", nhatKy) } catch (_: Exception) {} }.start()
+            Toast.makeText(this, if (co) "Đã bật gửi mẫu cấu hình về CamLink" else "Không gửi mẫu — mẫu vẫn nằm trên máy", Toast.LENGTH_LONG).show()
+        }
+        AlertDialog.Builder(this).setTitle("Gửi mẫu cấu hình về CamLink?")
+            .setMessage("Thiết bị này app chưa xử lý được. Gửi mẫu cấu hình (đã che mật khẩu) về CamLink để được hỗ trợ?")
+            .setCancelable(false)
+            .setPositiveButton("Đồng ý") { _, _ -> chon(true) }
+            .setNegativeButton("Không gửi") { _, _ -> chon(false) }
+            .setNeutralButton("Xem gửi những gì") { _, _ ->
+                dangHoiGuiMau = false
+                AlertDialog.Builder(this).setTitle("Gửi những gì").setMessage(try { core.callAttr("mau_gui_gi").toString() } catch (e: Exception) { "" })
+                    .setCancelable(false).setPositiveButton("Quay lại") { _, _ -> hoiGuiMau() }.show()
+            }.show()
+    }
+    private fun caiDatGuiMau() {      // công tắc trong "Dự án & cài đặt": xem đang bật hay tắt và đổi lại
+        val dang = try { core.callAttr("mau_dong_y").toString() } catch (e: Exception) { "" }
+        val tt = when (dang) { "co" -> "ĐANG BẬT"; "khong" -> "ĐANG TẮT"; else -> "CHƯA CHỌN (chưa gửi gì)" }
+        AlertDialog.Builder(this).setTitle("Gửi mẫu cấu hình về CamLink — $tt")
+            .setMessage(try { core.callAttr("mau_gui_gi").toString() } catch (e: Exception) { "" })
+            .setPositiveButton("Bật gửi") { _, _ -> Thread { try { core.callAttr("dat_mau_dong_y", true); core.callAttr("gui_mau_cho", nhatKy) } catch (_: Exception) {} }.start() }
+            .setNegativeButton("Tắt gửi") { _, _ -> Thread { try { core.callAttr("dat_mau_dong_y", false) } catch (_: Exception) {} }.start() }
+            .setNeutralButton("Đóng", null).show()
+    }
     private fun hienKetQua(viec: String, kq: List<String>) {
         val (nhan, mau) = when (kq[0]) {
             "DAT" -> Pair("✔ ĐẠT", XANH)
@@ -1658,6 +1695,7 @@ class MainActivity : Activity() {
         t.addView(nhan("Dự án & cài đặt"))
         them("📁", "Dự án", "File cấu hình từng dự án", khoaKhiChay = false) { chonTrang(5) }
         them("⚙️", "Cài đặt chung", "User/pass mặc định · tự cài", khoaKhiChay = false) { chonTrang(6) }
+        them("📨", "Gửi mẫu cấu hình về CamLink", "Bật / tắt · xem gửi những gì", khoaKhiChay = false) { caiDatGuiMau() }
         them("⬆️", "Cập nhật", "Lõi vài trăm KB; APK chỉ khi cần") { capNhat() }
         them("📘", "Hướng dẫn sử dụng", "", khoaKhiChay = false) { startActivity(Intent(this, HuongDanActivity::class.java)) }
         them("☰", "Đổi sang giao diện chữ", "Giao diện cũ, đủ mọi nút", khoaKhiChay = false) { datGiaoDien(false) }
@@ -2215,7 +2253,7 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), maViTriTuDong)
         }
         ui.postDelayed({ xetTuDong() }, 800)
-        Thread { try { core.callAttr("lam_moi_so_ghim_tat_ca"); core.callAttr("gui_mau_cho") } catch (_: Exception) {} }.start()      // 2.17.8: số điểm theo LiteMark hiện tại (10 phút/lần)
+        Thread { try { core.callAttr("lam_moi_so_ghim_tat_ca") } catch (_: Exception) {}; xetGuiMau() }.start()      // 2.17.8: số điểm theo LiteMark hiện tại (10 phút/lần)
         if (::dhThe.isInitialized && doHoa) lamMoiTrangChu()
     }
 

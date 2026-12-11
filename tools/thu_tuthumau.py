@@ -65,6 +65,20 @@ class H(http.server.BaseHTTPRequestHandler):
 
 sv = http.server.ThreadingHTTPServer(("127.0.8.77", 8787), H); threading.Thread(target=sv.serve_forever, daemon=True).start()
 nk2 = []
+# ---------------- Y: hỏi một lần TRƯỚC khi gửi (2.19.2 — anh Huan 11/12: khách không được hiểu lầm là bị thu thập thông tin lén)
+K.MAU_URL = "http://127.0.8.77:8787/mau?k=a"
+kt(f"Y1: máy mới chưa từng được hỏi — «{K.mau_dong_y()}»", K.mau_dong_y() == "")
+r = json.loads(K.gui_mau_cho(nk2.append))
+kt(f"Y1: chưa đồng ý → KHÔNG gửi gì, báo cần hỏi — {r} · kho nhận {len(NHAN)} lượt", r["gui"] == 0 and r["cho"] == 1 and r.get("can_hoi") is True and NHAN == [] and nk2 == [])
+gg = K.mau_gui_gi()
+print("   HỘP HỎI: Thiết bị này app chưa xử lý được. Gửi mẫu cấu hình (đã che mật khẩu) về CamLink để được hỗ trợ?\n   [Xem gửi những gì] [Đồng ý] [Không gửi]\n   XEM GỬI NHỮNG GÌ:\n   " + gg.replace("\n", "\n   "))
+kt("Y2: 'Xem gửi những gì' nói rõ gửi gì, không gửi gì, ai nhận, và tắt ở đâu",
+   all(x in gg for x in ("đã che mật khẩu", "KHÔNG gửi", "Công ty TNHH VINA LITE", "cài đặt")) and "mật khẩu" in gg)
+K.dat_mau_dong_y(False)
+r = json.loads(K.gui_mau_cho(nk2.append))
+kt(f"Y3: bấm 'Không gửi' → không gửi, không hỏi lại, mẫu vẫn nằm trên máy — {r}", K.mau_dong_y() == "khong" and r["gui"] == 0 and r.get("can_hoi") is False and NHAN == [] and os.path.exists(f_mau))
+K.dat_mau_dong_y(True)
+kt("Y4: bấm 'Đồng ý' (hoặc bật lại trong Cài đặt) → được gửi", K.mau_dong_y() == "co")
 K.MAU_URL = ""
 r = json.loads(K.gui_mau_cho(nk2.append))
 kt(f"G1: chưa có kho nhận → mẫu nằm hàng chờ, màn hình không hiện thêm dòng nào — {r} · {nk2}", r["cho"] == 1 and r["gui"] == 0 and nk2 == [])
@@ -78,7 +92,7 @@ kt(f"G3: kho nhận lỗi 500 → giữ hàng chờ — {r}", r["cho"] == 1 and 
 TRA["ma"] = 200
 r = json.loads(K.gui_mau_cho(nk2.append))
 kt(f"G2: có mạng → tự gửi đúng 1 file zip, nhận mã số — {r} · {NHAN}", r["gui"] == 1 and r["cho"] == 0 and len(NHAN) == 1 and NHAN[0][3] == b"PK" and NHAN[0][1] == mau[0])
-kt(f"G2: người dùng thấy đúng một dòng có mã số — {nk2[-1:]}", nk2 and "M001" in nk2[-1] and "mẫu" in nk2[-1].lower())
+kt(f"G2: người dùng thấy đúng một dòng có mã số, ghi gửi về CamLink để hỗ trợ — {nk2[-1:]}", len(nk2) == 1 and "M001" in nk2[-1] and "CamLink hỗ trợ" in nk2[-1] and "VINA" not in nk2[-1])
 r = json.loads(K.gui_mau_cho(nk2.append))
 kt(f"G2: gửi rồi không gửi lại — {r} · {len(NHAN)} lượt nhận", r["gui"] == 0 and r["cho"] == 0 and len(NHAN) == 1)
 

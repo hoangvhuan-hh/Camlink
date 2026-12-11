@@ -1333,7 +1333,7 @@ def mo_cua_modem(mdm, igd, gw, modem_user, modem_pw, log=None):
 def tu_thu_mau(cam_user, cam_pw):
     if CAN_MAU:
         log("")
-        log(f"Gặp thiết bị app chưa biết ({', '.join(sorted(set(CAN_MAU)))}) → tự lưu mẫu để Claude bổ sung lệnh ...")
+        log(f"Thiết bị app chưa xử lý được ({', '.join(sorted(set(CAN_MAU)))}) → lưu mẫu cấu hình để CamLink bổ sung ...")
         try:
             thu(cam_user, cam_pw, tu_dong=True)
         finally:
@@ -1545,7 +1545,7 @@ def thu(cam_user="", cam_pw="", tu_dong=False):
                     nk_ = nk_.replace(bi_mat, "***")
             z.writestr("nhat_ky.txt", nk_)
     if tu_dong:
-        log("✔ Đã tự lưu mẫu thiết bị (chỉ đọc, không thay đổi gì) — app sẽ tự gửi về khi có mạng.")
+        log("✔ Đã lưu mẫu cấu hình thiết bị trên máy (chỉ đọc, không thay đổi gì trên thiết bị).")
         return zp
     log("Xong. Đã lưu file mẫu (chỉ đọc, không thay đổi gì). App sẽ mở bảng chia sẻ → chọn Zalo/Gmail gửi cho Claude.")
     log("Mục đích: Claude đọc file này để dạy app điều khiển cam/modem loại mới.")

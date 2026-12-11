@@ -437,6 +437,39 @@ def _so_mau_da_gui():
         return f, {}
 
 
+def _tep_dong_y():
+    return os.path.join(GOC, "ketqua", "mau_dong_y.json")
+
+
+def mau_dong_y():
+    """Người dùng đã chọn gì về việc gửi mẫu cấu hình: "" (chưa được hỏi) · "co" · "khong"."""
+    try:
+        with open(_tep_dong_y(), encoding="utf-8") as fh:
+            return "co" if json.load(fh).get("dong_y") else "khong"
+    except (OSError, ValueError):
+        return ""
+
+
+def dat_mau_dong_y(co):
+    """Ghi lựa chọn của người dùng (hộp hỏi lần đầu hoặc công tắc trong Cài đặt). Đổi lại lúc nào cũng được."""
+    os.makedirs(os.path.dirname(_tep_dong_y()), exist_ok=True)
+    tam = _tep_dong_y() + ".tam"
+    with open(tam, "w", encoding="utf-8") as fh:
+        json.dump({"dong_y": bool(co), "luc": time.strftime("%d/%m/%Y %H:%M")}, fh)
+    os.replace(tam, _tep_dong_y())
+    return mau_dong_y()
+
+
+def mau_gui_gi():
+    """Nội dung nút 'Xem gửi những gì' — nói đủ: gửi gì, không gửi gì, ai nhận, để làm gì, tắt ở đâu."""
+    return ("Chỉ gửi khi app gặp modem / camera / đầu ghi mà nó chưa xử lý được:\n"
+            "• Các trang cấu hình của thiết bị đó (đã che mật khẩu) và nhật ký lượt cài.\n"
+            "• Trong đó có địa chỉ IP, tên miền, tên WiFi và số serial của thiết bị.\n"
+            "KHÔNG gửi: mật khẩu, hình ảnh camera, danh bạ, vị trí hay dữ liệu nào khác trên điện thoại.\n"
+            "Nơi nhận: CamLink, do Công ty TNHH VINA LITE vận hành. Chỉ dùng để dạy app xử lý đúng loại thiết bị này.\n"
+            "Đổi ý lúc nào cũng được: mục 'Gửi mẫu cấu hình về CamLink' trong phần Dự án & cài đặt.")
+
+
 def gui_mau_cho(log=print):
     """Gửi các file mẫu (camlink_mau_*.zip) CHƯA gửi về kho nhận. Mất mạng / kho lỗi → giữ nguyên hàng chờ, lần sau gửi lại.
     Trả JSON {"gui": số vừa gửi, "cho": số còn chờ}. Chỉ gửi file mẫu (đã che mật khẩu lúc thu), không gửi gì khác."""
@@ -449,6 +482,9 @@ def gui_mau_cho(log=print):
         f_so, so = _so_mau_da_gui()
         cho = [x for x in sorted(os.listdir(d)) if x.startswith("camlink_mau_") and x.endswith(".zip") and x not in so] if os.path.isdir(d) else []
         gui = 0
+        dy = mau_dong_y()
+        if dy != "co":      # 2.19.2: chưa được người dùng đồng ý thì KHÔNG gửi gì; chưa từng hỏi + có mẫu + có kho → màn hình hỏi một lần
+            return json.dumps({"gui": 0, "cho": len(cho), "can_hoi": bool(dy == "" and cho and MAU_URL)})
         for ten in list(cho) if MAU_URL else []:
             p = os.path.join(d, ten)
             try:
@@ -467,7 +503,7 @@ def gui_mau_cho(log=print):
                 so[ten] = {"ma": ma, "luc": time.strftime("%d/%m/%Y %H:%M")}
                 cho.remove(ten)
                 gui += 1
-                log(f"✔ Đã gửi mẫu thiết bị về VINA LITE — mã số {ma}")
+                log(f"✔ Đã gửi mẫu cấu hình để CamLink hỗ trợ — mã số {ma}")
             except Exception:
                 break      # mất mạng / kho lỗi: dừng lượt này, file vẫn nằm hàng chờ
         if gui or any("bo" in v for v in so.values()):
@@ -475,7 +511,7 @@ def gui_mau_cho(log=print):
             with open(tam, "w", encoding="utf-8") as fh:
                 json.dump(so, fh, ensure_ascii=False)
             os.replace(tam, f_so)
-        return json.dumps({"gui": gui, "cho": len(cho)})
+        return json.dumps({"gui": gui, "cho": len(cho), "can_hoi": False})
     finally:
         _KHOA_GUI_MAU.release()
 
@@ -508,7 +544,7 @@ def chay(ma, stt, may_ip, gw, log, nguon=""):
     finally:
         _DANG_CAI.clear()
         _KHOA_CAI.release()
-    if MAU_URL:      # lượt cài vừa tự thu mẫu → gửi nền (không bắt người dùng chờ; mất mạng thì lần mở app sau gửi)
+    if MAU_URL and mau_dong_y() == "co":      # lượt cài vừa tự thu mẫu, người dùng đã đồng ý từ trước → gửi nền (không bắt người dùng chờ; mất mạng thì lần mở app sau gửi)
         threading.Thread(target=lambda: gui_mau_cho(log), daemon=True).start()
     return ""
 
