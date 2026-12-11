@@ -166,20 +166,112 @@ class DiaDiemActivity : Activity() {
     private fun manDanhSach() {
         dau("CamLink", "Nhà / xưởng (một địa điểm)")
         khung.addView(chu("Một modem, có đầu ghi hoặc cam lẻ. Dự án diện rộng nhiều điểm vẫn ở trang chủ như cũ.", 13f, MO))
-        val ds = try { JSONArray(dd().callAttr("dd_ds").toString()) } catch (_: Exception) { JSONArray() }
-        for (i in 0 until ds.length()) {
-            val p = ds.getJSONObject(i)
-            val t = the()
-            t.addView(chu(p.optString("ten"), 16f, CHU, true))
-            t.addView(chu((if (p.optString("loai") == "C") "Cam lẻ" else "Có đầu ghi") + " · " + p.optString("tom_tat"), 13f, MO))
-            t.setOnClickListener {
-                ma = p.optString("ma")
-                val kq = try { dd().callAttr("dd_ket_qua", ma).toString() } catch (_: Exception) { "" }
-                if (kq.isNotEmpty() && JSONObject(kq).optString("dung", "null") == "null") manKetQua(JSONObject(kq)) else batDauQuet()
+        val nhom = try { JSONArray(dd().callAttr("dd_chuoi").toString()) } catch (_: Exception) { JSONArray() }
+        for (n in 0 until nhom.length()) {
+            val g = nhom.getJSONObject(n)
+            if (g.optString("ten").isNotEmpty())      // 2.21.0 chuỗi chi nhánh: một dòng tổng cho cả chuỗi
+                khung.addView(chu("${g.optString("ten")} · ${g.optInt("so_dia_diem")} địa điểm · ${g.optInt("len")}/${g.optInt("tong")} cam lên", 13f, "#8FD6A8", true)
+                    .apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(12) })
+            val ds = g.optJSONArray("dia_diem") ?: JSONArray()
+            for (i in 0 until ds.length()) {
+                val p = ds.getJSONObject(i)
+                val loai = p.optString("loai")
+                val t = the()
+                t.addView(chu(p.optString("ten"), 16f, CHU, true))
+                t.addView(chu((when (loai) { "C" -> "Cam lẻ · "; "E" -> ""; else -> "Có đầu ghi · " }) + p.optString("tom_tat"), 13f, MO))
+                t.setOnClickListener {
+                    ma = p.optString("ma")
+                    if (loai == "E") { manGiamSatE(); return@setOnClickListener }
+                    val kq = try { dd().callAttr("dd_ket_qua", ma).toString() } catch (_: Exception) { "" }
+                    if (kq.isNotEmpty() && JSONObject(kq).optString("dung", "null") == "null") manKetQua(JSONObject(kq)) else batDauQuet()
+                }
+                khung.addView(t)
             }
-            khung.addView(t)
         }
         khung.addView(nut("+ Tạo dự án") { manThongTin() })
+        khung.addView(nut("+ Chỉ giám sát hệ có sẵn (không cài)", "#2C3A47") { manThongTinE() })
+    }
+
+    // ---------------------------------------------------------------- 2.21.0 · loại E: chỉ giám sát hệ có sẵn
+    private fun manThongTinE() {
+        dau("Không cài gì — chỉ xem và theo dõi", "Giám sát hệ có sẵn")
+        khung.addView(chu("Tên", 13f, MO)); val ten = o("VD: Kho Long An"); khung.addView(ten)
+        khung.addView(chu("Chuỗi / chi nhánh (không bắt buộc)", 13f, MO)); val chuoi = o("VD: Chuỗi kho ABC"); khung.addView(chuoi)
+        khung.addView(chu("Tên miền hoặc IP WAN", 13f, MO)); val dom = o("VD: kho.ddns.net"); khung.addView(dom)
+        khung.addView(chu("User / mật khẩu xem (do chủ hệ thống cấp)", 13f, MO)); val us = o("User", "admin"); khung.addView(us); val mk = o("Mật khẩu", matKhau = true); khung.addView(mk)
+        val dg = CheckBox(this); dg.text = "Xem qua đầu ghi (bỏ tick = cam lẻ, mỗi cam một cổng)"; dg.isChecked = true; dg.setTextColor(Color.parseColor(CHU)); khung.addView(dg)
+        val dahua = CheckBox(this); dahua.text = "Đầu ghi Dahua / KBVision (bỏ tick = Hikvision và hãng dùng chung kiểu)"; dahua.setTextColor(Color.parseColor(CHU)); khung.addView(dahua)
+        khung.addView(chu("Cổng web · cổng hình (RTSP) · số kênh / số cam", 13f, MO))
+        val http = o("Cổng web", "80", so = true); khung.addView(http); val rtsp = o("Cổng hình", "554", so = true); khung.addView(rtsp); val so = o("Số kênh / cam", "4", so = true); khung.addView(so)
+        khung.addView(nut("Lưu và kiểm ngay", LUC) {
+            if (ten.text.toString().trim().isEmpty() || dom.text.toString().trim().isEmpty()) { Toast.makeText(this, "Nhập tên và tên miền / IP WAN", Toast.LENGTH_SHORT).show(); return@nut }
+            ma = try {
+                dd().callAttr("dd_tao_giam_sat", ten.text.toString(), dom.text.toString(), us.text.toString(), mk.text.toString(), if (dg.isChecked) "dau_ghi" else "cam_le",
+                    http.text.toString().toIntOrNull() ?: 80, rtsp.text.toString().toIntOrNull() ?: 554, so.text.toString().toIntOrNull() ?: 1, if (dahua.isChecked) "dahua" else "hik").toString()
+            } catch (e: Exception) { Toast.makeText(this, "Chưa lưu được: ${e.message}", Toast.LENGTH_LONG).show(); return@nut }
+            if (chuoi.text.toString().trim().isNotEmpty()) try { dd().callAttr("dd_dat", ma, "chuoi", chuoi.text.toString()) } catch (_: Exception) {}
+            manGiamSatE()
+        })
+        khung.addView(nut("Về danh sách", "#2C3A47") { ma = ""; manDanhSach() })
+    }
+
+    private fun manGiamSatE() {
+        dau("Đang kiểm từng kênh từ ngoài (chỉ đọc)", "Đang kiểm…")
+        khung.addView(ProgressBar(this))
+        nen({ dd().callAttr("dd_kiem_giam_sat", ma).toString() }) { r ->
+            val j = try { JSONObject(r) } catch (_: Exception) { JSONObject() }
+            dau("Chỉ giám sát — app không cài gì ở hệ này", "${j.optInt("len_hinh")}/${j.optInt("tong")} đang lên hình")
+            if (r.startsWith("LOI:")) khung.addView(chu(r.removePrefix("LOI:"), 14f, "#F5B860"))
+            khung.addView(nut("Xem lưới Giám sát", LUC) { moGiamSat() })
+            khung.addView(nut("Hồ sơ theo kênh (PDF)") { guiHoSo() })
+            khung.addView(nut("Kiểm lại", "#2C3A47") { manGiamSatE() })
+            khung.addView(nut("Về danh sách", "#2C3A47") { ma = ""; manDanhSach() })
+        }
+    }
+
+    private fun guiHoSo() {
+        nen({ dd().callAttr("dd_ho_so", ma).toString() }) { r ->
+            val f = File(r)
+            if (r.startsWith("LOI:") || !f.exists()) { Toast.makeText(this, "Chưa lập được hồ sơ: " + r.removePrefix("LOI:"), Toast.LENGTH_LONG).show(); return@nen }
+            try {
+                val i = Intent(Intent.ACTION_SEND); i.type = "application/pdf"
+                i.putExtra(Intent.EXTRA_STREAM, androidx.core.content.FileProvider.getUriForFile(this, "vn.vinalite.camlink.files", f))
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                startActivity(Intent.createChooser(i, "Gửi hồ sơ hệ thống camera"))
+            } catch (e: Exception) { Toast.makeText(this, "Hồ sơ đã lưu: ${f.name}", Toast.LENGTH_LONG).show() }
+        }
+    }
+
+    // 2.21.0 · nhà mạng thay modem: mở lại toàn bộ cổng theo phương án đã lưu, không đụng cam / đầu ghi
+    private fun moLaiCong() {
+        val (may, gw) = mangWifi()
+        if (may.isEmpty() || gw.isEmpty()) { manDung("wifi", "Điện thoại chưa vào WiFi của điểm này") { moLaiCong() }; return }
+        dau("Modem mới — không đụng cam / đầu ghi", "Đang mở lại cổng…")
+        khung.addView(ProgressBar(this)); chuNhatKy = chu("", 13f, MO); khung.addView(chuNhatKy)
+        nen({ dd().callAttr("dd_mo_lai_cong", ma, may, gw, NhatKy()).toString() }) { r ->
+            val j = try { JSONObject(r) } catch (_: Exception) { JSONObject().put("cau", r.removePrefix("LOI:")) }
+            val dung = j.optString("dung", "null")
+            if (dung == "wifi" || dung == "modem") { manDung(dung, j.optString("cau")) { moLaiCong() }; return@nen }
+            dau("", if (j.optBoolean("ngoai_ok")) "Đã mở lại cổng" else "Chưa đủ cổng")
+            khung.addView(chu(j.optString("cau"), 15f, if (j.optBoolean("ngoai_ok")) "#8FD6A8" else "#F5B860"))
+            khung.addView(nut("Về danh sách", "#2C3A47") { ma = ""; manDanhSach() })
+        }
+    }
+
+    // 2.21.0 · cam hãng lạ không có ONVIF: thợ nhập IP + cổng, app chỉ mở cổng modem và kiểm từ ngoài
+    private fun themCamTay() {
+        val khungO = LinearLayout(this); khungO.orientation = LinearLayout.VERTICAL; khungO.setPadding(dp(20), dp(8), dp(20), 0)
+        val ip = EditText(this); ip.hint = "IP cam trong mạng, vd 192.168.1.50"; ip.setSingleLine(); khungO.addView(ip)
+        val http = EditText(this); http.hint = "Cổng web của cam"; http.setText("80"); http.inputType = InputType.TYPE_CLASS_NUMBER; khungO.addView(http)
+        val rtsp = EditText(this); rtsp.hint = "Cổng hình (RTSP) của cam"; rtsp.setText("554"); rtsp.inputType = InputType.TYPE_CLASS_NUMBER; khungO.addView(rtsp)
+        AlertDialog.Builder(this).setTitle("Thêm cam nhập tay")
+            .setMessage("Dùng cho cam hãng lạ app không tự nhận ra. App không vào cam này, không đổi gì trên cam — chỉ mở cổng trên modem và kiểm từ ngoài.")
+            .setView(khungO).setNegativeButton("Huỷ", null)
+            .setPositiveButton("Thêm") { _, _ ->
+                val r = try { dd().callAttr("dd_them_cam_tay", ma, ip.text.toString(), http.text.toString().toIntOrNull() ?: 80, rtsp.text.toString().toIntOrNull() ?: 554).toString() }
+                        catch (e: Exception) { Toast.makeText(this, "Chưa thêm được: ${e.message}", Toast.LENGTH_LONG).show(); "" }
+                if (r.isNotEmpty()) manPhuongAn(JSONObject(r))
+            }.show()
     }
 
     // ---------------------------------------------------------------- 2 · thông tin (3 ô)
@@ -188,6 +280,7 @@ class DiaDiemActivity : Activity() {
         khung.addView(chu("Tên dự án", 13f, MO)); val ten = o("VD: Xưởng cơ khí Bình Dương"); khung.addView(ten)
         khung.addView(chu("Mật khẩu đầu ghi / cam (user admin)", 13f, MO)); val mk = o("Mật khẩu", matKhau = true); khung.addView(mk)
         khung.addView(chu("Số cam dự kiến (không bắt buộc)", 13f, MO)); val so = o("VD: 16", so = true); khung.addView(so)
+        khung.addView(chu("Chuỗi / chi nhánh (không bắt buộc)", 13f, MO)); val chuoi = o("VD: Chuỗi cửa hàng ABC"); khung.addView(chuoi)
         val gap = the()
         gap.addView(chu("Tên miền DDNS (nếu có) ▾", 14f, "#C9D3DC"))
         val dom = o("VD: xuong.ddns.net"); val du = o("Tài khoản No-IP"); val dpw = o("Mật khẩu No-IP", matKhau = true)
@@ -203,6 +296,7 @@ class DiaDiemActivity : Activity() {
                 dd().callAttr("dd_tao", ten.text.toString(), "B", mk.text.toString(), so.text.toString().toIntOrNull() ?: 0,
                     dom.text.toString(), du.text.toString(), dpw.text.toString()).toString()
             } catch (e: Exception) { Toast.makeText(this, "Chưa tạo được dự án: ${e.message}", Toast.LENGTH_LONG).show(); return@nut }
+            if (chuoi.text.toString().trim().isNotEmpty()) try { dd().callAttr("dd_dat", ma, "chuoi", chuoi.text.toString()) } catch (_: Exception) {}
             batDauQuet()
         })
     }
@@ -229,7 +323,8 @@ class DiaDiemActivity : Activity() {
         dau(pa.optString("thiet_bi"), pa.optString("tieu_de"))
         if (pa.optInt("so_cam") == 0) {
             khung.addView(chu("Không thấy cam hay đầu ghi nào trong mạng này. Kiểm tra dây mạng, nguồn cam và mật khẩu đã nhập.", 14f, "#F5B860"))
-            khung.addView(nut("Quét lại") { batDauQuet() }); return
+            khung.addView(nut("Quét lại") { batDauQuet() })
+            khung.addView(nut("Cam hãng lạ app không nhận ra → nhập tay", "#2C3A47") { themCamTay() }); return
         }
         val t = the()
         val dong = pa.optJSONArray("dong") ?: JSONArray()
@@ -265,6 +360,7 @@ class DiaDiemActivity : Activity() {
             batDauCai()
         })
         khung.addView(nut("Quét lại", "#2C3A47") { batDauQuet() })
+        khung.addView(nut("Thêm cam hãng lạ (nhập tay)", "#2C3A47") { themCamTay() })
     }
 
     // ---------------------------------------------------------------- 5 · đang cài (không hỏi gì, trừ WiFi / modem)
@@ -360,6 +456,8 @@ class DiaDiemActivity : Activity() {
             })
         }
         if (len > 0) khung.addView(nut("Xem $len cam đang lên", LUC) { moGiamSat() })
+        khung.addView(nut("Hồ sơ theo kênh (PDF)") { guiHoSo() })
+        khung.addView(nut("Nhà mạng thay modem → mở lại cổng", "#2C3A47") { moLaiCong() })
         khung.addView(nut("Về danh sách", "#2C3A47") { ma = ""; manDanhSach() })
     }
 

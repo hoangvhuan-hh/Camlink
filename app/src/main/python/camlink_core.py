@@ -549,6 +549,29 @@ def chay(ma, stt, may_ip, gw, log, nguon=""):
     return ""
 
 
+def chinh_sach():
+    """2.21.0 — chính sách quyền riêng tư hiện trong app (mục Dự án & cài đặt). Bản nháp kỹ thuật: cần luật sư xem trước khi bán rộng."""
+    return ("CHÍNH SÁCH QUYỀN RIÊNG TƯ — CamLink\n"
+            "Đơn vị vận hành: Công ty TNHH VINA LITE.\n\n"
+            "1. CamLink làm gì với dữ liệu\n"
+            "CamLink chạy trên điện thoại của bạn để cài và kiểm tra camera. Dự án, tên miền, user và mật khẩu thiết bị bạn nhập được lưu TRÊN MÁY của bạn; "
+            "app dùng chúng để đăng nhập thẳng vào modem, camera, đầu ghi của chính bạn.\n\n"
+            "2. Thứ có thể rời khỏi máy — chỉ khi bạn đồng ý\n"
+            "Khi gặp thiết bị app chưa xử lý được, app hỏi bạn một lần có gửi 'mẫu cấu hình' hay không. Mẫu gồm các trang cấu hình của thiết bị đó "
+            "(đã che mật khẩu) và nhật ký lượt cài; trong đó có địa chỉ IP, tên miền, tên WiFi, số serial thiết bị.\n"
+            "KHÔNG gửi: mật khẩu, hình ảnh camera, danh bạ, vị trí hay dữ liệu khác trên điện thoại.\n\n"
+            "3. Ai nhận và để làm gì\n"
+            "Mẫu được gửi về kho của CamLink đặt trên dịch vụ Cloudflare, do Công ty TNHH VINA LITE quản lý, chỉ dùng để bổ sung cách xử lý cho loại thiết bị đó. "
+            "Không bán, không chia sẻ cho bên khác.\n\n"
+            "4. Bạn kiểm soát thế nào\n"
+            "Bật / tắt bất cứ lúc nào ở mục 'Gửi mẫu cấu hình về CamLink'. Tắt thì mẫu chỉ nằm trên máy. "
+            "Muốn xoá mẫu đã gửi: báo mã số mẫu (app hiện lúc gửi) cho VINA LITE, chúng tôi xoá mẫu đó khỏi kho.\n\n"
+            "5. Nếu dùng cùng LiteMark\n"
+            "Số điểm, số cam và kết quả kiểm tra được đồng bộ với công trình của bạn trên LiteMark theo tài khoản LiteMark của bạn.\n\n"
+            "6. Liên hệ\n"
+            "Công ty TNHH VINA LITE — 59/409C1 Phan Huy Ích, TP.HCM.")
+
+
 def do_cua_tu_xa(host, log=print):
     """2.20.0 — dò xem địa chỉ WAN này có cửa nào tới cam / modem (chỉ đọc). Trả JSON."""
     import camlink_caixa
@@ -600,6 +623,16 @@ def cai_tu_xa(ma, stt, host, log=print):
             kq["nhat_ky"] = f
         except OSError:
             pass
+        if kq.get("dat"):      # 2.21.0: cài từ xa ĐẠT (đã đo web + hình từ ngoài) → ghi điểm đã cài để Kiểm tra từ xa / Giám sát tự nhận; chưa đạt thì không ghi
+            try:
+                def _ghi_dat(da2):
+                    da2.setdefault("da_xong", {})[str(stt)] = time.strftime("%d/%m/%Y %H:%M") + " (từ xa)"
+                    da2.setdefault("cai_tu_xa", {})[str(stt)] = {"host": str(host).strip(), "cam": kq.get("cam") or []}
+                da2 = _doc_du_an(ma)
+                _ghi_dat(da2)
+                _ghi_du_an(ma, da2)
+            except Exception as e:
+                ghi(f"   · chưa ghi được trạng thái đã cài: {str(e)[:80]}")
         return json.dumps(kq, ensure_ascii=False)
     finally:
         _DANG_CAI.clear()

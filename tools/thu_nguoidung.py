@@ -134,4 +134,8 @@ tra = _j.loads(K.cai_tu_xa(pl, "1", "127.0.9.99", thay.append))
 print("   CÀI TỪ XA Ở ĐIỂM KHÔNG CÓ CỬA →", tra.get("cau"))
 kt("N15: cài từ xa mà điểm không có cửa → một câu 'cần một người tại chỗ', không báo đạt",
    tra.get("dat") is False and tra.get("dung") == "khong_cua" and "tại chỗ" in tra.get("cau", ""))
+# N16 (2.21.0): máy chưa có địa điểm nào → màn "Nhà / xưởng" không hiện dòng chuỗi rỗng, không hiện hồ sơ / nút nào của thứ chưa có.
+# (Chuỗi, chỉ giám sát, thay modem, hồ sơ theo kênh, cam nhập tay: in màn hình và soát ở tools/thu_mr.py.)
+import camlink_diadiem as _D
+kt("N16: chưa có địa điểm nào → danh sách chuỗi rỗng, không có dòng tổng thừa", _j.loads(_D.dd_chuoi()) == [])
 print(f"\n✓ đi thử như người dùng: {dat}/{dat} đạt")

@@ -527,6 +527,30 @@ TEN_BUOC = {"modem": "bước 2/6 · đăng nhập modem", "cam": "bước 3/6 �
 NGAN_BUOC = {"modem": "Đăng nhập modem", "cam": "Đăng nhập cam", "cau_hinh": "Cấu hình cam", "mo_port": "Mở port modem"}
 
 
+def kieu_ip_wan(ip):
+    """2.21.0 — IP WAN của modem thuộc loại nào: "nat_kep" (địa chỉ nội bộ RFC 1918 → modem này nằm SAU một router / modem khác),
+    "cgnat" (100.64.0.0/10 → nhà mạng dùng IP chung), "" (IP thật hoặc không rõ)."""
+    import ipaddress
+    try:
+        a = ipaddress.ip_address(str(ip).strip())
+    except ValueError:
+        return ""
+    if a in ipaddress.ip_network("100.64.0.0/10"):
+        return "cgnat"
+    return "nat_kep" if any(a in ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")) else ""
+
+
+def cau_ip_wan(ip):
+    """Câu nói thêm cho người dùng theo loại IP WAN ('' nếu IP thật)."""
+    k = kieu_ip_wan(ip)
+    if k == "nat_kep":
+        return (f"IP WAN của modem này ({ip}) là địa chỉ nội bộ → modem đang nằm SAU một router / modem khác (2 lớp). "
+                "Cần mở cổng ở thiết bị phía trước trỏ về modem này, hoặc chuyển thiết bị phía trước sang chế độ cầu (bridge).")
+    if k == "cgnat":
+        return f"IP WAN của modem này ({ip}) thuộc dải IP dùng chung của nhà mạng → cần nhà mạng cấp IP riêng (IP tĩnh / IP công cộng) thì mở cổng mới có tác dụng."
+    return ""
+
+
 def _ip_chung(ip):
     """IP không dùng được để mở port từ ngoài: dải nội bộ (RFC 1918) hoặc dải dùng chung của nhà mạng 100.64.0.0/10 (RFC 6598)."""
     import ipaddress
@@ -714,6 +738,8 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
     if la_cgnat:
         log(f"⚠ Bước 2/6 · Nhà mạng đang dùng IP chung (CGNAT): IP WAN modem {wan0} ≠ IP nhìn từ ngoài {ngoai0 or '(chưa hỏi được)'} "
             "→ mở port không có tác dụng; app vẫn cài cam, bỏ bước mở port")
+        if cau_ip_wan(wan0):
+            log("   " + cau_ip_wan(wan0))
     tien_do(10)
     log("-- Bước 3/6 · Đăng nhập cam")
     if ds_ip:

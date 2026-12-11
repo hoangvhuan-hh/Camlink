@@ -1724,6 +1724,9 @@ class MainActivity : Activity() {
         them("📁", "Dự án", "File cấu hình từng dự án", khoaKhiChay = false) { chonTrang(5) }
         them("⚙️", "Cài đặt chung", "User/pass mặc định · tự cài", khoaKhiChay = false) { chonTrang(6) }
         them("📨", "Gửi mẫu cấu hình về CamLink", "Bật / tắt · xem gửi những gì", khoaKhiChay = false) { caiDatGuiMau() }
+        them("🔒", "Chính sách quyền riêng tư", "CamLink thu gì, không thu gì", khoaKhiChay = false) {
+            AlertDialog.Builder(this).setTitle("Chính sách quyền riêng tư").setMessage(try { core.callAttr("chinh_sach").toString() } catch (e: Exception) { "" }).setPositiveButton("Đóng", null).show()
+        }
         them("⬆️", "Cập nhật", "Lõi vài trăm KB; APK chỉ khi cần") { capNhat() }
         them("📘", "Hướng dẫn sử dụng", "", khoaKhiChay = false) { startActivity(Intent(this, HuongDanActivity::class.java)) }
         them("☰", "Đổi sang giao diện chữ", "Giao diện cũ, đủ mọi nút", khoaKhiChay = false) { datGiaoDien(false) }
