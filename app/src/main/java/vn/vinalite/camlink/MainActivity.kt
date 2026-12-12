@@ -1508,7 +1508,8 @@ class MainActivity : Activity() {
                         if (!r.optBoolean("ok")) {
                             val b = AlertDialog.Builder(this).setTitle("Chưa vào được modem").setMessage(r.optString("cau")).setCancelable(false)
                                 .setNegativeButton("Dừng") { _, _ -> core.callAttr("tx_bo") }
-                            if (r.optString("dung") == "sai_pass_modem" || r.optString("dung") == "thieu") b.setPositiveButton("Nhập lại tài khoản modem") { _, _ -> nhapModemTuXa(phien, host) }
+                            val vi = r.optString("dung")      // đang khoá / không đủ quyền / đang bận: không mời thử lại ngay
+                            if (vi == "sai_pass_modem" || vi == "thieu" || vi == "noi_khac" || vi == "khong_vao") b.setPositiveButton(if (vi == "noi_khac" || vi == "khong_vao") "Thử lại" else "Nhập lại tài khoản modem") { _, _ -> nhapModemTuXa(phien, host) }
                             b.show()
                         } else chonMayTuXa(phien, host, r)
                     }
@@ -1521,7 +1522,7 @@ class MainActivity : Activity() {
         val may = r.optJSONArray("may") ?: org.json.JSONArray()
         val nhan = Array(may.length()) { may.getJSONObject(it).optString("nhan") }
         val tick = BooleanArray(may.length()) { may.getJSONObject(it).optBoolean("tick") }
-        val oIp = EditText(this); oIp.hint = "Hoặc nhập IP cam trong mạng, vd 192.168.1.13"; oIp.setSingleLine()
+        val oIp = EditText(this); oIp.hint = "Hoặc nhập IP cam, vd 192.168.1.13 · cổng web khác 80 thì 192.168.1.13:8088"; oIp.setSingleLine()
         val khung = LinearLayout(this); khung.orientation = LinearLayout.VERTICAL; khung.setPadding(dp(20), dp(4), dp(20), 0); khung.addView(oIp)
         AlertDialog.Builder(this).setTitle(if (r.optBoolean("doc_duoc_may")) "Máy đang nối modem — tick cam cần mở cổng" else "Modem không cho xem máy đang nối — chọn / nhập IP cam")
             .setMultiChoiceItems(nhan, tick) { _, i, c -> tick[i] = c }
@@ -1558,8 +1559,9 @@ class MainActivity : Activity() {
         val cam = j.optJSONArray("cam") ?: org.json.JSONArray()
         val nhan = Array(cam.length()) { cam.getJSONObject(it).optString("nhan") }
         val tick = BooleanArray(cam.length()) { true }
-        AlertDialog.Builder(this).setTitle("Đúng thiết bị của khách chưa?\n${j.optString("host")}")
-            .setMultiChoiceItems(nhan, tick) { _, i, c -> tick[i] = c }
+        val hop = AlertDialog.Builder(this).setTitle("Đúng thiết bị của khách chưa?\n${j.optString("host")}")
+        if (j.optBoolean("mo_them")) hop.setNeutralButton("Mở thêm cam qua modem") { _, _ -> nhapModemTuXa(j.optString("phien"), j.optString("host")) }      // 2.24.0: điểm còn cam chưa mở cổng
+        hop.setMultiChoiceItems(nhan, tick) { _, i, c -> tick[i] = c }
             .setPositiveButton("Đúng — nhập tài khoản") { _, _ ->
                 val cong = org.json.JSONArray()
                 for (i in 0 until cam.length()) if (tick[i]) cong.put(cam.getJSONObject(i).optInt("port"))

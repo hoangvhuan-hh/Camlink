@@ -204,4 +204,9 @@ kt("N20d: sai mật khẩu modem → app không tự thử lại; chỉ thử l�
 _nb = _j.loads(__import__("subprocess").run([sys.executable, "-c", "import os,sys;os.environ.pop('CAMLINK_THU_NOI_BO',None);sys.path.insert(0,%r);import camlink_core as K;print(K.tx_do('10.10.26.2',None))" % os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/python")], capture_output=True, text=True).stdout.strip().splitlines()[-1])
 print("   NHẬP 10.10.26.2 →", _nb.get("cau"))
 kt("N20e: đúng địa chỉ anh Huan nhập (10.10.26.2) → một câu 'địa chỉ nội bộ' + cách làm tiếp, không có chữ 'modem chưa mở cổng'", _nb.get("dung") == "noi_bo" and "chưa mở cổng" not in _nb.get("cau", ""))
+_cc = _kt_src[_kt_src.index("    private fun chonCamTuXa("):_kt_src.index("    private fun nhapTaiKhoanTuXa(")]
+kt("N20f: nút 'Mở thêm cam qua modem' chỉ hiện khi điểm vừa có cam vừa có trang modem (mo_them) — điểm không có trang modem không hiện nút thừa",
+   'if (j.optBoolean("mo_them")) hop.setNeutralButton("Mở thêm cam qua modem")' in _cc)
+kt("N20g: modem đang khoá / không đủ quyền → hộp báo chỉ có nút 'Dừng', không mời thử lại ngay (thử lại chỉ làm khoá lâu hơn)",
+   'vi == "sai_pass_modem" || vi == "thieu" || vi == "noi_khac" || vi == "khong_vao"' in _md and '"khoa"' not in _md)
 print(f"\n✓ đi thử như người dùng: {dat}/{dat} đạt")

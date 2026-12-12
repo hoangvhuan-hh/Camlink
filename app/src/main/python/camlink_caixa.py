@@ -219,9 +219,8 @@ def cai(PHU_LY, stt, host, cam_user, cam_pw, log=print, _phan_giai=None, _ngu=ti
     ds_cam = [c for c in cua["cam"] if chon is None or c["port"] in chon]
     if not ds_cam:
         if cua["modem"]:
-            return dung("chi_modem", f"Ở {host} chỉ thấy trang quản trị modem (cổng {cua['modem'][0]['port']}), chưa có cổng nào mở tới cam. "
-                        "Bản này chưa cài cam qua cửa modem từ xa — app KHÔNG đăng nhập modem mò. "
-                        "Nhờ người tại chỗ nối WiFi modem và bấm 'Cài điểm này' một lần, hoặc mở sẵn một cổng tới trang web của cam rồi chạy lại.")
+            return dung("chi_modem", f"Ở {host} thấy trang quản trị modem (cổng {cua['modem'][0]['port']}), chưa có cổng nào mở tới cam. "
+                        "Vào Thêm → Cài từ xa → nhập địa chỉ này rồi nhập tài khoản modem: app tự mở cổng tới cam và cài tiếp (đường này không đăng nhập modem).")
         return dung("khong_cua", f"Từ ngoài không vào được thiết bị nào ở {host}: modem của điểm chưa mở cổng nào tới cam hay trang quản trị "
                     "(hoặc nhà mạng cấp IP dùng chung). Cài lần đầu cần một người tại chỗ nối WiFi modem và bấm 'Cài điểm này' một lần.")
     so = len(ds_cam) if chon is not None else int(d.get("so") or 1)
