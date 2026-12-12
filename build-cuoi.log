@@ -1,0 +1,144 @@
+
+Welcome to Gradle 8.13!
+
+Here are the highlights of this release:
+ - Daemon JVM auto-provisioning
+ - Enhancements for Scala plugin and JUnit testing
+ - Improvements for build authors and plugin developers
+
+For more details see https://docs.gradle.org/8.13/release-notes.html
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.13/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preReleaseBuild UP-TO-DATE
+> Task :app:processReleaseNavigationResources
+> Task :app:generateReleaseResValues
+> Task :app:compileReleaseNavigationResources
+> Task :app:mapReleaseSourceSetPaths
+> Task :app:generateReleaseResources
+> Task :app:createReleaseCompatibleScreenManifests
+> Task :app:extractDeepLinksRelease
+> Task :app:mergeReleaseResources
+> Task :app:processReleaseMainManifest
+> Task :app:processReleaseManifest
+> Task :app:processApplicationManifestReleaseForBundle
+> Task :app:checkReleaseAarMetadata
+> Task :app:packageReleaseResources
+> Task :app:parseReleaseLocalResources
+> Task :app:extractReleaseVersionControlInfo
+> Task :app:checkReleaseDuplicateClasses
+> Task :app:buildKotlinToolingMetadata
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:generateReleaseBuildConfig
+> Task :app:findReleasePythonCommand
+> Task :app:extractReleasePythonBuildPackages
+
+> Task :app:installReleasePythonRequirements
+Chaquopy: Installing for arm64-v8a
+Looking in indexes: https://pypi.org/simple, https://chaquo.com/pypi-13.1
+Collecting requests
+  Downloading requests-2.34.2-py3-none-any.whl.metadata (4.8 kB)
+Collecting urllib3
+  Downloading urllib3-2.8.0-py3-none-any.whl.metadata (7.4 kB)
+Collecting idna
+  Downloading idna-3.22-py3-none-any.whl.metadata (7.2 kB)
+Collecting charset_normalizer
+  Downloading charset_normalizer-3.5.3-cp313-cp313-android_24_arm64_v8a.whl.metadata (43 kB)
+Collecting certifi
+  Downloading certifi-2026.11.20-py3-none-any.whl.metadata (2.5 kB)
+Collecting openpyxl
+  Downloading openpyxl-3.1.5-py2.py3-none-any.whl.metadata (2.5 kB)
+Collecting et-xmlfile
+  Downloading et_xmlfile-2.0.0-py3-none-any.whl.metadata (2.7 kB)
+Collecting rsa
+  Downloading rsa-4.9.1-py3-none-any.whl.metadata (5.6 kB)
+Collecting pyasn1
+  Downloading pyasn1-0.6.5-py3-none-any.whl.metadata (8.4 kB)
+Collecting pillow
+  Downloading pillow-11.0.0-0-cp313-cp313-android_24_arm64_v8a.whl (582 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 582.4/582.4 kB 3.2 MB/s  0:00:00
+Collecting chaquopy-libjpeg
+  Downloading chaquopy_libjpeg-1.5.3-1-py3-none-android_21_arm64_v8a.whl (176 kB)
+Collecting reportlab==4.2.5
+  Downloading reportlab-4.2.5-py3-none-any.whl.metadata (1.5 kB)
+Collecting chardet
+  Downloading chardet-7.7.0-py3-none-any.whl.metadata (10 kB)
+Downloading reportlab-4.2.5-py3-none-any.whl (1.9 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.9/1.9 MB 75.2 MB/s  0:00:00
+Downloading requests-2.34.2-py3-none-any.whl (73 kB)
+Downloading urllib3-2.8.0-py3-none-any.whl (135 kB)
+Downloading idna-3.22-py3-none-any.whl (70 kB)
+Downloading charset_normalizer-3.5.3-cp313-cp313-android_24_arm64_v8a.whl (230 kB)
+Downloading certifi-2026.11.20-py3-none-any.whl (127 kB)
+Downloading openpyxl-3.1.5-py2.py3-none-any.whl (250 kB)
+Downloading et_xmlfile-2.0.0-py3-none-any.whl (18 kB)
+Downloading rsa-4.9.1-py3-none-any.whl (34 kB)
+Downloading pyasn1-0.6.5-py3-none-any.whl (84 kB)
+Downloading chardet-7.7.0-py3-none-any.whl (706 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 706.7/706.7 kB 118.9 MB/s  0:00:00
+Installing collected packages: chaquopy-libjpeg, urllib3, rsa, requests, reportlab, pyasn1, pillow, openpyxl, idna, et-xmlfile, charset_normalizer, chardet, certifi
+
+Successfully installed certifi-2026.11.20 chaquopy-libjpeg-1.5.3 chardet-7.7.0 charset_normalizer-3.5.3 et-xmlfile-2.0.0 idna-3.22 openpyxl-3.1.5 pillow-11.0.0 pyasn1-0.6.5 reportlab-4.2.5 requests-2.34.2 rsa-4.9.1 urllib3-2.8.0
+
+> Task :app:mergeReleasePythonSources
+> Task :app:generateReleasePythonProxies
+> Task :app:javaPreCompileRelease
+> Task :app:mergeReleaseStartupProfile
+> Task :app:mergeReleaseShaders
+> Task :app:compileReleaseShaders NO-SOURCE
+> Task :app:generateReleaseAssets UP-TO-DATE
+> Task :app:generateReleasePythonMiscAssets
+> Task :app:desugarReleaseFileDependencies
+> Task :app:generateReleasePythonRequirementsAssets
+> Task :app:processReleaseManifestForPackage
+> Task :app:generateReleasePythonSourceAssets
+> Task :app:generateReleasePythonBuildAssets
+> Task :app:mergeReleaseAssets
+> Task :app:processReleaseResources
+> Task :app:generateReleasePythonJniLibs
+> Task :app:bundleReleaseResources
+> Task :app:mergeExtDexRelease
+> Task :app:mergeReleaseJniLibFolders
+> Task :app:writeReleaseAppMetadata
+> Task :app:mergeReleaseArtProfile
+> Task :app:collectReleaseDependencies
+> Task :app:configureReleaseDependencies
+> Task :app:parseReleaseIntegrityConfig
+> Task :app:mergeReleaseNativeLibs
+
+> Task :app:stripReleaseDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libc++_shared.so, libchaquopy_java.so, libcrypto_chaquopy.so, libcrypto_python.so, libpython3.13.so, libpython3.so, libsqlite3_chaquopy.so, libsqlite3_python.so, libssl_chaquopy.so, libssl_python.so, libvlc.so, libvlcjni.so. Run with --info option to learn more.
+
+> Task :app:extractReleaseNativeSymbolTables
+
+> Task :app:compileReleaseKotlin
+w: file:///home/runner/work/Camlink/Camlink/app/src/main/java/vn/vinalite/camlink/DiaDiemActivity.kt:81:18 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///home/runner/work/Camlink/Camlink/app/src/main/java/vn/vinalite/camlink/DiaDiemActivity.kt:83:68 'fun onBackPressed(): Unit' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Camlink/Camlink/app/src/main/java/vn/vinalite/camlink/DiaDiemActivity.kt:147:20 'val dhcpInfo: DhcpInfo!' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Camlink/Camlink/app/src/main/java/vn/vinalite/camlink/GiamSatActivity.kt:652:18 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///home/runner/work/Camlink/Camlink/app/src/main/java/vn/vinalite/camlink/GiamSatActivity.kt:652:76 'fun onBackPressed(): Unit' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Camlink/Camlink/app/src/main/java/vn/vinalite/camlink/MainActivity.kt:1045:60 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Camlink/Camlink/app/src/main/java/vn/vinalite/camlink/MainActivity.kt:1250:36 'val allNetworks: Array<(out) Network!>' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Camlink/Camlink/app/src/main/java/vn/vinalite/camlink/MainActivity.kt:1364:21 'val allNetworks: Array<(out) Network!>' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Camlink/Camlink/app/src/main/java/vn/vinalite/camlink/TheoDoi.kt:265:19 'fun stopForeground(p0: Boolean): Unit' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Camlink/Camlink/app/src/main/java/vn/vinalite/camlink/TuXaActivity.kt:632:24 'val allNetworks: Array<(out) Network!>' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Camlink/Camlink/app/src/main/java/vn/vinalite/camlink/TuXaActivity.kt:1035:58 Unchecked cast of 'Triple<*, *, *>' to 'Triple<FrameLayout, String, TextView>'.
+
+> Task :app:compileReleaseJavaWithJavac
+> Task :app:dexBuilderRelease
+> Task :app:mergeReleaseGlobalSynthetics
+> Task :app:processReleaseJavaRes
+> Task :app:mergeReleaseJavaResource
+> Task :app:mergeDexRelease
+> Task :app:buildReleasePreBundle
+> Task :app:compileReleaseArtProfile
+> Task :app:packageReleaseBundle
+> Task :app:signReleaseBundle
+> Task :app:produceReleaseBundleIdeListingFile
+> Task :app:createReleaseBundleListingFileRedirect
+> Task :app:bundleRelease
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1797079670824.json
+
+BUILD SUCCESSFUL in 2m 10s
+59 actionable tasks: 59 executed

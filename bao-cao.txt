@@ -1,0 +1,10 @@
+mức nhắm tới: 36
+quyền: ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION, ACCESS_NETWORK_STATE, ACCESS_WIFI_STATE, CHANGE_NETWORK_STATE, CHANGE_WIFI_MULTICAST_STATE, INTERNET, POST_NOTIFICATIONS, WAKE_LOCK, DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+tên gói: vn.vinalite.camlink.app
+phiên bản: 2.24.0 (mã 138)
+thư viện gốc: 78 · đạt 16 KB: 78 · chưa đạt: 0
+gói Python: đủ 12/12
+cỡ gói: 45.3 MB · 470 file
+chữ ký: CHƯA KÝ
+
+KẾT QUẢ GÓI: ĐẠT — không còn điểm chặn kỹ thuật
