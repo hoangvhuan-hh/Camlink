@@ -4,19 +4,25 @@ plugins {
     id("com.chaquo.python")
 }
 
+// 2.22.0 — kênh phát hành: "noibo" (APK link tải, mặc định) hoặc "cho" (CH Play: -Pkenh=cho).
+// Kênh chợ: nhắm Android 16 (mức 36) + Python 3.13 (đời đạt trang nhớ 16 KB) + khoá ký riêng lấy từ biến môi trường. Kênh nội bộ giữ nguyên như 2.21.1.
+val kenh = project.findProperty("kenh")?.toString() ?: "noibo"
+val cho = kenh == "cho"
+val khoaCho = System.getenv("CAMLINK_CHO_KHOA") ?: ""
+
 android {
     namespace = "vn.vinalite.camlink"
-    compileSdk = 34
+    compileSdk = if (cho) 36 else 34
     defaultConfig {
         applicationId = "vn.vinalite.camlink"
         minSdk = 24
-        targetSdk = 34
-        versionCode = 133
-        versionName = "2.21.1"
+        targetSdk = if (cho) 36 else 34
+        versionCode = 134
+        versionName = "2.22.0"
         ndk { abiFilters += listOf("arm64-v8a") }   // chỉ arm64 (điện thoại Android hiện nay) → APK nhỏ hơn nhiều
         // 2.16.0 — kênh phát hành: "noibo" (APK link tải, mặc định) hoặc "cho" (CH Play / App Store: build với -Pkenh=cho).
         // Bản "cho" KHÔNG tải / nạp lõi code qua mạng (luật Google Play + Apple 2.5.2); hồ sơ thiết bị (dữ liệu) vẫn tải được.
-        buildConfigField("String", "KENH", "\"" + (project.findProperty("kenh")?.toString() ?: "noibo") + "\"")
+        buildConfigField("String", "KENH", "\"" + kenh + "\"")
     }
     buildFeatures { buildConfig = true }
     signingConfigs {
@@ -27,10 +33,24 @@ android {
             keyAlias = "camlink"
             keyPassword = "camlink123"
         }
+        if (cho && khoaCho.isNotEmpty()) create("cho") {
+            // Khoá tải lên CH Play: file + mật khẩu nằm NGOÀI kho (biến môi trường), không bao giờ ghi vào đây.
+            storeFile = file(khoaCho)
+            storePassword = System.getenv("CAMLINK_CHO_MK") ?: ""
+            keyAlias = System.getenv("CAMLINK_CHO_TEN") ?: "camlink-cho"
+            keyPassword = System.getenv("CAMLINK_CHO_MK") ?: ""
+        }
+    }
+    lint {
+        checkReleaseBuilds = false      // cổng chặn là bộ test (tools/chay_test.py) + tools/kiem_goi.py, không để lint dừng bản phát hành
+        abortOnError = false
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("chung") }
-        getByName("release") { isMinifyEnabled = false }
+        getByName("release") {
+            isMinifyEnabled = false
+            if (cho && khoaCho.isNotEmpty()) signingConfig = signingConfigs.getByName("cho")      // chưa có khoá → ra gói chưa ký, ký sau
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -41,7 +61,7 @@ android {
 
 chaquopy {
     defaultConfig {
-        version = "3.11"
+        version = if (cho) "3.13" else "3.11"
         pip {
             install("requests")
             install("openpyxl")

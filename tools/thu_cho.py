@@ -1,0 +1,123 @@
+# 2.22.0 — KÊNH CHỢ: gói nộp CH Play (anh Huan giao 12/12/2026: "tự quyết và làm, ổn thì áp vào code")
+#  Soát 12/12: bản nội bộ không nộp được vì (1) nhắm Android 14 trong khi chợ đòi 36; (2) 17/20 thư viện gốc chưa đạt trang nhớ 16 KB (Python nhúng đời cũ);
+#  (3) chỉ có APK bản thử ký bằng khoá để mật khẩu trong kho công khai; (4) biểu tượng mặc định; (5) tự chạy khi khởi động máy + xin bỏ tối ưu pin;
+#  (6) chính sách quyền riêng tư chưa có link công khai.
+#  Nguyên tắc: bản NỘI BỘ anh Huan đang dùng ở công trình giữ nguyên bộ công cụ + khoá ký + hành vi; mọi thay đổi cho chợ đi theo -Pkenh=cho.
+#  Đạt khi:
+#   G1  công cụ soát gói (tools/kiem_goi.py) bắt đúng từng điểm chặn trên gói giả, và cho qua gói đạt
+#   G2  cấu hình build: kênh chợ nhắm 36, Python 3.13, khoá ký lấy từ biến môi trường; kênh nội bộ y như 2.21.1
+#   G3  bản chợ bỏ quyền tự chạy khi khởi động + bỏ tối ưu pin (bản kê riêng của bản phát hành) và code không xin các quyền đó; theo dõi nền tự dừng trước hạn 6 giờ
+#   G4  biểu tượng riêng của app (không dùng hình mặc định của Android)
+#   G5  trang chính sách công khai = đúng câu chữ trong app; có nêu quyền vị trí, dịch vụ ngoài, email liên hệ; không lộ gì nhạy cảm
+#   G6  quy trình CI kênh chợ: test xanh mới build gói, soát gói xong mới đưa ra; quy trình nội bộ không bị nới
+#   G7  màn hình bản chợ không tràn dưới thanh trạng thái (Android 15+ ép tràn viền)
+# Chạy: python3 tools/thu_cho.py
+import io, os, re, struct, sys, tempfile, zipfile
+os.environ["CAMLINK_THU_NOI_BO"] = "1"
+T = os.path.dirname(os.path.abspath(__file__)); GOC = os.path.join(T, "..")
+sys.path.insert(0, T); sys.path.insert(0, os.path.join(GOC, "app/src/main/python"))
+hong = []
+def kt(ten, dk, them=""):
+    print(("✓ " if dk else "✖ TRƯỢT: ") + ten + (f"   [{them}]" if them and not dk else ""))
+    if not dk:
+        hong.append(ten)
+def doc(*p):
+    f = os.path.join(GOC, *p)
+    return open(f, encoding="utf-8").read() if os.path.exists(f) else ""
+
+# ================= G1: công cụ soát gói
+try:
+    import kiem_goi as KG
+except ImportError:
+    KG = None
+kt("G1-: có tools/kiem_goi.py", KG is not None)
+def elf(can):      # thư viện ELF64 giả có một đoạn nạp với căn lề cho trước
+    b = bytearray(0x40 + 0x38); b[:5] = b"\x7fELF\x02"
+    struct.pack_into("<Q", b, 0x20, 0x40); struct.pack_into("<HH", b, 0x36, 0x38, 1)
+    struct.pack_into("<I", b, 0x40, 1); struct.pack_into("<Q", b, 0x40 + 0x30, can)
+    return bytes(b)
+def goi(tm, ten, so_lib=16384, so_banh=16384, them=()):
+    f = os.path.join(tm, ten)
+    banh = io.BytesIO()
+    with zipfile.ZipFile(banh, "w") as z2:
+        z2.writestr("PIL/_imaging.so", elf(so_banh))
+    with zipfile.ZipFile(f, "w") as z:
+        z.writestr("base/lib/arm64-v8a/libpython3.13.so", elf(so_lib))
+        z.writestr("base/assets/chaquopy/requirements-arm64-v8a.imy", banh.getvalue())
+        z.writestr("base/dex/classes.dex", b"dex")
+        for t in them:
+            z.writestr(t, b"x")
+    return f
+MF = ('<manifest android:versionCode="134" android:versionName="2.22.0" package="vn.vinalite.camlink">\n<uses-sdk android:minSdkVersion="24" android:targetSdkVersion="{muc}"/>\n'
+      '<uses-permission android:name="android.permission.INTERNET"/>\n{them}<application android:label="CamLink"{dbg}>{nhan}</application></manifest>')
+if KG:
+    with tempfile.TemporaryDirectory() as tm:
+        c, bc = KG.soat(goi(tm, "tot.aab"), MF.format(muc=36, them="", dbg="", nhan=""))
+        kt("G1a: gói đạt (mức 36, thư viện 16 KB, không quyền cấm) → không điểm chặn; báo cáo ghi rõ CHƯA KÝ để biết còn bước ký", c == [] and any("CHƯA KÝ" in x for x in bc), c)
+        c, _ = KG.soat(goi(tm, "a.aab"), MF.format(muc=34, them="", dbg="", nhan=""))
+        kt("G1b: nhắm mức 34 → chặn", len(c) == 1 and "34" in c[0], c)
+        c, _ = KG.soat(goi(tm, "b.aab", so_lib=4096), MF.format(muc=36, them="", dbg="", nhan=""))
+        kt("G1c: thư viện gốc căn lề 4 KB → chặn, nêu tên thư viện", len(c) == 1 and "libpython3.13.so" in c[0], c)
+        c, bc = KG.soat(goi(tm, "c.aab", so_banh=4096), MF.format(muc=36, them="", dbg="", nhan=""))
+        kt("G1d: thư viện 4 KB nằm TRONG gói Python (file zip lồng trong assets) cũng bị bắt — chỗ máy soát của chợ không nhìn tới nhưng máy 16 KB thật sẽ hỏng",
+           len(c) == 1 and "_imaging.so" in c[0] and any("requirements-arm64-v8a.imy" in x for x in bc), c)
+        q = '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>\n<uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>\n'
+        c, _ = KG.soat(goi(tm, "d.aab"), MF.format(muc=36, them=q, dbg="", nhan='<receiver><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter></receiver>'))
+        kt("G1e: còn quyền tự chạy khi khởi động / bỏ tối ưu pin / bộ nhận khởi động → 3 điểm chặn", len(c) == 3, c)
+        c, _ = KG.soat(goi(tm, "e.aab", them=("base/root/camlink.jks",)), MF.format(muc=36, them="", dbg=' android:debuggable="true"', nhan=""))
+        kt("G1f: bật gỡ lỗi hoặc mang theo file khoá ký → chặn", len(c) == 2, c)
+
+# ================= G2: cấu hình build
+g = doc("app", "build.gradle.kts"); st = doc("settings.gradle.kts"); gp = doc("gradle.properties"); goc_g = doc("build.gradle.kts")
+kt("G2a: kênh chợ nhắm + biên dịch mức 36; kênh nội bộ giữ 34", re.search(r"compileSdk = if \(cho\) 36 else 34", g) and re.search(r"targetSdk = if \(cho\) 36 else 34", g))
+kt("G2b: kênh chợ dùng Python 3.13 (đời đạt 16 KB); nội bộ giữ 3.11", re.search(r'version = if \(cho\) "3\.13" else "3\.11"', g))
+kt("G2c: phiên bản bộ công cụ là tham số (-Pagp, -PkotlinV, -Pchaquopy), MẶC ĐỊNH đúng bộ nội bộ 2.21.1 (8.5.2 · 1.9.24 · 15.0.1)",
+   all(x in gp for x in ("agp=8.5.2", "kotlinV=1.9.24", "chaquopy=15.0.1")) and all(x in st for x in ("version agp", "version kotlinV", "version chaquopy"))
+   and not re.search(r'version "\d', goc_g))
+kt("G2d: khoá ký bản chợ lấy từ biến môi trường (CAMLINK_CHO_KHOA…), không ghi mật khẩu vào kho; khoá nội bộ 'chung' vẫn còn cho bản thử",
+   "CAMLINK_CHO_KHOA" in g and "CAMLINK_CHO_MK" in g and 'create("chung")' in g and len(re.findall(r'Password = "', g)) == 2)
+kt("G2e: bản phát hành không dừng vì bộ soát lint (đã có cổng test riêng)", "checkReleaseBuilds = false" in g)
+
+# ================= G3: quyền nền
+mf_ph = doc("app", "src", "release", "AndroidManifest.xml"); td = doc("app", "src", "main", "java", "vn", "vinalite", "camlink", "TheoDoi.kt")
+kt("G3a: bản kê riêng của bản phát hành gỡ RECEIVE_BOOT_COMPLETED, REQUEST_IGNORE_BATTERY_OPTIMIZATIONS và bộ nhận TheoDoiKhoiDong",
+   all(x in mf_ph for x in ("RECEIVE_BOOT_COMPLETED", "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", "TheoDoiKhoiDong")) and mf_ph.count('tools:node="remove"') == 3)
+i = td.find("private fun xinChayNen")
+kt("G3b: bản chợ không mở màn xin bỏ tối ưu pin", i > 0 and re.search(r'BuildConfig\.KENH != "cho"', td[i:i + 900]))
+kt("G3c: bản chợ trên Android 15+ tự dừng theo dõi nền trước hạn 6 giờ của hệ thống và báo cho người dùng (không để hệ thống đóng app)",
+   "GIOI_HAN_NEN_CHO" in td and "mở CamLink để theo dõi tiếp" in td)
+kt("G3d: bản nội bộ giữ nguyên bản kê gốc (vẫn tự chạy lại sau khi khởi động máy)", "RECEIVE_BOOT_COMPLETED" in doc("app", "src", "main", "AndroidManifest.xml"))
+
+# ================= G4: biểu tượng
+mf = doc("app", "src", "main", "AndroidManifest.xml")
+kt("G4: app có biểu tượng riêng (mipmap ic_launcher dạng thích ứng + hình nền/tiền cảnh), không còn dùng hình mặc định của Android làm biểu tượng app",
+   'android:icon="@mipmap/ic_launcher"' in mf and doc("app", "src", "main", "res", "mipmap-anydpi-v26", "ic_launcher.xml") and doc("app", "src", "main", "res", "drawable", "ic_launcher_tien.xml")
+   and doc("app", "src", "main", "res", "mipmap-anydpi-v26", "ic_launcher_round.xml"))
+
+# ================= G5: chính sách công khai
+import camlink_core as K
+cs = K.chinh_sach(); web = doc("web", "chinh-sach.html")
+try:
+    import dung_chinh_sach as DCS
+    kt("G5a: web/chinh-sach.html đúng là bản dựng từ câu chữ trong app (sửa trong app mà quên dựng lại là đỏ)", web and web == DCS.trang())
+except ImportError:
+    kt("G5a: có tools/dung_chinh_sach.py", False)
+kt("G5b: chính sách nêu quyền VỊ TRÍ dùng để làm gì, các dịch vụ ngoài app có gọi (bản đồ, xem địa chỉ IP), và email liên hệ",
+   all(x in cs for x in ("Vị trí", "OpenStreetMap", "địa chỉ IP công khai", "@")))
+kt("G5c: giữ nguyên các cam kết cũ (gửi mẫu chỉ khi đồng ý, không gửi mật khẩu / hình ảnh)", "chỉ khi bạn đồng ý" in cs and "KHÔNG gửi: mật khẩu, hình ảnh camera" in cs)
+kt("G5d: app có đường link chính sách công khai để khai trên chợ", getattr(K, "CHINH_SACH_URL", "").startswith("https://") and K.CHINH_SACH_URL.endswith("/chinh-sach.html"))
+
+# ================= G6: quy trình CI
+ci = doc(".github", "workflows", "cho.yml"); ci_nb = doc(".github", "workflows", "build.yml")
+kt("G6a: quy trình kênh chợ: job gói CẦN job test xanh; build bằng -Pkenh=cho; chạy tools/kiem_goi.py rồi mới đưa gói ra nhánh goi-cho",
+   "needs: test" in ci and "chay_test.py --du" in ci and "-Pkenh=cho" in ci and "bundleRelease" in ci and ci.find("kiem_goi.py") < ci.find("goi-cho") and "kiem_goi.py" in ci)
+kt("G6b: quy trình nội bộ không bị nới: vẫn test → build APK bản thử, và đưa thêm trang chính sách lên web",
+   "needs: test" in ci_nb and "chay_test.py --du" in ci_nb and "assembleDebug" in ci_nb and "chinh-sach.html" in ci_nb)
+
+# ================= G7: tràn viền
+app = doc("app", "src", "main", "java", "vn", "vinalite", "camlink", "CamLinkApp.kt")
+kt("G7: bản chợ trên Android 15+ đệm nội dung khỏi thanh trạng thái / thanh điều hướng / bàn phím cho MỌI màn (một chỗ, theo vòng đời Activity)",
+   "registerActivityLifecycleCallbacks" in app and "setOnApplyWindowInsetsListener" in app and re.search(r'BuildConfig\.KENH == "cho" && Build\.VERSION\.SDK_INT >= 35', app))
+
+print(f"\nKẾT QUẢ: {'ĐẠT' if not hong else 'HỎNG ' + str(len(hong)) + ' mục'} — cấu hình kênh chợ; gói thật do CI dựng và soát, chưa thử trên thiết bị thật")
+sys.exit(1 if hong else 0)

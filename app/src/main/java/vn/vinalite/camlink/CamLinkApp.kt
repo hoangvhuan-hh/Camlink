@@ -32,6 +32,28 @@ class CamLinkApp : Application() {
             } catch (_: Exception) {}
             cu?.uncaughtException(t, e)
         }
+        // 2.22.0 — bản chợ nhắm Android 15+: hệ thống ép mọi màn vẽ tràn dưới thanh trạng thái / thanh điều hướng.
+        // Đệm vùng nội dung của MỌI màn ở một chỗ (theo vòng đời Activity) để không màn nào bị che chữ, kể cả khi bàn phím bật.
+        if (BuildConfig.KENH == "cho" && Build.VERSION.SDK_INT >= 35) registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityCreated(a: Activity, b: android.os.Bundle?) {
+                try {
+                    val nd = a.findViewById<android.view.View>(android.R.id.content)
+                    nd.setOnApplyWindowInsetsListener { v, ins ->
+                        val k = ins.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout() or android.view.WindowInsets.Type.ime())
+                        v.setPadding(k.left, k.top, k.right, k.bottom)
+                        ins
+                    }
+                    val sang = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                    a.window.insetsController?.setSystemBarsAppearance(sang, sang)      // nền sáng → biểu tượng thanh trạng thái màu tối cho dễ đọc
+                } catch (_: Exception) {}
+            }
+            override fun onActivityStarted(a: Activity) {}
+            override fun onActivityResumed(a: Activity) {}
+            override fun onActivityPaused(a: Activity) {}
+            override fun onActivityStopped(a: Activity) {}
+            override fun onActivitySaveInstanceState(a: Activity, b: android.os.Bundle) {}
+            override fun onActivityDestroyed(a: Activity) {}
+        })
         try { Loi.khoiDong(this) } catch (e: Exception) {
             try { File(filesDir, "loi_cuoi.txt").writeText("Khởi động lõi lỗi: $e") } catch (_: Exception) {}
         }

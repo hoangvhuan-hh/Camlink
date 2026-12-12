@@ -90,7 +90,8 @@ object TheoDoi {
     private fun xinChayNen(act: Activity) {
         if (Build.VERSION.SDK_INT >= 33 && act.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             act.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 77)
-        if (Build.VERSION.SDK_INT >= 23) {
+        // 2.22.0: bản trên chợ KHÔNG xin bỏ tối ưu pin (quyền bị hạn chế trên CH Play, bản chợ đã gỡ khỏi bản kê)
+        if (Build.VERSION.SDK_INT >= 23 && BuildConfig.KENH != "cho") {
             val pm = act.getSystemService(Context.POWER_SERVICE) as PowerManager
             if (!pm.isIgnoringBatteryOptimizations(act.packageName)) try {
                 @Suppress("BatteryLife")
@@ -179,6 +180,9 @@ class TheoDoiService : Service() {
     private var khoa: PowerManager.WakeLock? = null
     private val KENH = "theodoi"
     private val KENH_BAO = "theodoi_bao"
+    // 2.22.0 — bản chợ nhắm Android 15+: hệ thống chỉ cho dịch vụ nền kiểu đồng bộ dữ liệu chạy 6 giờ / ngày, quá hạn mà chưa dừng là ĐÓNG app.
+    // → tự dừng ở 5 giờ 30 phút và báo người dùng mở app để chạy tiếp (mở app là hạn được tính lại). Bản nội bộ (nhắm 34) không bị hạn này.
+    private val GIOI_HAN_NEN_CHO = 5 * 3600_000L + 30 * 60_000L
 
     /** Loại mạng điện thoại lúc đo — ghi vào báo cáo để biết lần rớt nào trùng lúc điện thoại đổi mạng. */
     private fun loaiMang(): String = try {
@@ -219,7 +223,18 @@ class TheoDoiService : Service() {
             Loi.khoiDong(this)
             val core = Python.getInstance().getModule("camlink_core")
             val nm = getSystemService(NotificationManager::class.java)
+            val batDau = android.os.SystemClock.elapsedRealtime()
             while (chay) {
+                if (BuildConfig.KENH == "cho" && Build.VERSION.SDK_INT >= 35 && android.os.SystemClock.elapsedRealtime() - batDau > GIOI_HAN_NEN_CHO) {
+                    try {
+                        val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, KENH_BAO) else @Suppress("DEPRECATION") Notification.Builder(this)
+                        val noi = "Android giới hạn thời gian chạy nền mỗi ngày. Kết quả đã đo vẫn được giữ — mở CamLink để theo dõi tiếp."
+                        nm.notify(8, b.setSmallIcon(android.R.drawable.ic_menu_camera).setContentTitle("Theo dõi camera tạm dừng").setContentText(noi)
+                            .setStyle(Notification.BigTextStyle().bigText(noi)).setAutoCancel(true)
+                            .setContentIntent(PendingIntent.getActivity(this, 2, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build())
+                    } catch (_: Exception) {}
+                    break
+                }
                 try {
                     val r = JSONObject(core.callAttr("theodoi_vong", loaiMang()).toString())
                     val bao = r.optJSONArray("bao") ?: JSONArray()

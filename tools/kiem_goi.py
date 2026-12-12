@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+# SOÁT GÓI LÊN CHỢ (2.22.0) — đọc gói .aab kênh chợ + bản kê (manifest dạng chữ do bundletool xuất) rồi nói thẳng gói có nộp CH Play được không.
+#   python3 tools/kiem_goi.py <app-release.aab> <manifest.xml> [báo_cáo.txt]        thoát mã 1 nếu còn điểm chặn
+# Soát: mức Android nhắm tới ≥ 36 · không bật gỡ lỗi · không còn quyền bị Google soát kỹ (tự chạy khi khởi động máy, bỏ tối ưu pin) ·
+#       MỌI thư viện gốc đạt trang nhớ 16 KB — cả thư viện nằm trong các gói Python (assets/chaquopy/*.imy là file zip) ·
+#       gói không mang lõi tải về / khoá ký nội bộ.
+import io, re, struct, sys, zipfile
+
+MUC_TOI_THIEU = 36
+QUYEN_CAM = ("android.permission.RECEIVE_BOOT_COMPLETED", "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
+
+
+def can_le_elf(b):
+    """Căn lề nhỏ nhất của các đoạn nạp (PT_LOAD) trong thư viện ELF 64-bit; None nếu không phải ELF64."""
+    if len(b) < 0x40 or b[:4] != b"\x7fELF" or b[4] != 2:
+        return None
+    phoff = struct.unpack_from("<Q", b, 0x20)[0]
+    phentsize, phnum = struct.unpack_from("<HH", b, 0x36)
+    al = []
+    for k in range(phnum):
+        p = phoff + k * phentsize
+        if p + 0x38 > len(b):
+            break
+        if struct.unpack_from("<I", b, p)[0] == 1:
+            al.append(struct.unpack_from("<Q", b, p + 0x30)[0])
+    return min(al) if al else None
+
+
+def thu_vien_goc(aab):
+    """[(tên, căn lề, nằm_trong)] của mọi file .so trong gói, kể cả trong các file zip lồng bên trong assets/."""
+    ra = []
+    with zipfile.ZipFile(aab) as z:
+        for i in z.infolist():
+            ten = i.filename
+            if ten.endswith(".so"):
+                ra.append((ten, can_le_elf(z.read(i)), ""))
+            elif "/assets/" in "/" + ten and i.file_size > 4:
+                b = z.read(i)
+                if b[:2] == b"PK":
+                    try:
+                        with zipfile.ZipFile(io.BytesIO(b)) as z2:
+                            for j in z2.infolist():
+                                if j.filename.endswith(".so"):
+                                    ra.append((j.filename, can_le_elf(z2.read(j)), ten))
+                    except zipfile.BadZipFile:
+                        pass
+    return ra
+
+
+def soat(aab, manifest_xml):
+    """Trả (danh sách điểm chặn, danh sách dòng báo cáo)."""
+    chan, bc = [], []
+    m = manifest_xml
+    muc = re.search(r'targetSdkVersion="(\d+)"', m)
+    muc = int(muc.group(1)) if muc else 0
+    bc.append(f"mức nhắm tới: {muc}")
+    if muc < MUC_TOI_THIEU:
+        chan.append(f"mức nhắm tới {muc} < {MUC_TOI_THIEU}")
+    if re.search(r'android:debuggable="true"', m):
+        chan.append("gói đang bật gỡ lỗi (debuggable)")
+    quyen = sorted(set(re.findall(r'<uses-permission[^>]*android:name="([^"]+)"', m)))
+    bc.append("quyền: " + ", ".join(q.split(".")[-1] for q in quyen))
+    for q in QUYEN_CAM:
+        if q in quyen:
+            chan.append(f"còn quyền {q.split('.')[-1]}")
+    if "BOOT_COMPLETED" in m:
+        chan.append("còn bộ nhận tự chạy khi khởi động máy")
+    vn = re.search(r'android:versionName="([^"]+)"', m)
+    vc = re.search(r'android:versionCode="(\d+)"', m)
+    bc.append(f"phiên bản: {vn.group(1) if vn else '?'} (mã {vc.group(1) if vc else '?'})")
+    so = thu_vien_goc(aab)
+    xau = [(t, a, o) for t, a, o in so if a is None or a < 16384]
+    bc.append(f"thư viện gốc: {len(so)} · đạt 16 KB: {len(so) - len(xau)} · chưa đạt: {len(xau)}")
+    for t, a, o in xau:
+        bc.append(f"  ✖ {t} (căn lề {a}){' trong ' + o if o else ''}")
+        chan.append(f"thư viện {t.split('/')[-1]} chưa đạt 16 KB")
+    with zipfile.ZipFile(aab) as z:
+        ten = z.namelist()
+        if any(t.endswith(".jks") or t.endswith(".keystore") for t in ten):
+            chan.append("gói mang theo file khoá ký")
+        bc.append(f"cỡ gói: {sum(i.compress_size for i in z.infolist()) / 1e6:.1f} MB · {len(ten)} file")
+        bc.append("chữ ký: " + ("có" if any(t.startswith("META-INF/") and t.endswith((".RSA", ".EC", ".DSA")) for t in ten) else "CHƯA KÝ"))
+    return chan, bc
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 3:
+        print(__doc__ or "cách dùng: kiem_goi.py <aab> <manifest.xml> [báo_cáo.txt]"); sys.exit(2)
+    chan, bc = soat(sys.argv[1], open(sys.argv[2], encoding="utf-8", errors="replace").read())
+    dong = bc + [""] + (["ĐIỂM CHẶN:"] + ["  - " + c for c in chan] if chan else []) + [f"KẾT QUẢ GÓI: {'ĐẠT — không còn điểm chặn kỹ thuật' if not chan else 'CHƯA ĐẠT — ' + str(len(chan)) + ' điểm chặn'}"]
+    print("\n".join(dong))
+    if len(sys.argv) > 3:
+        open(sys.argv[3], "w", encoding="utf-8").write("\n".join(dong) + "\n")
+    sys.exit(1 if chan else 0)

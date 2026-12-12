@@ -573,8 +573,17 @@ def chinh_sach():
             "Muốn xoá mẫu đã gửi: báo mã số mẫu (app hiện lúc gửi) cho VINA LITE, chúng tôi xoá mẫu đó khỏi kho.\n\n"
             "5. Nếu dùng cùng LiteMark\n"
             "Số điểm, số cam và kết quả kiểm tra được đồng bộ với công trình của bạn trên LiteMark theo tài khoản LiteMark của bạn.\n\n"
-            "6. Liên hệ\n"
-            "Công ty TNHH VINA LITE — 59/409C1 Phan Huy Ích, TP.HCM.")
+            "6. Quyền app xin và dịch vụ ngoài app có gọi\n"
+            "Vị trí: dùng TRÊN MÁY để biết bạn đang đứng ở điểm nào của dự án (chọn đúng tên miền cho điểm) và để đọc tên WiFi đang nối; app không gửi vị trí của bạn về CamLink. "
+            "Khi file dự án chỉ có tên chỗ, app nhờ dịch vụ bản đồ có sẵn của điện thoại tra tên chỗ đó ra toạ độ.\n"
+            "Thông báo và chạy nền: chỉ để báo khi camera bạn đang theo dõi bị rớt.\n"
+            "Bản đồ nền lấy từ OpenStreetMap. Để biết địa chỉ IP công khai của đường mạng đang dùng, app hỏi các dịch vụ xem địa chỉ IP công khai "
+            "(api.ipify.org, checkip.amazonaws.com, ifconfig.me); các dịch vụ này chỉ thấy địa chỉ IP của kết nối.\n\n"
+            "7. Liên hệ\n"
+            "Công ty TNHH VINA LITE — 59/409C1 Phan Huy Ích, TP.HCM. Email: admin@litemark.vn")
+
+
+CHINH_SACH_URL = "https://hoangvhuan-hh.github.io/Camlink/chinh-sach.html"      # 2.22.0: link công khai (CH Play bắt buộc), dựng từ đúng câu chữ trên bằng tools/dung_chinh_sach.py
 
 
 def do_cua_tu_xa(host, log=print):

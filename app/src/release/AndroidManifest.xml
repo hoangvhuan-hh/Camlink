@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 2.22.0 — bản kê RIÊNG của bản phát hành (kênh chợ). Gỡ ba thứ CH Play soát kỹ; bản nội bộ (bản thử) vẫn dùng bản kê gốc, không đổi.
+     · tự chạy khi khởi động máy: Android 15+ cấm dịch vụ nền kiểu đồng bộ dữ liệu khởi động theo cách này
+     · xin bỏ tối ưu pin: quyền hạn chế, chỉ một số loại app được dùng -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" tools:node="remove" />
+    <application>
+        <receiver android:name=".TheoDoiKhoiDong" tools:node="remove" />
+    </application>
+</manifest>

@@ -1,0 +1,79 @@
+name: Goi len cho (CH Play)
+# 2.22.0 — dựng gói .aab kênh chợ. Chạy khi đẩy lên nhánh `cho` hoặc bấm chạy tay. KHÔNG đụng tới APK nội bộ (nhánh apk).
+# Thứ tự bắt buộc: bộ test xanh đủ → build gói → tools/kiem_goi.py soát gói → mới đưa gói + báo cáo ra nhánh goi-cho.
+on:
+  push:
+    branches: ['cho']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"      # kênh chợ chạy lõi bằng Python 3.13 → bộ test của kênh này cũng chạy 3.13 (kênh nội bộ: 3.11, xem build.yml)
+      - name: Cai thu vien cho bai thu
+        run: pip install requests openpyxl rsa pillow reportlab==4.2.5 cryptography
+      - name: Test (cong chan)
+        run: |
+          set -o pipefail
+          sudo env "PATH=$PATH" python tools/chay_test.py --du 2>&1 | tee test.log
+  goi:
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      CAMLINK_CHO_KHOA_B64: ${{ secrets.CAMLINK_CHO_KHOA_B64 }}
+      CAMLINK_CHO_MK: ${{ secrets.CAMLINK_CHO_MK }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+      - name: Khoa ky (neu da cai trong Secrets)
+        run: |
+          if [ -n "$CAMLINK_CHO_KHOA_B64" ]; then
+            echo "$CAMLINK_CHO_KHOA_B64" | base64 -d > "$RUNNER_TEMP/cho.jks"
+            echo "CAMLINK_CHO_KHOA=$RUNNER_TEMP/cho.jks" >> "$GITHUB_ENV"
+            echo "co khoa ky"
+          else
+            echo "CHUA co khoa ky trong Secrets -> goi ra o dang CHUA KY"
+          fi
+      - name: Build goi kenh cho
+        run: |
+          set -o pipefail
+          gradle :app:bundleRelease -Pkenh=cho -Pagp=8.13.0 -PkotlinV=2.1.21 -Pchaquopy=17.2.0 --stacktrace --no-daemon 2>&1 | tee build.log
+      - name: Soat goi
+        id: soat
+        run: |
+          set -o pipefail
+          AAB=app/build/outputs/bundle/release/app-release.aab
+          test -f "$AAB" || (tail -80 build.log; exit 1)
+          curl -sSL -o bundletool.jar https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar
+          java -jar bundletool.jar dump manifest --bundle="$AAB" > manifest.xml
+          python tools/kiem_goi.py "$AAB" manifest.xml bao-cao.txt
+      - name: Dua goi + bao cao ra nhanh goi-cho
+        if: always()
+        run: |
+          mkdir -p /tmp/out
+          VER=$(grep -oE 'versionName = "[^"]+"' app/build.gradle.kts | cut -d'"' -f2)
+          AAB=app/build/outputs/bundle/release/app-release.aab
+          # gói chỉ được đưa ra khi bước soát gói ĐẠT; hỏng thì chỉ đưa báo cáo + nhật ký để sửa
+          if [ "${{ steps.soat.outcome }}" = "success" ]; then cp "$AAB" "/tmp/out/CamLink-cho-${VER}.aab"; fi
+          for f in bao-cao.txt manifest.xml; do test -f $f && cp $f /tmp/out/ || true; done
+          tail -150 build.log > /tmp/out/build-cuoi.log 2>/dev/null || true
+          grep -nE "^e: |error:|FAILED|What went wrong|Caused by" build.log | head -60 > /tmp/out/build-loi.log 2>/dev/null || true
+          echo "${GITHUB_SHA} soat=${{ steps.soat.outcome }}" > /tmp/out/version.txt
+          cd /tmp/out && git init -q && git checkout -q -b goi-cho
+          git config user.name "camlink-ci" && git config user.email "ci@users.noreply.github.com"
+          git add . && git commit -qm "Goi cho ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" goi-cho
