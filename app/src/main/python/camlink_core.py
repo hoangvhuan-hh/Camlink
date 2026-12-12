@@ -735,6 +735,191 @@ def cai_tu_xa(ma, stt, host, log=print):
         _KHOA_CAI.release()
 
 
+# ---------- 2.23.0: CÀI TỪ XA ĐI TỪ ĐỊA CHỈ (anh Huan chốt 12/12/2026) — người hỗ trợ chỉ có địa chỉ + user + mật khẩu cam khách gửi, không có dự án.
+# Dò (chỉ đọc) → người dùng xác nhận đúng thiết bị → MỚI nhận mật khẩu → làm → hỏi lưu. Mặc định không lưu: mật khẩu chỉ nằm trong bộ nhớ của phiên.
+_HT = {}
+
+
+def _tx_tim_diem(host, ip):
+    """Địa chỉ này có phải một điểm máy đã biết không (trùng tên miền của điểm, hoặc trùng địa chỉ đã cài từ xa lần trước)."""
+    can = {str(host or "").lower(), str(ip or "")} - {""}
+    for ma, da in _cac_du_an().items():
+        for stt, d in (da.get("diem") or {}).items():
+            biet = {str(d.get("domain") or "").strip().lower(), str(((da.get("cai_tu_xa") or {}).get(stt) or {}).get("host") or "")} - {""}
+            if can & biet:
+                return {"ma": ma, "stt": str(stt), "ten": f"điểm {_so_hien(d, stt)}: {d.get('ten', '')}", "du_an": da.get("ten", ""), "domain": d.get("domain", "")}
+    return None
+
+
+def tx_do(dia_chi, log=print):
+    """Bước 1 — dò cửa ở địa chỉ người dùng nhập/dán (CHỈ ĐỌC, không nhận mật khẩu nào). Trả JSON:
+    {phien, host, ip, co_cua, cau, cam: [{port, nt, nhan}], modem: [...], biet: điểm đã biết | None}."""
+    import secrets
+    import camlink_caixa as X
+    ghi = _cb(log)
+    _HT.clear()
+    host, cong = X.tach_dia_chi(dia_chi)
+    if not host:
+        return json.dumps({"co_cua": False, "cam": [], "cau": "Nhập IP WAN, tên miền, hoặc dán nguyên link của điểm (vd http://113.161.20.5:8081)."}, ensure_ascii=False)
+    ip = X.phan_giai(host)
+    if not ip:
+        return json.dumps({"co_cua": False, "cam": [], "host": host,
+                           "cau": f"Tên miền {host} chưa trỏ về đâu — xin khách IP WAN của điểm (xem trên trang modem) rồi nhập lại."}, ensure_ascii=False)
+    ghi(f"=== Dò cửa ở {host}" + (f" ({ip})" if ip != host else "") + (f" · thêm cổng {cong} trong link" if cong else "") + " — chỉ đọc, chưa gửi mật khẩu nào ===")
+    cua = X.do_cua(ip, ghi, them=(cong,) if cong and cong not in X.CONG_RTSP else ())
+    cam = []
+    for c in cua["cam"]:
+        td = X.tieu_de(ip, c["port"])
+        cam.append({"port": c["port"], "nt": c["nt"], "nhan": f"Cam cổng {c['port']} — {X.TEN_NT.get(c['nt'], c['nt'])}" + (f" — «{td}»" if td else "")})
+    if cam:
+        cau = f"Thấy {len(cam)} cam ở {host}" + ("" if cua["rtsp"] else " · chưa thấy cổng xem hình mở ra ngoài") + ". Kiểm đúng thiết bị của khách rồi mới nhập tài khoản."
+    elif cua["modem"]:
+        cau = (f"Ở {host} chỉ thấy trang quản trị modem (cổng {cua['modem'][0]['port']}), chưa có cổng nào mở tới cam. Bản này chưa cài cam qua cửa modem từ xa — "
+               "cần một người tại chỗ nối WiFi modem bấm 'Cài điểm này' một lần, hoặc mở sẵn một cổng tới trang web của cam rồi dò lại.")
+    else:
+        cau = (f"Từ ngoài không vào được thiết bị nào ở {host}: modem chưa mở cổng nào tới cam (hoặc nhà mạng cấp IP dùng chung / 4G). "
+               "Cần một người tại chỗ nối WiFi modem và bấm 'Cài điểm này' một lần.")
+    phien = secrets.token_hex(6)
+    if cam:
+        _HT.update(phien=phien, host=host, ip=ip, cua=cua, cam=cam)
+    return json.dumps({"phien": phien if cam else "", "host": host, "ip": ip, "co_cua": bool(cam), "cau": cau, "cam": cam, "modem": cua["modem"],
+                       "rtsp": cua["rtsp"], "biet": _tx_tim_diem(host, ip)}, ensure_ascii=False)
+
+
+def tx_ho_tro(phien, cong_json, cam_user, cam_pw, ten_mien, ddns_user, ddns_pw, log=print):
+    """Bước 2 — làm việc trên đúng các cam người dùng đã tick ở phiên dò `phien`. Mật khẩu chỉ gửi tới địa chỉ IP đã dò và đã xác nhận.
+    Không có tên miền → chỉ vào cam + kiểm web/hình, không ghi gì lên cam. Chưa lưu gì xuống máy ngoài nhật ký đã che mật khẩu."""
+    import camlink_caixa as X
+    goc = _cb(log)
+    try:
+        chon = [int(p) for p in json.loads(cong_json or "[]")]
+    except (ValueError, TypeError):
+        chon = []
+    co = {c["port"] for c in _HT.get("cam") or []}
+    if not phien or _HT.get("phien") != phien or not chon or not set(chon) <= co:
+        return json.dumps({"dat": False, "dung": "chua_xac_nhan", "cau": "Chưa xác nhận thiết bị — dò địa chỉ và tick đúng cam cần làm trước khi nhập tài khoản."}, ensure_ascii=False)
+    if not _KHOA_CAI.acquire(blocking=False):
+        try:
+            ten = ten_diem(_DANG_CAI.get("ma"), _DANG_CAI.get("stt"))
+        except Exception:
+            ten = "một điểm khác"
+        return json.dumps({"dat": False, "dung": "ban", "cau": f"Đang cài {ten} — chờ lượt này xong rồi mới làm lượt hỗ trợ."}, ensure_ascii=False)
+    _DANG_CAI.update(ma="", stt="")
+    try:
+        host, ip = _HT["host"], _HT["ip"]
+        dom = X.tach_dia_chi(ten_mien)[0]
+        dong = []
+
+        def ghi(s):
+            dong.append(str(s))
+            goc(s)
+        ghi("Khởi động: hỗ trợ từ xa theo địa chỉ (không qua dự án)")
+        PL = {"ht": {"ten": host, "domain": dom, "u": str(ddns_user or "").strip(), "p": str(ddns_pw or ""), "so": len(chon)}}
+        try:
+            kq = X.cai(PL, "ht", ip, str(cam_user or "admin").strip(), str(cam_pw or ""), ghi, _ngu=X.NGU, khong_ten_mien=True, chon=chon,
+                       _cua=_HT["cua"], nguon="vừa nhập", ten_hien=host)
+        except Exception as e:
+            kq = {"dat": False, "dung": "loi", "cau": f"Lỗi khi hỗ trợ từ xa: {str(e)[:150]}"}
+            ghi("✖ " + kq["cau"])
+        kq.pop("cua", None)
+        try:
+            f = os.path.join(GOC, "ketqua", f"camlink_hotro_{re.sub(r'[^a-z0-9.-]+', '_', host)}_{time.strftime('%H%M')}.txt")
+            os.makedirs(os.path.dirname(f), exist_ok=True)
+            nd = "\n".join(dong)
+            for bi_mat in {str(cam_pw or ""), str(ddns_pw or "")}:
+                if bi_mat and len(bi_mat) >= 4:
+                    nd = nd.replace(bi_mat, "***")
+            with open(f, "w", encoding="utf-8") as fh:
+                fh.write(nd)
+            kq["nhat_ky"] = f
+        except OSError:
+            pass
+        kq["host"] = host
+        _HT.update(kq=kq, chon=chon, cam_user=str(cam_user or "admin").strip(), cam_pw=str(cam_pw or ""), dom=dom,
+                   du=str(ddns_user or "").strip(), dp=str(ddns_pw or ""), da_luu=False)
+        return json.dumps(kq, ensure_ascii=False)
+    finally:
+        _DANG_CAI.clear()
+        _KHOA_CAI.release()
+
+
+def tx_bo():
+    """Người dùng chọn KHÔNG LƯU (mặc định): bỏ phiên — tài khoản cam / DDNS của khách chỉ từng nằm trong bộ nhớ, không còn ở đâu trên máy."""
+    _HT.clear()
+    return ""
+
+
+def tx_ds_luu():
+    """Nơi có thể lưu lượt hỗ trợ: các dự án đang có và điểm của từng dự án (điểm đang mang tên miền khác thì không đưa ra). JSON [{ma, ten, diem: [{stt, nhan}]}]."""
+    dom = str(_HT.get("dom") or (_HT.get("kq") or {}).get("ten_mien_cam") or _HT.get("host") or "").lower()
+    out = []
+    for ma, da in _cac_du_an().items():
+        diem = []
+        for k in sorted(da.get("diem", {}), key=lambda x: int(x) if str(x).isdigit() else 9999):
+            d = da["diem"][k]
+            cu = str(d.get("domain") or "").strip().lower()
+            if not cu or cu == dom:
+                diem.append({"stt": str(k), "nhan": f"Điểm {_so_hien(d, k)}: {d.get('ten', '')}" + (" (chưa có tên miền)" if not cu else " (đúng tên miền này)")})
+        out.append({"ma": ma, "ten": da.get("ten", ma), "diem": diem})
+    return json.dumps(out, ensure_ascii=False)
+
+
+def tx_luu(ma, ten_du_an, stt, ten_diem_moi):
+    """Lưu lượt hỗ trợ vừa xong thành điểm để theo dõi tiếp: ma="" → dự án MỚI tên `ten_du_an`; stt="" → điểm MỚI tên `ten_diem_moi` trong dự án `ma`.
+    Điểm có sẵn đang mang tên miền khác thì từ chối (không ghi đè). Trả JSON {ma, stt, ten} hoặc {loi}."""
+    def loi(c):
+        return json.dumps({"loi": c}, ensure_ascii=False)
+    kq = _HT.get("kq")
+    if not kq or _HT.get("da_luu"):
+        return loi("Không còn lượt hỗ trợ nào để lưu (đã lưu rồi, hoặc đã chọn không lưu).")
+    if not kq.get("cam"):
+        return loi("Lượt vừa rồi chưa vào được cam nào nên không có gì để lưu.")
+    host, ip = _HT["host"], _HT["ip"]
+    dom = _HT.get("dom") or kq.get("ten_mien_cam") or host      # ưu tiên tên miền (IP WAN hay đổi); không có tên miền nào thì dùng chính địa chỉ đã nhập
+    ma, stt = str(ma or "").strip(), str(stt or "").strip()
+    if ma:
+        try:
+            da = _doc_du_an(ma)
+        except (OSError, ValueError):
+            return loi("Không mở được dự án đã chọn.")
+    else:
+        ten = re.sub(r"\s+", " ", str(ten_du_an or "")).strip() or f"Hỗ trợ {host}"
+        goc_ma = ma = _ma(ten)
+        i = 2
+        while os.path.exists(os.path.join(_thu_muc_du_an(), ma + ".json")):
+            ma, i = f"{goc_ma}-{i}", i + 1
+        da = {"ten": ten, "diem": {}, "toa_do": {}, "da_xong": {}, "ho_so": {}}
+    if stt:
+        d = (da.get("diem") or {}).get(stt)
+        if d is None:
+            return loi("Không thấy điểm đã chọn trong dự án.")
+        cu = str(d.get("domain") or "").strip().lower()
+        if cu and cu != dom:
+            return loi(f"Điểm này đang mang tên miền {cu}, khác {dom} của lượt vừa làm — app không ghi đè. Chọn điểm khác hoặc lưu thành điểm mới.")
+    else:
+        so = [int(k) for k in da.get("diem", {}) if str(k).isdigit()]
+        stt = str(max(so) + 1 if so else 1)
+        d = da.setdefault("diem", {}).setdefault(stt, {"ten": re.sub(r"\s+", " ", str(ten_diem_moi or "")).strip() or host, "so": 0, "domain": "", "u": "", "p": ""})
+    d["domain"] = dom
+    if _HT.get("du") and not d.get("u"):
+        d["u"], d["p"] = _HT["du"], _HT.get("dp", "")
+    d["so"] = max(int(d.get("so") or 0), len(kq["cam"]))
+    cd = C.doc_cai_dat()
+    rieng = dict(d.get("rieng") or {})
+    for k, mac in (("cam_user", "admin"), ("cam_pw", "")):
+        if _HT.get(k) and _HT[k] != cd.get(k, mac):
+            rieng[k] = _HT[k]
+    if rieng:
+        d["rieng"] = rieng
+    da.setdefault("cai_tu_xa", {})[stt] = {"host": ip, "cam": kq["cam"]}
+    if kq.get("dat"):
+        da.setdefault("da_xong", {})[stt] = time.strftime("%d/%m/%Y %H:%M") + " (từ xa)"
+    _ghi_du_an(ma, da)
+    _HT.clear()
+    _HT.update(da_luu=True)
+    return json.dumps({"ma": ma, "stt": stt, "ten": f"{da.get('ten', '')} · {d.get('ten', '')}", "dat": bool(kq.get("dat"))}, ensure_ascii=False)
+
+
 def _chay_that(ma, stt, may_ip, gw, log, nguon=""):
     log = _cb(log)
     C.LOG_CB, C.GW = log, gw or None

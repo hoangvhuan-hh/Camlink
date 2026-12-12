@@ -132,7 +132,7 @@ kt("N14: đang cài điểm 1 mà khởi động cài điểm 2 → màn chỉ h
    tra.startswith("BAN|") and len(thay) == 1 and "Cột 1" in thay[0])
 # N15 (2.20.0): "Cài từ xa (có IP WAN)" ở điểm chưa ai mở cổng → màn chỉ hiện MỘT câu nói thật, không hỏi thêm, không hứa cài được.
 # (Đường cài trọn qua cổng đã mở: tools/thu_caixa.py X4.)
-import json as _j
+import json as _j, re
 thay = []
 tra = _j.loads(K.cai_tu_xa(pl, "1", "127.0.9.99", thay.append))
 print("   CÀI TỪ XA Ở ĐIỂM KHÔNG CÓ CỬA →", tra.get("cau"))
@@ -170,4 +170,22 @@ H.ve_pdf = _goc_ve
 _chu = K.thong_ke_cai_chu(); print("   MỤC TỈ LỆ CÀI TRỌN:"); [print("     " + x) for x in _chu.splitlines()]
 kt("N18: chỉ đếm đúng lượt cài bằng app (1 lượt Phú Lý, chưa trọn → 0/1); KHÔNG bịa số cho Tà Lài / Tân Triều (cài tay, chưa cài); có câu nói rõ cài tay không tính",
    "0/1 điểm" in _chu and "tổng 1 lượt" in _chu and "Phu Ly" in _chu and "Tà Lài" not in _chu and "tan trieu" not in _chu.lower() and "không tính" in _chu)
+# N19 (2.23.0): "Cài từ xa" đi từ ĐỊA CHỈ — người hỗ trợ chỉ có địa chỉ khách gửi. Soát màn hình: (a) không bắt có dự án / chọn dự án trước khi nhập địa chỉ;
+# (b) ô mật khẩu chỉ xuất hiện SAU bước xác nhận thiết bị; (c) nút "Chọn điểm trong dự án" chỉ hiện khi máy có dự án; (d) hộp hỏi lưu mặc định là không lưu.
+# (Đi trọn đường trên cam giả: tools/thu_hotro_tuxa.py.)
+_tx = _kt_src[_kt_src.index("    private fun caiTuXa() {"):_kt_src.index("    private fun doTuXa(")]
+_do = _kt_src[_kt_src.index("    private fun doTuXa("):_kt_src.index("    private fun nhapTaiKhoanTuXa(")]
+_kq = _kt_src[_kt_src.index("    private fun ketQuaTuXa("):_kt_src.index("    private fun hoiTenRoiLuu(")]
+print("   MÀN 1 CÀI TỪ XA:", re.findall(r'setTitle\("([^"]+)"', _tx), "· nút:", re.findall(r'set(?:Positive|Neutral|Negative)Button\("([^"]+)"', _tx))
+print("   MÀN XÁC NHẬN:", re.findall(r'setTitle\("([^"$]+)', _do), "· nút:", re.findall(r'set(?:Positive|Neutral|Negative)Button\("([^"]+)"', _do))
+print("   MÀN KẾT QUẢ:", re.findall(r'set(?:Positive|Neutral|Negative)Button\("([^"]+)"', _kq))
+kt("N19a: mở Cài từ xa là ô nhập địa chỉ — không gọi kiểm 'đã có dự án' (sanSang), không hỏi chọn dự án trước", "sanSang()" not in _tx and "danh_sach" not in _tx and "nhập địa chỉ" in _tx)
+kt("N19b: bước dò và bước xác nhận thiết bị không có ô mật khẩu nào; ô mật khẩu chỉ nằm ở bước sau khi bấm 'Đúng — nhập tài khoản'",
+   "PASSWORD" not in _tx and "PASSWORD" not in _do and "Mật khẩu" not in _do and "Đúng — nhập tài khoản" in _do)
+kt("N19c: nút 'Chọn điểm trong dự án' chỉ hiện khi máy có dự án (máy người hỗ trợ trống thì không hiện nút thừa)", 'if (coDuAn) b.setNeutralButton("Chọn điểm trong dự án")' in _tx)
+kt("N19d: hộp kết quả hỏi lưu — nút 'Không lưu' gọi bỏ phiên (tx_bo), nói rõ không lưu thì tài khoản của khách không nằm lại trên máy",
+   'setNegativeButton("Không lưu") { _, _ -> core.callAttr("tx_bo")' in _kq and "không nằm lại trên máy" in _kq)
+_do0 = _j.loads(K.tx_do("127.0.9.99", lambda s: None))
+print("   DÒ ĐỊA CHỈ KHÔNG CÓ CỬA →", _do0.get("cau"))
+kt("N19e: địa chỉ không có cửa → một câu nói thật, không có phiên để đi tiếp tới bước nhập mật khẩu", _do0.get("co_cua") is False and not _do0.get("phien") and "tại chỗ" in _do0.get("cau", ""))
 print(f"\n✓ đi thử như người dùng: {dat}/{dat} đạt")

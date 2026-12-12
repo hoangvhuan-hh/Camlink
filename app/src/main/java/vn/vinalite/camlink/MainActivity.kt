@@ -1435,14 +1435,171 @@ class MainActivity : Activity() {
 
     // 2.18.1 — thu mẫu đầu ghi Hik qua tên miền (chỉ đọc), tài khoản người dùng tự nhập trong app
     // 2.20.0 — cài phần CAM của một điểm từ xa khi modem của điểm đã mở cổng tới cam (có IP WAN). App dò cửa trước, không có cửa thì nói thật.
+    // 2.23.0 — ĐI TỪ ĐỊA CHỈ (anh Huan chốt 12/12/2026): người hỗ trợ chỉ có địa chỉ + user + mật khẩu cam khách gửi, không có dự án của khách.
+    //   nhập/dán địa chỉ → dò (chỉ đọc) → xác nhận đúng thiết bị → mới nhập tài khoản → chạy → hỏi lưu (mặc định KHÔNG lưu). Đường cũ (chọn điểm trong dự án) vẫn còn.
     private fun caiTuXa() {
+        if (ban()) return
+        val o = EditText(this); o.hint = "vd: 113.161.20.5 · abc.ddns.net · http://113.161.20.5:8081"; o.setSingleLine()
+        val khung = LinearLayout(this); khung.setPadding(dp(20), dp(8), dp(20), 0); khung.addView(o, LinearLayout.LayoutParams(-1, -2))
+        val b = AlertDialog.Builder(this).setTitle("Cài từ xa — nhập địa chỉ")
+            .setMessage("Nhập IP WAN, tên miền, hoặc dán nguyên link khách gửi. App dò trước (chỉ đọc) — chưa cần mật khẩu, chưa cần dự án.")
+            .setView(khung).setNegativeButton("Huỷ", null)
+            .setPositiveButton("Dò") { _, _ ->
+                val dc = o.text.toString().trim()
+                if (dc.isEmpty()) { Toast.makeText(this, "Nhập địa chỉ của điểm", Toast.LENGTH_SHORT).show(); return@setPositiveButton }
+                doTuXa(dc)
+            }
+        val coDuAn = try { core.callAttr("co_du_lieu").toBoolean() } catch (e: Exception) { false }
+        if (coDuAn) b.setNeutralButton("Chọn điểm trong dự án") { _, _ -> caiTuXaTheoDiem() }
+        b.show()
+    }
+
+    private fun doTuXa(diaChi: String) {
+        if (ban()) return
+        log.text = ""
+        val cho = AlertDialog.Builder(this).setTitle("⏳ Đang dò $diaChi").setMessage("Chỉ đọc — chưa gửi mật khẩu nào. Khoảng 10–20 giây.").setCancelable(false).show()
+        thread {
+            val j = try { org.json.JSONObject(core.callAttr("tx_do", diaChi, nhatKy).toString()) }
+                    catch (e: Exception) { org.json.JSONObject().put("co_cua", false).put("cau", "Lỗi khi dò: " + (e.message ?: e.toString()).take(160)) }
+            ui.post {
+                try { cho.dismiss() } catch (e: Exception) {}
+                if (isFinishing) return@post
+                val biet = j.optJSONObject("biet")
+                if (!j.optBoolean("co_cua")) {
+                    AlertDialog.Builder(this).setTitle("Chưa có cửa vào").setMessage(j.optString("cau"))
+                        .setPositiveButton("Nhập địa chỉ khác") { _, _ -> caiTuXa() }.setNegativeButton("Đóng", null).show()
+                } else if (biet != null) {
+                    AlertDialog.Builder(this).setTitle("Địa chỉ này là điểm đã có trên máy")
+                        .setMessage("${biet.optString("du_an")}\n${biet.optString("ten")}\n\nCài theo điểm này thì app dùng tên miền và tài khoản đã lưu của điểm.")
+                        .setPositiveButton("Cài theo điểm này") { _, _ ->
+                            core.callAttr("tx_bo")
+                            chayCaiTuXaDiem(biet.optString("ma"), biet.optString("stt"), biet.optString("ten"), j.optString("host"))
+                        }
+                        .setNeutralButton("Làm lượt hỗ trợ riêng") { _, _ -> chonCamTuXa(j) }
+                        .setNegativeButton("Huỷ") { _, _ -> core.callAttr("tx_bo") }.setCancelable(false).show()
+                } else chonCamTuXa(j)
+            }
+        }
+    }
+
+    /** Xác nhận ĐÚNG thiết bị rồi mới tới bước nhập tài khoản — gõ nhầm địa chỉ thì dừng ở đây, chưa có mật khẩu nào rời máy. */
+    private fun chonCamTuXa(j: org.json.JSONObject) {
+        val cam = j.optJSONArray("cam") ?: org.json.JSONArray()
+        val nhan = Array(cam.length()) { cam.getJSONObject(it).optString("nhan") }
+        val tick = BooleanArray(cam.length()) { true }
+        AlertDialog.Builder(this).setTitle("Đúng thiết bị của khách chưa?\n${j.optString("host")}")
+            .setMultiChoiceItems(nhan, tick) { _, i, c -> tick[i] = c }
+            .setPositiveButton("Đúng — nhập tài khoản") { _, _ ->
+                val cong = org.json.JSONArray()
+                for (i in 0 until cam.length()) if (tick[i]) cong.put(cam.getJSONObject(i).optInt("port"))
+                if (cong.length() == 0) { core.callAttr("tx_bo"); Toast.makeText(this, "Chưa tick cam nào — đã dừng", Toast.LENGTH_SHORT).show(); return@setPositiveButton }
+                nhapTaiKhoanTuXa(j.optString("phien"), j.optString("host"), cong.toString())
+            }
+            .setNegativeButton("Không phải") { _, _ -> core.callAttr("tx_bo") }.setCancelable(false).show()
+    }
+
+    private fun nhapTaiKhoanTuXa(phien: String, host: String, cong: String, ghiChu: String = "") {
+        val khung = LinearLayout(this); khung.orientation = LinearLayout.VERTICAL; khung.setPadding(dp(20), dp(8), dp(20), 0)
+        fun o(goiY: String, gt: String = "", mk: Boolean = false): EditText {
+            val e = EditText(this); e.hint = goiY; e.setText(gt); e.setSingleLine()
+            if (mk) e.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            khung.addView(e); return e
+        }
+        val oU = o("User cam", "admin"); val oP = o("Mật khẩu cam", mk = true)
+        val oD = o("Tên miền DDNS (bỏ trống nếu không có)"); val oDu = o("User DDNS (nếu có tên miền)"); val oDp = o("Mật khẩu DDNS (nếu có tên miền)", mk = true)
+        AlertDialog.Builder(this).setTitle("Tài khoản cam — $host")
+            .setMessage((if (ghiChu.isNotEmpty()) "$ghiChu\n\n" else "") + "Không có tên miền thì app chỉ vào cam và kiểm hình, không ghi gì lên cam. App không đổi IP hay cổng của cam.")
+            .setView(khung).setNegativeButton("Huỷ") { _, _ -> core.callAttr("tx_bo") }.setCancelable(false)
+            .setPositiveButton("Chạy") { _, _ ->
+                val u = oU.text.toString().trim(); val p = oP.text.toString()
+                val d = oD.text.toString().trim(); val du = oDu.text.toString().trim(); val dpw = oDp.text.toString()
+                if (p.isEmpty()) { Toast.makeText(this, "Nhập mật khẩu cam", Toast.LENGTH_SHORT).show(); nhapTaiKhoanTuXa(phien, host, cong, ghiChu); return@setPositiveButton }
+                if (ban()) { core.callAttr("tx_bo"); return@setPositiveButton }
+                log.text = ""
+                chayNen("Hỗ trợ từ xa $host", coTomTat = false) {
+                    val tra = core.callAttr("tx_ho_tro", phien, cong, u, p, d, du, dpw, nhatKy)?.toString() ?: "{}"
+                    val j = try { org.json.JSONObject(tra) } catch (e: Exception) { org.json.JSONObject().put("cau", "Không có kết quả — xem Nhật ký lần chạy.") }
+                    ui.postDelayed({ ketQuaTuXa(j, phien, host, cong) }, 400)      // sau dòng trạng thái chung của chayNen
+                    null
+                }
+            }.show()
+    }
+
+    private fun ketQuaTuXa(j: org.json.JSONObject, phien: String, host: String, cong: String) {
+        if (isFinishing) return
+        val dat = j.optBoolean("dat")
+        val dung = j.optString("dung")
+        datTrangThai(if (dat) "✔ ĐẠT — Hỗ trợ từ xa $host" else "⚠ CHƯA XONG — Hỗ trợ từ xa $host", if (dat) XANH else VANG)
+        val vaoDuoc = (j.optJSONArray("cam")?.length() ?: 0) > 0
+        val b = AlertDialog.Builder(this).setTitle(if (dat) "✔ ĐẠT\n$host" else "⚠ CHƯA XONG\n$host").setCancelable(false)
+        if (dung == "sai_pass_cam") {
+            b.setMessage(j.optString("cau") + "\n\nLưu ý: nhập sai nhiều lần cam sẽ tự khoá — hỏi lại khách cho chắc rồi mới thử.")
+                .setPositiveButton("Nhập lại tài khoản") { _, _ -> nhapTaiKhoanTuXa(phien, host, cong) }
+                .setNegativeButton("Dừng") { _, _ -> core.callAttr("tx_bo") }.show()
+            return
+        }
+        if (!vaoDuoc) {
+            core.callAttr("tx_bo")
+            b.setMessage(j.optString("cau")).setPositiveButton("Đóng", null).show()
+            return
+        }
+        b.setMessage(j.optString("cau") + "\n\nLưu điểm này lên máy để theo dõi tiếp (Kiểm tra từ xa, Giám sát)?\nKhông lưu thì tài khoản cam của khách không nằm lại trên máy.")
+            .setNegativeButton("Không lưu") { _, _ -> core.callAttr("tx_bo"); Toast.makeText(this, "Đã xong — không lưu tài khoản của khách", Toast.LENGTH_SHORT).show() }
+            .setPositiveButton("Lưu…") { _, _ -> luuTuXa(host) }.show()
+    }
+
+    private fun hoiTenRoiLuu(tieuDe: String, ma: String, canTenDuAn: Boolean, host: String) {
+        val khung = LinearLayout(this); khung.orientation = LinearLayout.VERTICAL; khung.setPadding(dp(20), dp(8), dp(20), 0)
+        val oDa = EditText(this); oDa.hint = "Tên dự án / tên khách"; oDa.setSingleLine()
+        val oDiem = EditText(this); oDiem.hint = "Tên điểm, vd: Cổng chính"; oDiem.setSingleLine()
+        if (canTenDuAn) khung.addView(oDa)
+        khung.addView(oDiem)
+        AlertDialog.Builder(this).setTitle(tieuDe).setView(khung).setCancelable(false)
+            .setNegativeButton("Quay lại") { _, _ -> luuTuXa(host) }
+            .setPositiveButton("Lưu") { _, _ -> xongLuuTuXa(core.callAttr("tx_luu", ma, oDa.text.toString().trim(), "", oDiem.text.toString().trim()).toString(), host) }.show()
+    }
+
+    private fun xongLuuTuXa(tra: String, host: String) {
+        val r = try { org.json.JSONObject(tra) } catch (e: Exception) { org.json.JSONObject().put("loi", "Không lưu được") }
+        if (r.has("loi")) {
+            AlertDialog.Builder(this).setTitle("Chưa lưu được").setMessage(r.optString("loi")).setCancelable(false)
+                .setPositiveButton("Chọn chỗ khác") { _, _ -> luuTuXa(host) }
+                .setNegativeButton("Không lưu") { _, _ -> core.callAttr("tx_bo") }.show()
+        } else {
+            capNhatTieuDe()
+            AlertDialog.Builder(this).setTitle("Đã lưu").setMessage("${r.optString("ten")}\n\nĐiểm này đã có trong Kiểm tra từ xa và Giám sát.").setPositiveButton("Đóng", null).show()
+        }
+    }
+
+    private fun luuTuXa(host: String) {
+        val ds = try { org.json.JSONArray(core.callAttr("tx_ds_luu").toString()) } catch (e: Exception) { org.json.JSONArray() }
+        val nhan = mutableListOf("➕ Dự án mới")
+        for (i in 0 until ds.length()) nhan.add("📁 " + ds.getJSONObject(i).optString("ten"))
+        AlertDialog.Builder(this).setTitle("Lưu vào đâu?").setCancelable(false)
+            .setItems(nhan.toTypedArray()) { _, i ->
+                if (i == 0) { hoiTenRoiLuu("Dự án mới", "", true, host); return@setItems }
+                val da = ds.getJSONObject(i - 1)
+                val diem = da.optJSONArray("diem") ?: org.json.JSONArray()
+                val nd = mutableListOf("➕ Điểm mới")
+                for (k in 0 until diem.length()) nd.add(diem.getJSONObject(k).optString("nhan"))
+                AlertDialog.Builder(this).setTitle(da.optString("ten")).setCancelable(false)
+                    .setItems(nd.toTypedArray()) { _, k ->
+                        if (k == 0) hoiTenRoiLuu("Điểm mới — " + da.optString("ten"), da.optString("ma"), false, host)
+                        else xongLuuTuXa(core.callAttr("tx_luu", da.optString("ma"), "", diem.getJSONObject(k - 1).optString("stt"), "").toString(), host)
+                    }.setNegativeButton("Quay lại") { _, _ -> luuTuXa(host) }.show()
+            }
+            .setNegativeButton("Không lưu") { _, _ -> core.callAttr("tx_bo") }.show()
+    }
+
+    /** Đường cũ (2.20.0): chọn điểm trong dự án có sẵn rồi nhập IP WAN — giữ nguyên cho thợ đã có dự án. */
+    private fun caiTuXaTheoDiem() {
         if (!sanSang() || ban()) return
         val ds = core.callAttr("danh_sach").asList().map { it.toString() }.toTypedArray()
         AlertDialog.Builder(this).setTitle("Cài từ xa điểm nào?").setItems(ds) { _, i ->
             val k = core.callAttr("khoa_theo_so_thu_tu", i).asList()
             val ma = k[0].toString(); val stt = k[1].toString()
             val ten = core.callAttr("ten_diem", ma, stt).toString()
-            val o = EditText(this); o.hint = "IP WAN của điểm, vd: 113.161.20.5"; o.setSingleLine()
+            val o = EditText(this); o.hint = "IP WAN hoặc tên miền của điểm, vd: 113.161.20.5"; o.setSingleLine()
             val khung = LinearLayout(this); khung.setPadding(dp(20), dp(8), dp(20), 0); khung.addView(o, LinearLayout.LayoutParams(-1, -2))
             AlertDialog.Builder(this).setTitle("Cài từ xa — $ten")
                 .setMessage("Chỉ cài được khi modem của điểm đã mở cổng tới cam. App dò trước (chỉ đọc), có cổng tới cam thì khai báo + nhập tên miền, KHÔNG đổi IP hay cổng của cam.")
@@ -1450,16 +1607,20 @@ class MainActivity : Activity() {
                 .setPositiveButton("Dò và cài") { _, _ ->
                     val host = o.text.toString().trim()
                     if (host.isEmpty()) { Toast.makeText(this, "Nhập IP WAN của điểm", Toast.LENGTH_SHORT).show(); return@setPositiveButton }
-                    if (ban()) return@setPositiveButton
-                    log.text = ""
-                    chayNen("Cài từ xa $ten", coTomTat = true) {
-                        val tra = core.callAttr("cai_tu_xa", ma, stt, host, nhatKy)?.toString() ?: ""
-                        if (tra.startsWith("BAN|")) return@chayNen listOf("LOI", tra.removePrefix("BAN|"))
-                        val j = try { org.json.JSONObject(tra) } catch (e: Exception) { org.json.JSONObject() }
-                        listOf(if (j.optBoolean("dat")) "DAT" else "CHUA", "$ten\n\n" + j.optString("cau").ifEmpty { "Không có kết quả — xem Nhật ký lần chạy." })
-                    }
+                    chayCaiTuXaDiem(ma, stt, ten, host)
                 }.show()
         }.setNegativeButton("Đóng", null).show()
+    }
+
+    private fun chayCaiTuXaDiem(ma: String, stt: String, ten: String, host: String) {
+        if (ban()) return
+        log.text = ""
+        chayNen("Cài từ xa $ten", coTomTat = true) {
+            val tra = core.callAttr("cai_tu_xa", ma, stt, host, nhatKy)?.toString() ?: ""
+            if (tra.startsWith("BAN|")) return@chayNen listOf("LOI", tra.removePrefix("BAN|"))
+            val j = try { org.json.JSONObject(tra) } catch (e: Exception) { org.json.JSONObject() }
+            listOf(if (j.optBoolean("dat")) "DAT" else "CHUA", "$ten\n\n" + j.optString("cau").ifEmpty { "Không có kết quả — xem Nhật ký lần chạy." })
+        }
     }
     private fun thuMauTuXa() {
         val khung = LinearLayout(this); khung.orientation = LinearLayout.VERTICAL; khung.setPadding(dp(20), dp(8), dp(20), 0)
@@ -1726,7 +1887,7 @@ class MainActivity : Activity() {
         them("📜", "Nhật ký lần chạy", "Từng bước app đã làm", khoaKhiChay = false) { xemNhatKy() }
         t.addView(nhan("Cài điểm"))
         them("📍", "Chọn điểm bằng tay", "Khi GPS không nhận đúng điểm") { chonDiem(chiKiemTra = false) }
-        them("🛰", "Cài từ xa (có IP WAN)", "Khi modem của điểm đã mở cổng tới cam") { caiTuXa() }
+        them("🛰", "Cài từ xa (có IP WAN)", "Nhập địa chỉ khách gửi — không cần có dự án") { caiTuXa() }
         them("🏠", "Nhà / xưởng (một địa điểm)", "Có đầu ghi hoặc cam lẻ · app tự cài", khoaKhiChay = false) { startActivity(Intent(this, DiaDiemActivity::class.java)) }
         them("📡", "Thu mẫu thiết bị", "Gặp modem / cam lạ") { thuMau() }
         them("🌐", "Thu mẫu đầu ghi từ xa", "Qua tên miền · chỉ đọc") { thuMauTuXa() }
