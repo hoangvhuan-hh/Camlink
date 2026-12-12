@@ -174,7 +174,7 @@ kt("N18: chỉ đếm đúng lượt cài bằng app (1 lượt Phú Lý, chưa 
 # (b) ô mật khẩu chỉ xuất hiện SAU bước xác nhận thiết bị; (c) nút "Chọn điểm trong dự án" chỉ hiện khi máy có dự án; (d) hộp hỏi lưu mặc định là không lưu.
 # (Đi trọn đường trên cam giả: tools/thu_hotro_tuxa.py.)
 _tx = _kt_src[_kt_src.index("    private fun caiTuXa() {"):_kt_src.index("    private fun doTuXa(")]
-_do = _kt_src[_kt_src.index("    private fun doTuXa("):_kt_src.index("    private fun nhapTaiKhoanTuXa(")]
+_do = _kt_src[_kt_src.index("    private fun doTuXa("):_kt_src.index("    // 2.24.0 — CÀI TỪ XA QUA CỬA MODEM")] + _kt_src[_kt_src.index("    /** Xác nhận ĐÚNG thiết bị rồi mới tới bước nhập tài khoản"):_kt_src.index("    private fun nhapTaiKhoanTuXa(")]
 _kq = _kt_src[_kt_src.index("    private fun ketQuaTuXa("):_kt_src.index("    private fun hoiTenRoiLuu(")]
 print("   MÀN 1 CÀI TỪ XA:", re.findall(r'setTitle\("([^"]+)"', _tx), "· nút:", re.findall(r'set(?:Positive|Neutral|Negative)Button\("([^"]+)"', _tx))
 print("   MÀN XÁC NHẬN:", re.findall(r'setTitle\("([^"$]+)', _do), "· nút:", re.findall(r'set(?:Positive|Neutral|Negative)Button\("([^"]+)"', _do))
@@ -188,4 +188,20 @@ kt("N19d: hộp kết quả hỏi lưu — nút 'Không lưu' gọi bỏ phiên 
 _do0 = _j.loads(K.tx_do("127.0.9.99", lambda s: None))
 print("   DÒ ĐỊA CHỈ KHÔNG CÓ CỬA →", _do0.get("cau"))
 kt("N19e: địa chỉ không có cửa → một câu nói thật, không có phiên để đi tiếp tới bước nhập mật khẩu", _do0.get("co_cua") is False and not _do0.get("phien") and "tại chỗ" in _do0.get("cau", ""))
+# N20 (2.24.0): cài từ xa QUA CỬA MODEM — soát màn hình: (a) địa chỉ nội bộ có tiêu đề riêng, không lẫn với "chưa có cửa"; (b) hộp tài khoản modem chỉ hiện khi app
+# thật sự thấy trang modem mà chưa thấy cam; (c) chưa bấm "Mở cổng" thì không gọi lệnh thêm luật; (d) sai mật khẩu modem không tự thử lại.
+# (Đi trọn đường trên modem giả có bộ NAT thật: tools/thu_tuxa_modem.py.)
+_md = _kt_src[_kt_src.index("    private fun nhapModemTuXa("):_kt_src.index("    /** Xác nhận ĐÚNG thiết bị rồi mới tới bước nhập tài khoản")]
+_do_full = _kt_src[_kt_src.index("    private fun doTuXa("):_kt_src.index("    // 2.24.0 — CÀI TỪ XA QUA CỬA MODEM")]
+print("   MÀN MODEM:", re.findall(r'setTitle\((?:if \([^)]*\) )?"([^"$]+)', _md), "· nút:", re.findall(r'set(?:Positive|Neutral|Negative)Button\("([^"]+)"', _md))
+kt("N20a: nhập địa chỉ nội bộ → hộp có tiêu đề riêng 'Đây là địa chỉ nội bộ' (không dùng chung tiêu đề 'Chưa có cửa vào')", '"Đây là địa chỉ nội bộ"' in _do_full and 'optString("dung") == "noi_bo"' in _do_full)
+kt("N20b: hộp 'Nhập tài khoản modem' chỉ mở khi lõi báo co_modem (thấy trang modem, chưa thấy cam) — điểm đã có cửa tới cam không bị hỏi mật khẩu modem",
+   'if (j.optBoolean("co_modem"))' in _do_full and _do_full.count("nhapModemTuXa(") == 1)
+kt("N20c: lệnh thêm luật (tx_modem_mo) chỉ được gọi trong nút 'Mở cổng' sau khi người dùng tick / nhập IP cam; bước vào modem chỉ đọc",
+   _md.count('"tx_modem_mo"') == 1 and _md.index('"tx_modem_mo"') > _md.index('setPositiveButton("Mở cổng")') and _md.index('"tx_modem_vao"') < _md.index("private fun chonMayTuXa("))
+kt("N20d: sai mật khẩu modem → app không tự thử lại; chỉ thử lại khi người dùng bấm 'Nhập lại tài khoản modem', và có nút 'Dừng'",
+   _md.count('"tx_modem_vao"') == 1 and "Nhập lại tài khoản modem" in _md and 'setNegativeButton("Dừng")' in _md)
+_nb = _j.loads(__import__("subprocess").run([sys.executable, "-c", "import os,sys;os.environ.pop('CAMLINK_THU_NOI_BO',None);sys.path.insert(0,%r);import camlink_core as K;print(K.tx_do('10.10.26.2',None))" % os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/python")], capture_output=True, text=True).stdout.strip().splitlines()[-1])
+print("   NHẬP 10.10.26.2 →", _nb.get("cau"))
+kt("N20e: đúng địa chỉ anh Huan nhập (10.10.26.2) → một câu 'địa chỉ nội bộ' + cách làm tiếp, không có chữ 'modem chưa mở cổng'", _nb.get("dung") == "noi_bo" and "chưa mở cổng" not in _nb.get("cau", ""))
 print(f"\n✓ đi thử như người dùng: {dat}/{dat} đạt")

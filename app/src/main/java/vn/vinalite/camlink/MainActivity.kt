@@ -1465,8 +1465,12 @@ class MainActivity : Activity() {
                 try { cho.dismiss() } catch (e: Exception) {}
                 if (isFinishing) return@post
                 val biet = j.optJSONObject("biet")
-                if (!j.optBoolean("co_cua")) {
-                    AlertDialog.Builder(this).setTitle("Chưa có cửa vào").setMessage(j.optString("cau"))
+                if (j.optBoolean("co_modem")) {      // 2.24.0: chỉ thấy trang modem → vào bằng tài khoản modem, app tự mở cổng tới cam
+                    AlertDialog.Builder(this).setTitle("Thấy modem, chưa thấy cam\n${j.optString("host")}").setMessage(j.optString("cau")).setCancelable(false)
+                        .setPositiveButton("Nhập tài khoản modem") { _, _ -> nhapModemTuXa(j.optString("phien"), j.optString("host")) }
+                        .setNegativeButton("Huỷ") { _, _ -> core.callAttr("tx_bo") }.show()
+                } else if (!j.optBoolean("co_cua")) {
+                    AlertDialog.Builder(this).setTitle(if (j.optString("dung") == "noi_bo") "Đây là địa chỉ nội bộ" else "Chưa có cửa vào").setMessage(j.optString("cau"))
                         .setPositiveButton("Nhập địa chỉ khác") { _, _ -> caiTuXa() }.setNegativeButton("Đóng", null).show()
                 } else if (biet != null) {
                     AlertDialog.Builder(this).setTitle("Địa chỉ này là điểm đã có trên máy")
@@ -1480,6 +1484,73 @@ class MainActivity : Activity() {
                 } else chonCamTuXa(j)
             }
         }
+    }
+
+    // 2.24.0 — CÀI TỪ XA QUA CỬA MODEM: tài khoản modem → app đăng nhập đúng một lần, đọc máy đang nối, mở cổng tới cam, dò lại rồi đi tiếp bước cam.
+    private fun nhapModemTuXa(phien: String, host: String, ghiChu: String = "") {
+        val khung = LinearLayout(this); khung.orientation = LinearLayout.VERTICAL; khung.setPadding(dp(20), dp(8), dp(20), 0)
+        val oU = EditText(this); oU.hint = "User quản trị modem"; oU.setText("admin"); oU.setSingleLine(); khung.addView(oU)
+        val oP = EditText(this); oP.hint = "Mật khẩu quản trị modem (không phải mật khẩu WiFi)"; oP.setSingleLine()
+        oP.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD; khung.addView(oP)
+        AlertDialog.Builder(this).setTitle("Tài khoản modem — $host")
+            .setMessage((if (ghiChu.isNotEmpty()) "$ghiChu\n\n" else "") + "App đăng nhập đúng một lần, chỉ đọc luật mở cổng và máy đang nối. Chưa thêm gì cho tới khi bạn chọn cam.")
+            .setView(khung).setCancelable(false).setNegativeButton("Huỷ") { _, _ -> core.callAttr("tx_bo") }
+            .setPositiveButton("Vào modem") { _, _ ->
+                val u = oU.text.toString().trim(); val p = oP.text.toString()
+                if (p.isEmpty()) { Toast.makeText(this, "Nhập mật khẩu quản trị modem", Toast.LENGTH_SHORT).show(); nhapModemTuXa(phien, host, ghiChu); return@setPositiveButton }
+                val cho = AlertDialog.Builder(this).setTitle("⏳ Đang vào modem $host").setMessage("Đăng nhập một lần, đọc luật mở cổng và máy đang nối…").setCancelable(false).show()
+                thread {
+                    val r = try { org.json.JSONObject(core.callAttr("tx_modem_vao", phien, u, p, nhatKy).toString()) }
+                            catch (e: Exception) { org.json.JSONObject().put("ok", false).put("cau", "Lỗi: " + (e.message ?: e.toString()).take(160)) }
+                    ui.post {
+                        try { cho.dismiss() } catch (e: Exception) {}
+                        if (isFinishing) return@post
+                        if (!r.optBoolean("ok")) {
+                            val b = AlertDialog.Builder(this).setTitle("Chưa vào được modem").setMessage(r.optString("cau")).setCancelable(false)
+                                .setNegativeButton("Dừng") { _, _ -> core.callAttr("tx_bo") }
+                            if (r.optString("dung") == "sai_pass_modem" || r.optString("dung") == "thieu") b.setPositiveButton("Nhập lại tài khoản modem") { _, _ -> nhapModemTuXa(phien, host) }
+                            b.show()
+                        } else chonMayTuXa(phien, host, r)
+                    }
+                }
+            }.show()
+    }
+
+    /** Chọn cam trong danh sách máy modem đọc được (hoặc IP gợi ý), có ô nhập IP cam bằng tay. Chỉ thêm luật sau khi bấm "Mở cổng". */
+    private fun chonMayTuXa(phien: String, host: String, r: org.json.JSONObject) {
+        val may = r.optJSONArray("may") ?: org.json.JSONArray()
+        val nhan = Array(may.length()) { may.getJSONObject(it).optString("nhan") }
+        val tick = BooleanArray(may.length()) { may.getJSONObject(it).optBoolean("tick") }
+        val oIp = EditText(this); oIp.hint = "Hoặc nhập IP cam trong mạng, vd 192.168.1.13"; oIp.setSingleLine()
+        val khung = LinearLayout(this); khung.orientation = LinearLayout.VERTICAL; khung.setPadding(dp(20), dp(4), dp(20), 0); khung.addView(oIp)
+        AlertDialog.Builder(this).setTitle(if (r.optBoolean("doc_duoc_may")) "Máy đang nối modem — tick cam cần mở cổng" else "Modem không cho xem máy đang nối — chọn / nhập IP cam")
+            .setMultiChoiceItems(nhan, tick) { _, i, c -> tick[i] = c }
+            .setView(khung).setCancelable(false)
+            .setNegativeButton("Huỷ") { _, _ -> core.callAttr("tx_bo") }
+            .setPositiveButton("Mở cổng") { _, _ ->
+                val ds = org.json.JSONArray()
+                for (i in 0 until may.length()) if (tick[i]) ds.put(may.getJSONObject(i).optString("ip"))
+                oIp.text.toString().split(",", " ", ";").map { it.trim() }.filter { it.isNotEmpty() }.forEach { ds.put(it) }
+                if (ds.length() == 0) { Toast.makeText(this, "Tick ít nhất một cam hoặc nhập IP cam", Toast.LENGTH_SHORT).show(); chonMayTuXa(phien, host, r); return@setPositiveButton }
+                val cho = AlertDialog.Builder(this).setTitle("⏳ Đang mở cổng trên modem").setMessage("Thêm luật, đọc lại từ modem, rồi dò lại từ ngoài. Khoảng 20–40 giây.").setCancelable(false).show()
+                thread {
+                    val j2 = try { org.json.JSONObject(core.callAttr("tx_modem_mo", phien, ds.toString(), nhatKy).toString()) }
+                             catch (e: Exception) { org.json.JSONObject().put("co_cua", false).put("cau", "Lỗi: " + (e.message ?: e.toString()).take(160)) }
+                    ui.post {
+                        try { cho.dismiss() } catch (e: Exception) {}
+                        if (isFinishing) return@post
+                        if (j2.optBoolean("co_cua")) {
+                            Toast.makeText(this, j2.optString("cau"), Toast.LENGTH_LONG).show()
+                            chonCamTuXa(j2)
+                        } else {
+                            val b = AlertDialog.Builder(this).setTitle("Chưa thấy cam sau khi mở cổng").setMessage(j2.optString("cau")).setCancelable(false)
+                                .setNegativeButton("Dừng") { _, _ -> core.callAttr("tx_bo") }
+                            if (j2.optString("dung") != "ban") b.setPositiveButton("Chọn / nhập IP khác") { _, _ -> chonMayTuXa(phien, host, r) }
+                            b.show()
+                        }
+                    }
+                }
+            }.show()
     }
 
     /** Xác nhận ĐÚNG thiết bị rồi mới tới bước nhập tài khoản — gõ nhầm địa chỉ thì dừng ở đây, chưa có mật khẩu nào rời máy. */

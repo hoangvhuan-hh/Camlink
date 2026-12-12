@@ -438,6 +438,82 @@ def vao_tu_xa(host, port, user, pw, kieu="", cho=10):
     return None, f"port {port} không dẫn tới trang quản trị modem (cửa đã mất, modem mất cấu hình, hoặc nhà mạng chặn)"
 
 
+# ---------- 2.24.0: ĐỌC danh sách máy đang nối modem (để cài từ xa qua cửa modem biết cam nằm ở IP nào). CHỈ ĐỌC.
+# Bcm: trang chuẩn Broadcom dhcpinfo.html / arpview.cmd · Owrt: ubus chuẩn OpenWrt (luci-rpc getDHCPLeases, file /tmp/dhcp.leases).
+# VnptLuci: CHƯA có mẫu thật của lệnh này — thử đọc vài tên lệnh cùng họ với natvirtualserver.json rồi tìm cặp IP + MAC trong câu trả lời;
+# không đọc được thì trả [] và nơi gọi chuyển sang cho người dùng chọn / nhập IP cam. Cả ba: theo tài liệu, CHƯA thử trên modem thật.
+_RE_IP = r"(?<![\d.])((?:10|127|172|192)\.\d{1,3}\.\d{1,3}\.\d{1,3})(?![\d.])"      # 127.x: mạng giả của bộ thử
+_RE_MAC = r"(?<![0-9A-Fa-f:])((?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2})(?![0-9A-Fa-f:])"
+_KHONG_PHAI_TEN = ("hostname", "ipaddr", "macaddr", "expires", "duid", "name", "active", "yes", "complete", "br0", "eth0", "lan", "hours", "minutes", "seconds")
+
+
+def tach_may(van_ban):
+    """Tìm các máy (IP nội bộ + MAC, kèm tên nếu có) trong một trang / câu trả lời bất kỳ của modem. Trả [{"ip", "mac", "ten"}]."""
+    out, da = [], set()
+    t = str(van_ban or "")
+    khoi = re.findall(r"<tr[^>]*>(.*?)</tr>", t, re.S | re.I) or re.split(r"[\n|;]|\}\s*,\s*\{", t)
+    for k in khoi:
+        ip, mac = re.search(_RE_IP, k), re.search(_RE_MAC, k)
+        if not (ip and mac) or ip.group(1) in da:
+            continue
+        o = [re.sub(r"<[^>]+>", "", x).strip() for x in re.findall(r"<td[^>]*>(.*?)</td>", k, re.S | re.I)]
+        if not o:      # không phải bảng: bỏ IP / MAC ra rồi tách chữ còn lại
+            o = re.split(r"[\s,/\"':{}\[\]=|]+", re.sub(_RE_IP, " ", re.sub(_RE_MAC, " ", k)))
+        ten = next((x for x in o if x and 3 <= len(x) <= 40 and re.search(r"[A-Za-z]", x) and not re.search(_RE_MAC, x) and not re.search(_RE_IP, x)
+                    and "lease" not in x.lower() and x.lower() not in _KHONG_PHAI_TEN), "")
+        da.add(ip.group(1))
+        out.append({"ip": ip.group(1), "mac": mac.group(1).upper().replace("-", ":"), "ten": ten})
+    return out
+
+
+def lan_cua(m):
+    """(IP LAN của modem, mặt nạ) nếu modem cho biết — ('', '') nếu không."""
+    try:
+        if isinstance(m, VnptLuci):
+            j = m._bang_nat()
+            return str(j.get("ethIpAddress") or ""), str(j.get("ethSubnetMask") or "")
+    except Exception:
+        pass
+    return "", ""
+
+
+def ds_may(m):
+    """Danh sách máy đang nối modem (chỉ đọc). Không đọc được → []. Không ném lỗi."""
+    van = []
+    try:
+        if isinstance(m, Owrt):
+            ma, d = m._ubus("luci-rpc", "getDHCPLeases")
+            if ma == 0 and isinstance(d, dict) and d.get("dhcp_leases"):
+                return [{"ip": str(x.get("ipaddr", "")), "mac": str(x.get("macaddr", "")).upper(), "ten": str(x.get("hostname") or "")}
+                        for x in d["dhcp_leases"] if x.get("ipaddr")]
+            ma, d = m._ubus("file", "read", {"path": "/tmp/dhcp.leases"})
+            if ma == 0 and isinstance(d, dict):
+                van.append(str(d.get("data") or ""))
+        elif isinstance(m, Bcm):
+            for trang in ("dhcpinfo.html", "arpview.cmd"):
+                try:
+                    van.append(m._lay(trang).text)
+                except requests.RequestException:
+                    pass
+        elif isinstance(m, VnptLuci):
+            for ten in ("dhcpinfo.json", "landevice.json", "arpview.json", "lanhost.json"):
+                try:
+                    _, tho = m.hoi(ten, "action=get")
+                    van.append(str(tho or "").replace("\\", ""))
+                except Exception:
+                    pass
+    except Exception:
+        pass
+    out, da = [], set()
+    lan = lan_cua(m)[0]
+    for v in van:
+        for x in tach_may(v):
+            if x["ip"] not in da and x["ip"] != lan:
+                da.add(x["ip"])
+                out.append(x)
+    return out
+
+
 def dong(m):
     """Đăng xuất nếu modem có khái niệm đăng xuất (modem VNPT chỉ cho một nơi đăng nhập một lúc)."""
     try:

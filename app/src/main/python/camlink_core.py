@@ -765,6 +765,18 @@ def tx_do(dia_chi, log=print):
     if not ip:
         return json.dumps({"co_cua": False, "cam": [], "host": host,
                            "cau": f"Tên miền {host} chưa trỏ về đâu — xin khách IP WAN của điểm (xem trên trang modem) rồi nhập lại."}, ensure_ascii=False)
+    nb = X.loai_noi_bo(ip)
+    if nb:      # 2.24.0 — địa chỉ nội bộ: từ Internet không ai gọi vào được, dò cũng vô ích → nói ngay, không đổ cho modem
+        dau = f"{host} trỏ về {ip} — " if ip != host else f"{ip} "
+        if nb == "dung_chung":
+            cau = (dau + "là địa chỉ nhà mạng cấp dùng chung cho nhiều thuê bao (dải 100.64–100.127), từ Internet không gọi vào được. "
+                   "Nhập tên miền DDNS của điểm hoặc IP công khai (mở trang 'IP của tôi' trên một máy đang dùng mạng của điểm). "
+                   "Nếu trang modem cũng ghi WAN là địa chỉ này thì điểm đang bị nhà mạng cấp IP dùng chung: xin nhà mạng IP công khai mới cài từ xa được.")
+        else:
+            cau = (dau + "là địa chỉ nội bộ (chỉ dùng được trong mạng của điểm), không phải IP WAN nên từ xa không gọi vào được. "
+                   "Nhập tên miền DDNS của điểm hoặc IP công khai (mở trang 'IP của tôi' trên một máy đang dùng mạng của điểm). "
+                   "Đang đứng tại điểm và đã nối WiFi modem thì dùng 'Cài điểm này'.")
+        return json.dumps({"co_cua": False, "cam": [], "host": host, "ip": ip, "dung": "noi_bo", "cau": cau}, ensure_ascii=False)
     ghi(f"=== Dò cửa ở {host}" + (f" ({ip})" if ip != host else "") + (f" · thêm cổng {cong} trong link" if cong else "") + " — chỉ đọc, chưa gửi mật khẩu nào ===")
     cua = X.do_cua(ip, ghi, them=(cong,) if cong and cong not in X.CONG_RTSP else ())
     cam = []
@@ -774,15 +786,20 @@ def tx_do(dia_chi, log=print):
     if cam:
         cau = f"Thấy {len(cam)} cam ở {host}" + ("" if cua["rtsp"] else " · chưa thấy cổng xem hình mở ra ngoài") + ". Kiểm đúng thiết bị của khách rồi mới nhập tài khoản."
     elif cua["modem"]:
-        cau = (f"Ở {host} chỉ thấy trang quản trị modem (cổng {cua['modem'][0]['port']}), chưa có cổng nào mở tới cam. Bản này chưa cài cam qua cửa modem từ xa — "
-               "cần một người tại chỗ nối WiFi modem bấm 'Cài điểm này' một lần, hoặc mở sẵn một cổng tới trang web của cam rồi dò lại.")
+        cau = (f"Ở {host} thấy trang quản trị modem (cổng {cua['modem'][0]['port']}), chưa có cổng nào mở tới cam. "
+               "Nhập tài khoản modem — app sẽ đăng nhập đúng một lần, tự mở cổng tới cam rồi cài tiếp.")
+    elif cua.get("tra_loi"):
+        cau = (f"Modem ở {host} có trả lời nhưng không mở cổng nào ra ngoài: chưa có luật mở cổng tới cam và trang quản trị modem không mở ra Internet. "
+               + (f"(Có cổng {', '.join(map(str, cua['khac']))} mở nhưng app chưa nhận ra là thiết bị gì.) " if cua["khac"] else "")
+               + "Cần một người tại chỗ nối WiFi modem và bấm 'Cài điểm này' một lần, hoặc bật 'quản trị từ xa' trên modem rồi dò lại.")
     else:
-        cau = (f"Từ ngoài không vào được thiết bị nào ở {host}: modem chưa mở cổng nào tới cam (hoặc nhà mạng cấp IP dùng chung / 4G). "
-               "Cần một người tại chỗ nối WiFi modem và bấm 'Cài điểm này' một lần.")
+        cau = (f"Không có gì trả lời ở {host}" + (f" ({ip})" if ip != host else "") + ": địa chỉ sai, điểm đang mất mạng, hoặc nhà mạng cấp IP dùng chung / 4G "
+               "nên từ Internet không gọi vào được. Kiểm lại địa chỉ (ưu tiên tên miền DDNS của điểm); đúng địa chỉ mà vẫn vậy thì cần một người tại chỗ bấm 'Cài điểm này' một lần.")
     phien = secrets.token_hex(6)
-    if cam:
+    co_modem = bool(cua["modem"]) and not cam
+    if cam or co_modem:
         _HT.update(phien=phien, host=host, ip=ip, cua=cua, cam=cam)
-    return json.dumps({"phien": phien if cam else "", "host": host, "ip": ip, "co_cua": bool(cam), "cau": cau, "cam": cam, "modem": cua["modem"],
+    return json.dumps({"phien": phien if (cam or co_modem) else "", "co_modem": co_modem, "host": host, "ip": ip, "co_cua": bool(cam), "cau": cau, "cam": cam, "modem": cua["modem"],
                        "rtsp": cua["rtsp"], "biet": _tx_tim_diem(host, ip)}, ensure_ascii=False)
 
 
@@ -839,6 +856,178 @@ def tx_ho_tro(phien, cong_json, cam_user, cam_pw, ten_mien, ddns_user, ddns_pw, 
                    du=str(ddns_user or "").strip(), dp=str(ddns_pw or ""), da_luu=False)
         return json.dumps(kq, ensure_ascii=False)
     finally:
+        _DANG_CAI.clear()
+        _KHOA_CAI.release()
+
+
+# ---------- 2.24.0: CÀI TỪ XA QUA CỬA MODEM (anh Huan giao 12/12/2026) — điểm chỉ mở trang quản trị modem, người hỗ trợ có tài khoản modem.
+# Đăng nhập đúng MỘT lần mỗi bước (modem VNPT sai 3 lần là khoá) → đọc luật đang có + danh sách máy (chỉ đọc) → người dùng chọn cam →
+# thêm luật web + hình tới cam, ĐỌC LẠI từ modem → dò lại từ ngoài → đi tiếp luồng cam đã có. Không đổi mật khẩu, không đụng cấu hình khác của modem.
+# Modem thật qua WAN: CHƯA thử trên thiết bị thật (modem giả của bộ thử dựng từ mẫu VNPT AX3000 Tà Lài).
+_IP_XUAT_XUONG = ((200, "theo quy ước CamLink"), (13, "Uniview xuất xưởng"), (64, "Hikvision xuất xưởng"), (108, "Dahua xuất xưởng"))
+
+
+def _tx_khoa_ban():
+    """Chiếm khoá một-lượt; bận thì trả câu báo."""
+    if _KHOA_CAI.acquire(blocking=False):
+        _DANG_CAI.update(ma="", stt="")
+        return ""
+    try:
+        ten = ten_diem(_DANG_CAI.get("ma"), _DANG_CAI.get("stt"))
+    except Exception:
+        ten = "một điểm khác"
+    return f"Đang cài {ten} — chờ lượt này xong rồi mới làm lượt hỗ trợ."
+
+
+def tx_modem_vao(phien, modem_user, modem_pw, log=print):
+    """Đăng nhập modem của điểm qua cửa đã dò (đúng 1 lần), đọc luật mở cổng đang có + danh sách máy đang nối (chỉ đọc), rồi đăng xuất.
+    Trả JSON {ok, dung, cau, luat: [[cổng, ip]], may: [{ip, ten, mac, nhan, tick}], doc_duoc_may, lan}."""
+    import camlink_modem as M
+    ghi = _cb(log)
+
+    def tra(**k):
+        return json.dumps(k, ensure_ascii=False)
+    cua_m = ((_HT.get("cua") or {}).get("modem") or [])
+    if not phien or _HT.get("phien") != phien or not cua_m:
+        return tra(ok=False, dung="chua_xac_nhan", cau="Chưa dò địa chỉ hoặc địa chỉ này không có trang modem — dò lại trước khi nhập tài khoản modem.")
+    if not str(modem_pw or ""):
+        return tra(ok=False, dung="thieu", cau="Nhập mật khẩu quản trị modem (không phải mật khẩu WiFi).")
+    ban = _tx_khoa_ban()
+    if ban:
+        return tra(ok=False, dung="ban", cau=ban)
+    m = None
+    try:
+        ip, c = _HT["ip"], cua_m[0]
+        user = str(modem_user or "admin").strip()
+        ghi(f"-- Đăng nhập modem ở {_HT['host']} cổng {c['port']} (đúng một lần)")
+        m, ly = M.vao_tu_xa(ip, c["port"], user, str(modem_pw), c.get("kieu", ""))
+        if m is None:
+            ghi(f"✖ DỪNG · modem không cho vào: {ly}")
+            sai = "user/pass" in ly or "đăng nhập" in ly or "sai" in ly.lower() or "khoá" in ly.lower()
+            return tra(ok=False, dung="sai_pass_modem" if sai else "khong_vao",
+                       cau=f"Modem không cho vào: {ly}. App chưa đổi gì trên modem. " + ("Hỏi lại khách đúng user và mật khẩu QUẢN TRỊ modem rồi mới thử lại — modem VNPT sai 3 lần là tự khoá 3 phút." if sai else ""))
+        luat = [[int(a), str(b)] for a, b in m.luat()]
+        may = M.ds_may(m)
+        lan = M.lan_cua(m)[0]
+        doc_duoc = bool(may)
+        ghi(f"✔ Vào được modem · luật mở cổng đang có: {len(luat)} · " + (f"đọc được {len(may)} máy đang nối" if may else "modem không cho đọc danh sách máy đang nối"))
+        co_luat = {b for _, b in luat}
+        ds = []
+        if may:
+            for x in may:
+                giong = bool(re.search(r"ipc|cam|hik|dahua|dh-|unv|uniview|oryza|nvr|dvr|kbvision|ezviz|imou|tiandy", x.get("ten", ""), re.I))
+                ds.append({"ip": x["ip"], "ten": x.get("ten", ""), "mac": x.get("mac", ""), "tick": giong and x["ip"] not in co_luat,
+                           "nhan": f"{x['ip']} — {x.get('ten') or 'không tên'}" + (" (giống cam)" if giong else "") + (" · đã có luật mở cổng" if x["ip"] in co_luat else "")})
+        elif lan.count(".") == 3:      # không có danh sách: gợi ý theo dải mạng của modem — KHÔNG tick sẵn, người dùng tự chọn / nhập
+            goc3 = lan.rsplit(".", 1)[0]
+            for duoi, ly_do in _IP_XUAT_XUONG:
+                ipg = f"{goc3}.{duoi}"
+                if ipg != lan and ipg not in co_luat:
+                    ds.append({"ip": ipg, "ten": "", "mac": "", "tick": False, "nhan": f"{ipg} — {ly_do}"})
+        _HT.update(modem_user=user, modem_pw=str(modem_pw), lan=lan, luat=luat, may=[x["ip"] for x in ds], doc_duoc_may=doc_duoc)
+        cau = (f"Đã vào modem. Đọc được {len(may)} máy đang nối — tick đúng cam cần mở cổng." if may else
+               "Đã vào modem. Modem này không cho đọc danh sách máy đang nối — chọn một IP gợi ý hoặc nhập IP của cam trong mạng (hỏi người lắp, hoặc xem tem / hộp cam).")
+        return tra(ok=True, cau=cau, luat=luat, may=ds, doc_duoc_may=doc_duoc, lan=lan)
+    except Exception as e:
+        ghi(f"✖ Lỗi khi làm việc với modem: {str(e)[:150]}")
+        return tra(ok=False, dung="loi", cau=f"Lỗi khi làm việc với modem: {str(e)[:150]}. App chưa thêm gì trên modem.")
+    finally:
+        M.dong(m)
+        _DANG_CAI.clear()
+        _KHOA_CAI.release()
+
+
+def tx_modem_mo(phien, ip_json, log=print):
+    """Mở cổng trên modem tới các cam người dùng đã chọn (tối đa 4): mỗi cam một cổng web + một cổng hình, đọc lại từ modem, rồi dò lại từ ngoài.
+    Trả JSON như tx_do (co_cua, cam, cau) kèm luat_them: [{ten, ngoai, ip, trong, doc_lai}]."""
+    import ipaddress
+    import camlink_caixa as X
+    import camlink_modem as M
+    ghi = _cb(log)
+
+    def tra(**k):
+        return json.dumps(k, ensure_ascii=False)
+    if not phien or _HT.get("phien") != phien or not _HT.get("modem_pw"):
+        return tra(co_cua=False, cam=[], dung="chua_xac_nhan", cau="Chưa đăng nhập modem ở phiên này — nhập tài khoản modem trước.")
+    try:
+        ds_ip = [str(x).strip() for x in json.loads(ip_json or "[]")][:4]
+    except (ValueError, TypeError):
+        ds_ip = []
+    lan = _HT.get("lan") or ""
+
+    def hop_le(x):
+        try:
+            a = ipaddress.ip_address(x)
+        except ValueError:
+            return False
+        if x in (lan, _HT.get("ip")) or not (a.is_private or a.is_loopback):
+            return False
+        return (not lan) or x.rsplit(".", 1)[0] == lan.rsplit(".", 1)[0]
+    if not ds_ip or not all(hop_le(x) for x in ds_ip):
+        return tra(co_cua=False, cam=[], dung="ip_sai", cau="IP cam phải là địa chỉ trong mạng của modem"
+                   + (f" (dạng {lan.rsplit('.', 1)[0]}.x, khác {lan})" if lan else "") + " — kiểm lại rồi nhập lại. App chưa thêm gì trên modem.")
+    ban = _tx_khoa_ban()
+    if ban:
+        return tra(co_cua=False, cam=[], dung="ban", cau=ban)
+    m = None
+    try:
+        ip_wan, cua, c = _HT["ip"], _HT["cua"], _HT["cua"]["modem"][0]
+        ghi(f"-- Mở cổng trên modem tới {len(ds_ip)} cam: {', '.join(ds_ip)}")
+        m, ly = M.vao_tu_xa(ip_wan, c["port"], _HT["modem_user"], _HT["modem_pw"], c.get("kieu", ""))
+        if m is None:
+            ghi(f"✖ DỪNG · modem không cho vào lại: {ly}")
+            return tra(co_cua=False, cam=[], dung="khong_vao", cau=f"Modem không cho vào lại: {ly}. App chưa thêm gì trên modem.")
+        co = [(int(a), str(b)) for a, b in m.luat()]
+        ban_cong = {a for a, _ in co} | {x["port"] for x in cua["modem"]} | {x["port"] for x in cua["cam"]} | set(cua["rtsp"]) | set(cua["khac"])
+        them, loi = [], []
+        for n, ipc in enumerate(ds_ip, 1):
+            for loai, ung_vien, trong in (("web", [p for p in X.CONG_WEB if p >= 1024], 80), ("rtsp", list(X.CONG_RTSP), 554)):
+                san = next((a for a, b in co if b == ipc and a in ung_vien), None)
+                ngoai = san or next((p for p in ung_vien if p not in ban_cong), None)
+                ten = f"cam_{n}_{loai}"
+                if ngoai is None:
+                    loi.append(f"hết cổng {loai} trống cho {ipc}")
+                    ghi(f"   ✖ {ten}: không còn cổng ngoài nào trống")
+                    continue
+                ban_cong.add(ngoai)
+                ok, tb = (True, f"modem đã có luật {ngoai} → {ipc}") if san else m.them_nat(ten, ngoai, ipc, trong)
+                doc_lai = any(a == ngoai and b == ipc for a, b in m.luat()) if ok else False
+                ghi(f"   {'✔' if doc_lai else '✖'} {ten}: cổng ngoài {ngoai} → {ipc}:{trong} — {tb}" + (" · đọc lại từ modem: có" if doc_lai else ""))
+                if doc_lai:
+                    them.append({"ten": ten, "ngoai": ngoai, "ip": ipc, "trong": trong, "loai": loai, "doc_lai": True, "co_san": bool(san)})
+                else:
+                    loi.append(f"{ten}: {tb}")
+        M.dong(m)
+        m = None
+        web = [x for x in them if x["loai"] == "web"]
+        if not web:
+            return tra(co_cua=False, cam=[], dung="khong_mo", luat_them=them, cau="Modem không nhận luật mở cổng: " + "; ".join(loi)[:300])
+        ghi("-- Dò lại từ ngoài qua các cổng vừa mở (chỉ đọc)")
+        cua2, cam = cua, []
+        for _ in range(max(1, int(X.CHO_LUAT // 3))):      # luật vừa thêm cần vài giây mới có tác dụng — không kết luận sớm
+            cua2 = X.do_cua(ip_wan, ghi, them=tuple(x["ngoai"] for x in web))
+            if {x["ngoai"] for x in web} <= {x["port"] for x in cua2["cam"]} and {x["ngoai"] for x in them if x["loai"] == "rtsp"} <= set(cua2["rtsp"]):
+                break      # cả cổng web lẫn cổng hình vừa mở đều đã thông (hai luật có thể có tác dụng lệch nhau vài giây)
+            X.NGU(3)
+        for x in cua2["cam"]:
+            w = next((y for y in web if y["ngoai"] == x["port"]), None)
+            cam.append({"port": x["port"], "nt": x["nt"], "nhan": f"Cam cổng {x['port']} — {X.TEN_NT.get(x['nt'], x['nt'])}" + (f" — vừa mở qua modem → {w['ip']}" if w else "")})
+        thieu = [y for y in web if y["ngoai"] not in {x["port"] for x in cua2["cam"]}]
+        _HT.update(cua=cua2, cam=cam, luat_them=(_HT.get("luat_them") or []) + [x for x in them if not x["co_san"]])
+        cau = ""
+        if cam:
+            cau = f"Đã mở cổng trên modem, từ ngoài thấy {len(cam)} cam. Kiểm đúng thiết bị rồi nhập tài khoản cam."
+        if thieu:
+            cau += (" " if cau else "") + "; ".join(f"đã mở cổng {y['ngoai']} → {y['ip']}:80 nhưng không thấy cam trả lời ở đó (luật «{y['ten']}» còn trên modem)" for y in thieu) \
+                   + ". IP này có thể không phải cam, hoặc cam dùng cổng web khác 80 — kiểm lại IP cam."
+        if loi:
+            cau += " Chưa làm được: " + "; ".join(loi)[:200] + "."
+        return tra(phien=phien, host=_HT["host"], ip=ip_wan, co_cua=bool(cam), cam=cam, cau=cau, luat_them=them, rtsp=cua2["rtsp"], modem=cua2["modem"])
+    except Exception as e:
+        ghi(f"✖ Lỗi khi mở cổng trên modem: {str(e)[:150]}")
+        return tra(co_cua=False, cam=[], dung="loi", cau=f"Lỗi khi mở cổng trên modem: {str(e)[:150]}. Xem Nhật ký lần chạy để biết luật nào đã thêm.")
+    finally:
+        M.dong(m)
         _DANG_CAI.clear()
         _KHOA_CAI.release()
 
@@ -906,12 +1095,14 @@ def tx_luu(ma, ten_du_an, stt, ten_diem_moi):
     d["so"] = max(int(d.get("so") or 0), len(kq["cam"]))
     cd = C.doc_cai_dat()
     rieng = dict(d.get("rieng") or {})
-    for k, mac in (("cam_user", "admin"), ("cam_pw", "")):
+    for k, mac in (("cam_user", "admin"), ("cam_pw", ""), ("modem_user", "admin"), ("modem_pw", "")):
         if _HT.get(k) and _HT[k] != cd.get(k, mac):
             rieng[k] = _HT[k]
     if rieng:
         d["rieng"] = rieng
     da.setdefault("cai_tu_xa", {})[stt] = {"host": ip, "cam": kq["cam"]}
+    if _HT.get("luat_them"):      # 2.24.0: các luật app đã mở trên modem của điểm (tên, cổng ngoài → IP:cổng trong) — để sau này biết cái gì do app thêm
+        da["cai_tu_xa"][stt]["luat"] = _HT["luat_them"]
     if kq.get("dat"):
         da.setdefault("da_xong", {})[stt] = time.strftime("%d/%m/%Y %H:%M") + " (từ xa)"
     _ghi_du_an(ma, da)

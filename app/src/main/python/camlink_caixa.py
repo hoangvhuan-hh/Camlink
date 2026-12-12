@@ -26,6 +26,24 @@ TEN_NT = {"oryza": "Oryza", "unv": "Uniview", "isapi": "Hikvision (ISAPI)", "dah
 
 
 NGU = time.sleep      # bài thử thay bằng hàm không chờ
+CHO_LUAT = 12         # giây chờ luật mở cổng vừa thêm trên modem có tác dụng trước khi dò lại
+
+
+def loai_noi_bo(ip):
+    """2.24.0 — địa chỉ này có phải loại từ Internet KHÔNG AI gọi vào được không: "rieng" (10.x / 172.16–31.x / 192.168.x — mạng trong nhà),
+    "dung_chung" (100.64–127.x — nhà mạng cấp chung cho nhiều thuê bao), "may" (127.x, 169.254.x, 0.x), "" = địa chỉ công khai."""
+    import ipaddress, os
+    if os.environ.get("CAMLINK_THU_NOI_BO"):      # bộ thử dựng "Internet" bằng địa chỉ 127.x
+        return ""
+    try:
+        a = ipaddress.ip_address(str(ip))
+    except ValueError:
+        return ""
+    if a in ipaddress.ip_network("100.64.0.0/10"):
+        return "dung_chung"
+    if a.is_loopback or a.is_link_local or a.is_unspecified:
+        return "may"
+    return "rieng" if a.is_private else ""
 
 
 def tach_dia_chi(s):
@@ -97,8 +115,10 @@ def do_cua(host, log=print, them=()):
     them = tuple(int(p) for p in them if p)      # 2.23.0: cổng nằm trong link người dùng dán — dò thêm đúng cổng đó
     cong = sorted(set(CONG_WEB) | set(CONG_RTSP) | set(CONG_MODEM) | set(them))
     with ThreadPoolExecutor(max_workers=8) as ex:
-        mo = [p for p, kq in zip(cong, ex.map(lambda p: T.cham(host, p, 3), cong)) if kq == "mo"]
-    kq = {"cam": [], "modem": [], "rtsp": [p for p in mo if p in CONG_RTSP], "khac": []}
+        tt = list(zip(cong, ex.map(lambda p: T.cham(host, p, 3), cong)))
+    mo = [p for p, kq in tt if kq == "mo"]
+    kq = {"cam": [], "modem": [], "rtsp": [p for p in mo if p in CONG_RTSP], "khac": [],
+          "tra_loi": bool(mo) or any(v == "tu_choi" for _, v in tt)}      # 2.24.0: máy ở địa chỉ này có trả lời (dù đóng cổng) hay im hẳn
     for p in [p for p in mo if p not in CONG_RTSP]:
         nt = C.nen_tang(host, p) if (p in CONG_WEB or p in them) else "khac"
         if nt != "khac":
