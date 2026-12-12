@@ -50,6 +50,7 @@
 #   46 TT06 10/12: modem được nhận ra nhưng từ chối mọi khoá → app xếp "sai mật khẩu", KHÔNG tự thu mẫu; mẫu thu xong chỉ nằm trên máy, không tự gửi . thu_tuthumau.py (T1–T3, G1–G3)
 #   47 2.19.1 tự gửi mẫu khi CHƯA hỏi người dùng, câu báo ghi "về VINA LITE" dễ bị hiểu là thu thập lén . thu_tuthumau.py (Y1–Y4, G2)
 #   48 11/12: mục Hồ sơ hệ thống camera mở rất lâu, không báo gì (vẽ lại PDF mọi dự án mỗi lần mở, ảnh nguyên cỡ gốc → PDF hàng chục MB); các mục tab Thêm chờ theo . thu_hoso_nhanh.py (Q1–Q7), thu_nguoidung.py (N17)
+#   49 12/12: nhà/xưởng — cổng mở thêm ở vòng 2 (cam cắm sau) không được lưu vào phương án → thay modem bấm 'mở lại cổng' thì cam đó mất hình . thu_mr.py (R5b)
 import os, sys, json, shutil, tempfile, time, socket
 os.environ["CAMLINK_THU_NOI_BO"] = "1"
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/python"))

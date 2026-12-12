@@ -7,6 +7,8 @@
 import io, re, struct, sys, zipfile
 
 MUC_TOI_THIEU = 36
+# gói Python lõi cần lúc chạy — bản chợ cài theo danh sách tường minh (--no-deps) nên thiếu một gói là hỏng lúc chạy mà build vẫn xanh
+GOI_PYTHON = ("PIL", "reportlab", "requests", "urllib3", "idna", "charset_normalizer", "certifi", "openpyxl", "et_xmlfile", "rsa", "pyasn1", "chardet")
 QUYEN_CAM = ("android.permission.RECEIVE_BOOT_COMPLETED", "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
 
 
@@ -47,6 +49,22 @@ def thu_vien_goc(aab):
     return ra
 
 
+def goi_python(aab):
+    """Tên các thư mục gói Python cấp trên cùng nằm trong những file zip của assets/chaquopy."""
+    co = set()
+    with zipfile.ZipFile(aab) as z:
+        for i in z.infolist():
+            if "/assets/chaquopy/" in "/" + i.filename and i.file_size > 4:
+                b = z.read(i)
+                if b[:2] == b"PK":
+                    try:
+                        with zipfile.ZipFile(io.BytesIO(b)) as z2:
+                            co |= {n.split("/")[0] for n in z2.namelist() if "/" in n}
+                    except zipfile.BadZipFile:
+                        pass
+    return co
+
+
 def soat(aab, manifest_xml):
     """Trả (danh sách điểm chặn, danh sách dòng báo cáo)."""
     chan, bc = [], []
@@ -74,6 +92,10 @@ def soat(aab, manifest_xml):
     for t, a, o in xau:
         bc.append(f"  ✖ {t} (căn lề {a}){' trong ' + o if o else ''}")
         chan.append(f"thư viện {t.split('/')[-1]} chưa đạt 16 KB")
+    co = goi_python(aab)
+    thieu = [g for g in GOI_PYTHON if g not in co]
+    bc.append(f"gói Python: đủ {len(GOI_PYTHON) - len(thieu)}/{len(GOI_PYTHON)}" + (f" · THIẾU {', '.join(thieu)}" if thieu else ""))
+    chan += [f"thiếu gói Python {g}" for g in thieu]
     with zipfile.ZipFile(aab) as z:
         ten = z.namelist()
         if any(t.endswith(".jks") or t.endswith(".keystore") for t in ten):

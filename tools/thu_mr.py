@@ -142,6 +142,24 @@ kt("R5: không hỏi, không đổi gì trên cam / đầu ghi", not [x for x in
 m3 = Mang(cam, {}, modem_pw="mat-khau-modem-moi"); D._TRINH = m3
 r = json.loads(D.dd_mo_lai_cong(ma_b))
 kt(f"R5: modem mới khác mật khẩu → dừng hỏi mật khẩu modem, chưa mở gì — {r['dung']}", r["dung"] == "modem" and not m3.luat)
+# R5b (2.22.0): cam cắm SAU được vòng 2 tìm ra và mở thêm cổng — các cổng đó phải được lưu vào phương án, không thì thay modem xong cam đó mất hình
+class MangCamSau(Mang):
+    def quet_moi(self, biet, u, mk): return [{"id": "c_sau", "ip": "192.168.1.40", "http": 80, "rtsp": 554, "hang": "hik"}] if "192.168.1.40" not in biet else []
+cam = [{"ip": "192.168.1.30", "pw": "mk_cam"}, {"ip": "192.168.1.40", "pw": "mk_cam"}]
+tb = {"modem": MODEM, "sau_dau_ghi": 0, "dau_ghi": [], "cong_ngoai_dang_dung": [],
+      "cam": [{"id": "c0", "ip": "192.168.1.30", "http": 80, "rtsp": 554, "hang": "hik", "trang_thai": "ok", "tinh": True}]}
+da = D._doc(ma_b); da["tb"], da["tk"] = tb, dict(TK, domain=""); da["pa"] = D.lap_phuong_an(tb, {"so_du_kien": 2}); D._ghi(ma_b, da)
+luat_dau = len(da["pa"]["modem_luat"])
+m = MangCamSau(cam, {}); D._TRINH = m
+r = json.loads(D.dd_cai(ma_b))
+kt(f"R5b: lượt cài tìm ra cam cắm sau ở vòng 2 và mở thêm 2 cổng cho nó — modem có {len(m.luat)} luật (phương án đầu {luat_dau})", len(m.luat) == luat_dau + 2 and r["len_hinh"] == 2)
+luu = D._doc(ma_b)["pa"]["modem_luat"]
+kt(f"R5b: 2 cổng thêm ở vòng 2 được LƯU vào phương án ({len(luu)} luật), không lưu trùng khi cài lại", len(luu) == luat_dau + 2 and len({l["ngoai"] for l in luu}) == len(luu))
+m2 = Mang(cam, {}); D._TRINH = m2
+r = json.loads(D.dd_mo_lai_cong(ma_b))
+kt(f"R5b: thay modem → mở lại ĐỦ cả cổng của cam cắm sau ({r['mo']} cổng), kiểm từ ngoài đạt", r["mo"] == luat_dau + 2 == len(m2.luat) and r["ngoai_ok"] is True)
+D._TRINH = m; json.loads(D.dd_cai(ma_b))
+kt("R5b: cài lại lần nữa không làm phương án phình thêm luật trùng", len(D._doc(ma_b)["pa"]["modem_luat"]) == luat_dau + 2)
 D._TRINH = None
 
 # ---------------- R6: hồ sơ theo kênh

@@ -417,12 +417,19 @@ def cai(tb, pa, tk, drv, log=print, tien_do=None, v2_lan=3, v2_cho=120, ngu=None
                 s = {"tt": "cho", "ip": c["ip"], "ip_moi": f"{mang}.{d}", "kenh": kenh, "hang": c.get("hang", ""), "pw": None, "vong": 2,
                      "http": int(c.get("http") or 80), "can_them": bool(kenh), "rtsp_ngoai": None, "len": False}
                 if che_do == "tung_cam":
-                    cg = _Cong([l["ngoai"] for l in luat])
-                    w = cg.lay(WEB_NGOAI_DAU, range(WEB_NGOAI_DAU + 1, WEB_NGOAI_DAU + 400)); r = cg.lay(None, RTSP_NGOAI_DAU)
-                    s["rtsp_ngoai"] = r
-                    them = [{"ten": f"cam_{c['id']}_web", "ngoai": w, "trong_ip": s["ip_moi"], "trong_cong": s["http"]},
-                            {"ten": f"cam_{c['id']}_rtsp", "ngoai": r, "trong_ip": s["ip_moi"], "trong_cong": int(c.get("rtsp") or 554)}]
-                    luat += them
+                    # 2.22.0: cam này đã được mở cổng ở lượt cài trước (luật lưu trong phương án) → dùng lại đúng cổng + IP đó, không cấp bộ cổng mới
+                    cu = {l["ten"]: l for l in luat if l.get("ten") in (f"cam_{c['id']}_web", f"cam_{c['id']}_rtsp")}
+                    if len(cu) == 2:
+                        them = [cu[f"cam_{c['id']}_web"], cu[f"cam_{c['id']}_rtsp"]]
+                        s["ip_moi"] = them[0]["trong_ip"]; s["rtsp_ngoai"] = them[1]["ngoai"]
+                        dung.add(_duoi(s["ip_moi"]))
+                    else:
+                        cg = _Cong([l["ngoai"] for l in luat])
+                        w = cg.lay(WEB_NGOAI_DAU, range(WEB_NGOAI_DAU + 1, WEB_NGOAI_DAU + 400)); r = cg.lay(None, RTSP_NGOAI_DAU)
+                        s["rtsp_ngoai"] = r
+                        them = [{"ten": f"cam_{c['id']}_web", "ngoai": w, "trong_ip": s["ip_moi"], "trong_cong": s["http"]},
+                                {"ten": f"cam_{c['id']}_rtsp", "ngoai": r, "trong_ip": s["ip_moi"], "trong_cong": int(c.get("rtsp") or 554)}]
+                        luat += them
                     try:
                         drv.modem_mo(m, them, log)
                     except Exception:
@@ -456,6 +463,7 @@ def cai(tb, pa, tk, drv, log=print, tien_do=None, v2_lan=3, v2_cho=120, ngu=None
     kq["len_hinh"] = sau_len + sum(1 for s in S.values() if s["len"])
     kq["chua_duoc"] = {i: s["tt"] for i, s in S.items() if s["tt"] != "ok"}
     kq["thieu"] = max(0, du_kien)
+    kq["luat_them"] = [l for l in luat if l not in pa["modem_luat"]]      # cổng mở thêm ở vòng 2 (cam cắm sau) — dd_cai lưu vào phương án để "mở lại cổng" có đủ
     td(100, "Xong")
     log(f"✔ Xong: {kq['len_hinh']}/{kq['tong']} cam lên hình" + (f" · {len(kq['chua_duoc'])} cam chưa được" if kq["chua_duoc"] else ""))
     return kq
@@ -609,6 +617,8 @@ def dd_cai(ma, may_ip="", gw="", log=None):
     kq = cai(tb, pa, tk, drv, ghi, tien_do=lambda pct, chu="": log(f"TIEN_DO {int(pct)}|{chu}"),
              **({"ngu": _TRINH.ngu, "v2_cho": 0} if _TRINH is not None and hasattr(_TRINH, "ngu") else {}))
     da = _doc(ma)
+    co = {l["ngoai"] for l in da["pa"].get("modem_luat") or []}
+    da["pa"]["modem_luat"] = list(da["pa"].get("modem_luat") or []) + [l for l in kq.pop("luat_them", []) if l["ngoai"] not in co]
     da["kq"], da["nhat_ky"] = kq, nk[-400:]
     da["host_ngoai"] = getattr(drv, "host_ngoai", "") or tk.get("domain", "")
     _ghi(ma, da)

@@ -36,7 +36,7 @@ def elf(can):      # thư viện ELF64 giả có một đoạn nạp với căn 
     struct.pack_into("<Q", b, 0x20, 0x40); struct.pack_into("<HH", b, 0x36, 0x38, 1)
     struct.pack_into("<I", b, 0x40, 1); struct.pack_into("<Q", b, 0x40 + 0x30, can)
     return bytes(b)
-def goi(tm, ten, so_lib=16384, so_banh=16384, them=()):
+def goi(tm, ten, so_lib=16384, so_banh=16384, them=(), thieu_goi=()):
     f = os.path.join(tm, ten)
     banh = io.BytesIO()
     with zipfile.ZipFile(banh, "w") as z2:
@@ -45,6 +45,12 @@ def goi(tm, ten, so_lib=16384, so_banh=16384, them=()):
         z.writestr("base/lib/arm64-v8a/libpython3.13.so", elf(so_lib))
         z.writestr("base/assets/chaquopy/requirements-arm64-v8a.imy", banh.getvalue())
         z.writestr("base/dex/classes.dex", b"dex")
+        chung = io.BytesIO()
+        with zipfile.ZipFile(chung, "w") as z3:
+            for g_ in thieu_goi and [x for x in KG.GOI_PYTHON if x not in thieu_goi] or KG.GOI_PYTHON:
+                if g_ != "PIL":
+                    z3.writestr(g_ + "/__init__.pyc", b"")
+        z.writestr("base/assets/chaquopy/requirements-common.imy", chung.getvalue())
         for t in them:
             z.writestr(t, b"x")
     return f
@@ -66,6 +72,9 @@ if KG:
         kt("G1e: còn quyền tự chạy khi khởi động / bỏ tối ưu pin / bộ nhận khởi động → 3 điểm chặn", len(c) == 3, c)
         c, _ = KG.soat(goi(tm, "e.aab", them=("base/root/camlink.jks",)), MF.format(muc=36, them="", dbg=' android:debuggable="true"', nhan=""))
         kt("G1f: bật gỡ lỗi hoặc mang theo file khoá ký → chặn", len(c) == 2, c)
+        c, _ = KG.soat(goi(tm, "f.aab", thieu_goi=("urllib3", "pyasn1")), MF.format(muc=36, them="", dbg="", nhan=""))
+        kt("G1g: thiếu gói Python mà lõi cần (vd urllib3, pyasn1 — bản chợ cài gói theo danh sách tường minh) → chặn, nêu tên gói; không có thiết bị thật để phát hiện lúc chạy nên phải bắt ở đây",
+           len(c) == 2 and "urllib3" in " ".join(c) and "pyasn1" in " ".join(c), c)
 
 # ================= G2: cấu hình build
 g = doc("app", "build.gradle.kts"); st = doc("settings.gradle.kts"); gp = doc("gradle.properties"); goc_g = doc("build.gradle.kts")
@@ -77,6 +86,22 @@ kt("G2c: phiên bản bộ công cụ là tham số (-Pagp, -PkotlinV, -Pchaquop
 kt("G2d: khoá ký bản chợ lấy từ biến môi trường (CAMLINK_CHO_KHOA…), không ghi mật khẩu vào kho; khoá nội bộ 'chung' vẫn còn cho bản thử",
    "CAMLINK_CHO_KHOA" in g and "CAMLINK_CHO_MK" in g and 'create("chung")' in g and len(re.findall(r'Password = "', g)) == 2)
 kt("G2e: bản phát hành không dừng vì bộ soát lint (đã có cổng test riêng)", "checkReleaseBuilds = false" in g)
+kt("G2f: kênh chợ cài gói Python theo danh sách tường minh, KHÔNG kéo chaquopy-freetype (thư viện vẽ chữ dựng từ 2018, căn lề 4 KB — app không dùng: PDF dùng bộ đọc phông của reportlab); nội bộ cài như cũ",
+   '"--no-deps"' in g and "chaquopy-libjpeg" in g and "chaquopy-freetype" not in re.sub(r"//.*", "", g) and all(f'"{x}"' in g for x in ("urllib3", "idna", "charset_normalizer", "certifi", "et-xmlfile", "pyasn1", "chardet")))
+# lõi phải chạy được khi KHÔNG có phần vẽ chữ của Pillow (bản chợ không mang libfreetype)
+import json as _json, shutil as _sh
+sys.modules["PIL._imagingft"] = None      # chặn hẳn: ai nạp phần vẽ chữ của Pillow là lỗi ngay
+G_ = os.path.join(tempfile.gettempdir(), "camlink_thu", "cho"); _sh.rmtree(G_, True); os.makedirs(G_ + "/ketqua")
+import camlink_core as K, camlink_dt as C, camlink_tuxa as TX, camlink_hoso as H
+from PIL import Image as _Im
+K.khoi_tao(G_); cd_ = C.doc_cai_dat(); cd_.update(cam_user="admin", cam_pw="x"); C.ghi_cai_dat(cd_)
+ma_ = K._ma(K._ten_tu_file("Thu cho.xlsx")); fa_ = os.path.join(G_, "ketqua", "a.jpg"); _Im.new("RGB", (1280, 720), (40, 90, 60)).save(fa_, "JPEG")
+K._ghi_du_an(ma_, {"ten": "Thử chợ", "diem": {"1": {"ten": "Điểm 1", "domain": "a.ddns.net", "u": "u", "p": "p", "so": 1}}, "toa_do": {"1": [11.0, 106.8]}, "da_xong": {"1": "x"}, "ho_so": {}})
+TX.ghi_lich_su(G_, ma_, {"luc": "x", "diem": [{"stt": "1", "ten": "Điểm 1", "muc": "xanh", "tong": "ĐẠT", "cam": [
+    {"so": 1, "http": 8080, "rtsp": 554, "muc": "xanh", "user": "admin", "pass": "x", "anh": fa_, "anh_url": "http://a.ddns.net:8080/a.jpg"}]}]})
+r_ = _json.loads(K.ho_so_mo(ma_))
+kt("G2g: không có phần vẽ chữ của Pillow, hồ sơ PDF (ảnh thu nhỏ + mã QR + chữ tiếng Việt) vẫn lập được", r_.get("tep") and os.path.getsize(r_["tep"]) > 5000 and not r_.get("loi"), r_)
+del sys.modules["PIL._imagingft"]
 
 # ================= G3: quyền nền
 mf_ph = doc("app", "src", "release", "AndroidManifest.xml"); td = doc("app", "src", "main", "java", "vn", "vinalite", "camlink", "TheoDoi.kt")
@@ -86,6 +111,8 @@ i = td.find("private fun xinChayNen")
 kt("G3b: bản chợ không mở màn xin bỏ tối ưu pin", i > 0 and re.search(r'BuildConfig\.KENH != "cho"', td[i:i + 900]))
 kt("G3c: bản chợ trên Android 15+ tự dừng theo dõi nền trước hạn 6 giờ của hệ thống và báo cho người dùng (không để hệ thống đóng app)",
    "GIOI_HAN_NEN_CHO" in td and "mở CamLink để theo dõi tiếp" in td)
+kt("G3e: bản chợ (nhắm 36) tắt kiểu 'vuốt quay lại xem trước' để nút Quay lại vẫn chạy code hiện có (onBackPressed ở Giám sát, Nhà/xưởng…)",
+   'android:enableOnBackInvokedCallback="false"' in mf_ph)
 kt("G3d: bản nội bộ giữ nguyên bản kê gốc (vẫn tự chạy lại sau khi khởi động máy)", "RECEIVE_BOOT_COMPLETED" in doc("app", "src", "main", "AndroidManifest.xml"))
 
 # ================= G4: biểu tượng
@@ -95,7 +122,6 @@ kt("G4: app có biểu tượng riêng (mipmap ic_launcher dạng thích ứng +
    and doc("app", "src", "main", "res", "mipmap-anydpi-v26", "ic_launcher_round.xml"))
 
 # ================= G5: chính sách công khai
-import camlink_core as K
 cs = K.chinh_sach(); web = doc("web", "chinh-sach.html")
 try:
     import dung_chinh_sach as DCS

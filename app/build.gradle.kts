@@ -63,11 +63,19 @@ chaquopy {
     defaultConfig {
         version = if (cho) "3.13" else "3.11"
         pip {
-            install("requests")
-            install("openpyxl")
-            install("rsa")
-            install("pillow")
-            install("reportlab==4.2.5")
+            if (cho) {
+                // Kênh chợ: cài theo danh sách TƯỜNG MINH để không kéo theo thư viện vẽ chữ của Pillow (dựng từ 2018, căn lề 4 KB → không đạt chuẩn 16 KB).
+                // App không dùng nó: chữ trong PDF do reportlab tự đọc phông. Thêm gói mới thì thêm cả gói phụ thuộc vào đây + GOI_PYTHON trong tools/kiem_goi.py.
+                options("--no-deps")
+                listOf("requests", "urllib3", "idna", "charset_normalizer", "certifi", "openpyxl", "et-xmlfile", "rsa", "pyasn1",
+                       "pillow", "chaquopy-libjpeg", "reportlab==4.2.5", "chardet").forEach { install(it) }
+            } else {
+                install("requests")
+                install("openpyxl")
+                install("rsa")
+                install("pillow")
+                install("reportlab==4.2.5")
+            }
         }
     }
 }
