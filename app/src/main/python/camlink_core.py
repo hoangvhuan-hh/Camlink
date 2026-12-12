@@ -2170,6 +2170,8 @@ def qt_xoay_mat_khau(pin, thiet_bi_id, ma, stt, mat_khau_moi, gom_modem=False):
 
 def qt_tao_tai_khoan_xem(pin, thiet_bi_id, ma, stt, user, pw):
     """Tạo tài khoản CHỈ XEM cho khách bằng ONVIF chuẩn (CreateUsers, mức 'User') trên mọi cam của điểm — đa hãng."""
+    if KENH == "cho":      # 2.22.2 — bản trên chợ không tạo tài khoản trên thiết bị của bên khác (anh Huan chốt 12/12/2026)
+        raise PermissionError("Bản CamLink trên chợ không tạo tài khoản trên camera. Hãy tạo tài khoản xem trong trang quản trị của camera.")
     import camlink_quantri as QT
     dom, cong = _qt_diem(ma, stt)
     kq_cam = []

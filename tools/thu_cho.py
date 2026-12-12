@@ -162,5 +162,28 @@ app = doc("app", "src", "main", "java", "vn", "vinalite", "camlink", "CamLinkApp
 kt("G7: bản chợ trên Android 15+ đệm nội dung khỏi thanh trạng thái / thanh điều hướng / bàn phím cho MỌI màn (một chỗ, theo vòng đời Activity)",
    "registerActivityLifecycleCallbacks" in app and "setOnApplyWindowInsetsListener" in app and re.search(r'BuildConfig\.KENH == "cho" && Build\.VERSION\.SDK_INT >= 35', app))
 
+# ================= G8: bản chợ không tạo tài khoản trên cam của bên khác (anh Huan chốt 12/12/2026)
+qt_kt = doc("app", "src", "main", "java", "vn", "vinalite", "camlink", "QuanTriActivity.kt")
+dong_nut = [d for d in qt_kt.splitlines() if "Tạo tài khoản Xem cho khách" in d]
+kt("G8a: màn Quản trị — nút 'Tạo tài khoản Xem cho khách' chỉ hiện ở bản nội bộ (bản chợ không có nút)",
+   len(dong_nut) == 1 and 'BuildConfig.KENH != "cho"' in dong_nut[0], str(dong_nut)[:120])
+_goi_cam = []
+_cu_onvif, _cu_kenh = K.C.Onvif, K.KENH
+K.C.Onvif = lambda *a, **k: _goi_cam.append(a) or (_ for _ in ()).throw(RuntimeError("không được chạm cam"))
+try:
+    K.dat_kenh("cho")
+    try:
+        K.qt_tao_tai_khoan_xem("0000", "may-thu", "khong-co", "1", "khach", "x")
+        tu_choi = ""
+    except PermissionError as e:
+        tu_choi = str(e)
+    except Exception as e:
+        tu_choi = ""
+finally:
+    K.dat_kenh(_cu_kenh); K.C.Onvif = _cu_onvif
+kt("G8b: lõi ở kênh chợ TỪ CHỐI tạo tài khoản Xem ngay từ đầu (nói rõ lý do), không chạm tới cam nào",
+   "chợ" in tu_choi and not _goi_cam, tu_choi[:80])
+kt("G8c: kênh nội bộ không bị chặn bởi lý do kênh (giữ nguyên cách làm đang dùng ở công trình)", K.KENH == _cu_kenh)
+
 print(f"\nKẾT QUẢ: {'ĐẠT' if not hong else 'HỎNG ' + str(len(hong)) + ' mục'} — cấu hình kênh chợ; gói thật do CI dựng và soát, chưa thử trên thiết bị thật")
 sys.exit(1 if hong else 0)

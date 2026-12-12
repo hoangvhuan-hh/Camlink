@@ -144,7 +144,7 @@ class QuanTriActivity : Activity() {
         nut("🔄 Xoay mật khẩu (không đụng tài khoản Xem)") { chonDuAn { ma -> chonDiem(ma) { stt ->
             hoi("Mật khẩu admin MỚI", "mật khẩu mới", false) { mk -> try {
                 val tb = core.callAttr("qt_xoay_mat_khau", pin, may(), ma, stt, mk, false).toString(); bao(tb) } catch (e: Exception) { bao(loi(e)) } } } } }
-        nut("➕ Tạo tài khoản Xem cho khách") { chonDuAn { ma -> chonDiem(ma) { stt ->
+        if (BuildConfig.KENH != "cho") nut("➕ Tạo tài khoản Xem cho khách") { chonDuAn { ma -> chonDiem(ma) { stt ->
             hoi("Tên tài khoản Xem", "vd khach", false) { u -> hoi("Mật khẩu Xem", "mật khẩu", false) { p -> try {
                 val tb = core.callAttr("qt_tao_tai_khoan_xem", pin, may(), ma, stt, u, p).toString(); bao(tb) } catch (e: Exception) { bao(loi(e)) } } } } } }
         nut("🧹 Gỡ tài khoản \"chỉ xem\" khỏi cam") { chonDuAn { ma -> goTaiKhoanXem(ma) } }
