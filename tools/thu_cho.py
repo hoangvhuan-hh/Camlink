@@ -70,6 +70,9 @@ if KG:
         q = '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>\n<uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>\n'
         c, _ = KG.soat(goi(tm, "d.aab"), MF.format(muc=36, them=q, dbg="", nhan='<receiver><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter></receiver>'))
         kt("G1e: còn quyền tự chạy khi khởi động / bỏ tối ưu pin / bộ nhận khởi động → 3 điểm chặn", len(c) == 3, c)
+        q2 = '<uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>\n<uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>\n'
+        c, _ = KG.soat(goi(tm, "d2.aab"), MF.format(muc=36, them=q2, dbg="", nhan='<service android:foregroundServiceType="dataSync"/>'))
+        kt("G1h: còn quyền / loại dịch vụ chạy nền kiểu foreground service → chặn (3 điểm)", len(c) == 3, c)
         c, _ = KG.soat(goi(tm, "e.aab", them=("base/root/camlink.jks",)), MF.format(muc=36, them="", dbg=' android:debuggable="true"', nhan=""))
         kt("G1f: bật gỡ lỗi hoặc mang theo file khoá ký → chặn", len(c) == 2, c)
         c, _ = KG.soat(goi(tm, "f.aab", thieu_goi=("urllib3", "pyasn1")), MF.format(muc=36, them="", dbg="", nhan=""))
@@ -106,11 +109,14 @@ del sys.modules["PIL._imagingft"]
 # ================= G3: quyền nền
 mf_ph = doc("app", "src", "release", "AndroidManifest.xml"); td = doc("app", "src", "main", "java", "vn", "vinalite", "camlink", "TheoDoi.kt")
 kt("G3a: bản kê riêng của bản phát hành gỡ RECEIVE_BOOT_COMPLETED, REQUEST_IGNORE_BATTERY_OPTIMIZATIONS và bộ nhận TheoDoiKhoiDong",
-   all(x in mf_ph for x in ("RECEIVE_BOOT_COMPLETED", "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", "TheoDoiKhoiDong")) and mf_ph.count('tools:node="remove"') == 3)
+   all(x in mf_ph for x in ("RECEIVE_BOOT_COMPLETED", "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", "TheoDoiKhoiDong")) and mf_ph.count('tools:node="remove"') == 5)
 i = td.find("private fun xinChayNen")
 kt("G3b: bản chợ không mở màn xin bỏ tối ưu pin", i > 0 and re.search(r'BuildConfig\.KENH != "cho"', td[i:i + 900]))
-kt("G3c: bản chợ trên Android 15+ tự dừng theo dõi nền trước hạn 6 giờ của hệ thống và báo cho người dùng (không để hệ thống đóng app)",
-   "GIOI_HAN_NEN_CHO" in td and "mở CamLink để theo dõi tiếp" in td)
+kt("G3c: bản chợ KHÔNG dùng dịch vụ chạy nền kiểu 'foreground service' (chợ đòi tờ khai + video cho từng loại, hay bị từ chối): bản kê gỡ 2 quyền FOREGROUND_SERVICE*, "
+   "gỡ loại dịch vụ; code bản chợ khởi động dịch vụ thường và không gọi startForeground",
+   mf_ph.count("FOREGROUND_SERVICE") == 2 and 'tools:remove="android:foregroundServiceType"' in mf_ph
+   and len(re.findall(r'BuildConfig\.KENH == "cho"\) \w+\.startService\(i\)', td)) == 2 and re.search(r'if \(BuildConfig\.KENH != "cho"\) \{[^}]*startForeground\(9', td, re.S))
+kt("G3f: bật theo dõi trên bản chợ thì nói thật: chỉ theo dõi khi CamLink đang mở", "theo dõi khi CamLink đang mở" in td)
 kt("G3e: bản chợ (nhắm 36) tắt kiểu 'vuốt quay lại xem trước' để nút Quay lại vẫn chạy code hiện có (onBackPressed ở Giám sát, Nhà/xưởng…)",
    'android:enableOnBackInvokedCallback="false"' in mf_ph)
 kt("G3d: bản nội bộ giữ nguyên bản kê gốc (vẫn tự chạy lại sau khi khởi động máy)", "RECEIVE_BOOT_COMPLETED" in doc("app", "src", "main", "AndroidManifest.xml"))

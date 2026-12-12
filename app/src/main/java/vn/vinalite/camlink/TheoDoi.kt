@@ -77,9 +77,11 @@ object TheoDoi {
         try {
             core().callAttr("theodoi_bat_diem", ma, p.toString(), phut, tenDuAn)
             val i = Intent(act, TheoDoiService::class.java)
-            if (Build.VERSION.SDK_INT >= 26) act.startForegroundService(i) else act.startService(i)
+            // 2.22.0: bản chợ không dùng dịch vụ kiểu foreground service → chạy dịch vụ thường, theo dõi khi app đang mở
+            if (BuildConfig.KENH == "cho") act.startService(i) else if (Build.VERSION.SDK_INT >= 26) act.startForegroundService(i) else act.startService(i)
             val gio = (phut / 60).let { if (it % 1.0 == 0.0) it.toInt().toString() else "%.1f".format(it) }
-            Toast.makeText(act, "Đã bật theo dõi điểm ${p.optString("stt")} (mọi cam) trong $gio giờ. Rớt quá 5 phút app báo ngay. Để điện thoại có mạng, nên cắm sạc.", Toast.LENGTH_LONG).show()
+            Toast.makeText(act, "Đã bật theo dõi điểm ${p.optString("stt")} (mọi cam) trong $gio giờ. Rớt quá 5 phút app báo ngay. " +
+                (if (BuildConfig.KENH == "cho") "Bản này theo dõi khi CamLink đang mở — giữ app mở, cắm sạc." else "Để điện thoại có mạng, nên cắm sạc."), Toast.LENGTH_LONG).show()
         } catch (e: Exception) {
             Toast.makeText(act, "Không bật được: ${e.message?.substringAfterLast("Error: ")?.take(120)}", Toast.LENGTH_LONG).show(); return
         }
@@ -133,7 +135,7 @@ object TheoDoi {
                 val d = ds()
                 if ((0 until d.length()).any { d.getJSONObject(it).optString("trang_thai") == "dang" }) {
                     val i = Intent(ctx, TheoDoiService::class.java)
-                    if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
+                    if (BuildConfig.KENH == "cho") ctx.startService(i) else if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
                 }
             } catch (_: Exception) {}
         }
@@ -180,9 +182,6 @@ class TheoDoiService : Service() {
     private var khoa: PowerManager.WakeLock? = null
     private val KENH = "theodoi"
     private val KENH_BAO = "theodoi_bao"
-    // 2.22.0 — bản chợ nhắm Android 15+: hệ thống chỉ cho dịch vụ nền kiểu đồng bộ dữ liệu chạy 6 giờ / ngày, quá hạn mà chưa dừng là ĐÓNG app.
-    // → tự dừng ở 5 giờ 30 phút và báo người dùng mở app để chạy tiếp (mở app là hạn được tính lại). Bản nội bộ (nhắm 34) không bị hạn này.
-    private val GIOI_HAN_NEN_CHO = 5 * 3600_000L + 30 * 60_000L
 
     /** Loại mạng điện thoại lúc đo — ghi vào báo cáo để biết lần rớt nào trùng lúc điện thoại đổi mạng. */
     private fun loaiMang(): String = try {
@@ -214,7 +213,9 @@ class TheoDoiService : Service() {
         // Android tự khởi động lại dịch vụ khi app nằm nền có thể không cho chạy foreground → không được làm đổ app, chỉ dừng dịch vụ
         try {
             val n = thongBao("Đang bắt đầu…")
-            if (Build.VERSION.SDK_INT >= 29) startForeground(9, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else startForeground(9, n)
+            if (BuildConfig.KENH != "cho") {
+                if (Build.VERSION.SDK_INT >= 29) startForeground(9, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else startForeground(9, n)
+            }
         } catch (_: Exception) { stopSelf(); return START_NOT_STICKY }
         if (chay) return START_STICKY
         chay = true
@@ -223,18 +224,7 @@ class TheoDoiService : Service() {
             Loi.khoiDong(this)
             val core = Python.getInstance().getModule("camlink_core")
             val nm = getSystemService(NotificationManager::class.java)
-            val batDau = android.os.SystemClock.elapsedRealtime()
             while (chay) {
-                if (BuildConfig.KENH == "cho" && Build.VERSION.SDK_INT >= 35 && android.os.SystemClock.elapsedRealtime() - batDau > GIOI_HAN_NEN_CHO) {
-                    try {
-                        val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, KENH_BAO) else @Suppress("DEPRECATION") Notification.Builder(this)
-                        val noi = "Android giới hạn thời gian chạy nền mỗi ngày. Kết quả đã đo vẫn được giữ — mở CamLink để theo dõi tiếp."
-                        nm.notify(8, b.setSmallIcon(android.R.drawable.ic_menu_camera).setContentTitle("Theo dõi camera tạm dừng").setContentText(noi)
-                            .setStyle(Notification.BigTextStyle().bigText(noi)).setAutoCancel(true)
-                            .setContentIntent(PendingIntent.getActivity(this, 2, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build())
-                    } catch (_: Exception) {}
-                    break
-                }
                 try {
                     val r = JSONObject(core.callAttr("theodoi_vong", loaiMang()).toString())
                     val bao = r.optJSONArray("bao") ?: JSONArray()
