@@ -166,4 +166,8 @@ kt("N17c: bấm dòng Phú Lý → lập đúng 1 hồ sơ (Phú Lý), xong có 
 _kt_src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/java/vn/vinalite/camlink/MainActivity.kt"), encoding="utf-8").read()
 kt("N17d: câu chữ trên màn hình đúng như bài thử in ra", all(x in _kt_src for x in ("chưa lập — bấm để lập", "bản cũ — bấm để cập nhật", "Đang lập hồ sơ · ")))
 H.ve_pdf = _goc_ve
+# N18 (2.22.1): mục "Tỉ lệ cài trọn" — phía trên bài này đã bấm cài đúng MỘT lượt (Phú Lý, lượt đó không trọn). Tà Lài / các điểm khác là cài tay hoặc cài từ bản cũ.
+_chu = K.thong_ke_cai_chu(); print("   MỤC TỈ LỆ CÀI TRỌN:"); [print("     " + x) for x in _chu.splitlines()]
+kt("N18: chỉ đếm đúng lượt cài bằng app (1 lượt Phú Lý, chưa trọn → 0/1); KHÔNG bịa số cho Tà Lài / Tân Triều (cài tay, chưa cài); có câu nói rõ cài tay không tính",
+   "0/1 điểm" in _chu and "tổng 1 lượt" in _chu and "Phu Ly" in _chu and "Tà Lài" not in _chu and "tan trieu" not in _chu.lower() and "không tính" in _chu)
 print(f"\n✓ đi thử như người dùng: {dat}/{dat} đạt")

@@ -235,7 +235,7 @@ class DiaDiemActivity : Activity() {
             if (r.startsWith("LOI:") || !f.exists()) { Toast.makeText(this, "Chưa lập được hồ sơ: " + r.removePrefix("LOI:"), Toast.LENGTH_LONG).show(); return@nen }
             try {
                 val i = Intent(Intent.ACTION_SEND); i.type = "application/pdf"
-                i.putExtra(Intent.EXTRA_STREAM, androidx.core.content.FileProvider.getUriForFile(this, "vn.vinalite.camlink.files", f))
+                i.putExtra(Intent.EXTRA_STREAM, androidx.core.content.FileProvider.getUriForFile(this, BuildConfig.APPLICATION_ID + ".files", f))
                 i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 startActivity(Intent.createChooser(i, "Gửi hồ sơ hệ thống camera"))
             } catch (e: Exception) { Toast.makeText(this, "Hồ sơ đã lưu: ${f.name}", Toast.LENGTH_LONG).show() }

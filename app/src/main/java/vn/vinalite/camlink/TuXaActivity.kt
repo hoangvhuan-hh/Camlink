@@ -1203,9 +1203,9 @@ class TuXaActivity : Activity() {
                     val i = Intent(Intent.ACTION_SEND_MULTIPLE)
                     i.type = "*/*"
                     i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, arrayListOf(
-                        FileProvider.getUriForFile(this, "vn.vinalite.camlink.files", f),
-                        FileProvider.getUriForFile(this, "vn.vinalite.camlink.files", fm),
-                        FileProvider.getUriForFile(this, "vn.vinalite.camlink.files", fk)))
+                        FileProvider.getUriForFile(this, BuildConfig.APPLICATION_ID + ".files", f),
+                        FileProvider.getUriForFile(this, BuildConfig.APPLICATION_ID + ".files", fm),
+                        FileProvider.getUriForFile(this, BuildConfig.APPLICATION_ID + ".files", fk)))
                     i.putExtra(Intent.EXTRA_TEXT, "Kiểm tra từ xa ${k.optString("du_an")} ${k.optString("luc")}: ${k.optInt("dat")}/${k.optInt("tong_cam")} cam đạt")
                     i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     startActivity(Intent.createChooser(i, "Gửi kết quả kiểm tra từ xa"))

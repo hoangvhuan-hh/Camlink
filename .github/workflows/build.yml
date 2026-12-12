@@ -36,7 +36,8 @@ jobs:
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" buildlog
   build:
     needs: test
-    if: github.ref == 'refs/heads/main'
+    # 2.22.1 — hai kênh bản nội bộ: main = bản Ổn định (nhánh apk, link tải của người dùng) · thu = bản Thử (nhánh apk-thu)
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/thu'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -63,15 +64,17 @@ jobs:
             build.log
       - name: Publish APK to branch apk
         run: |
-          mkdir -p /tmp/out && cp app/build/outputs/apk/debug/app-debug.apk /tmp/out/CamLink.apk
           VER=$(grep -oE 'versionName = "[^"]+"' app/build.gradle.kts | cut -d'"' -f2)
-          cp app/build/outputs/apk/debug/app-debug.apk "/tmp/out/CamLink-${VER}.apk"
-          cd /tmp/out && git init -q && git checkout -q -b apk
+          if [ "${GITHUB_REF}" = "refs/heads/thu" ]; then NHANH=apk-thu; TEN="CamLink-thu"; else NHANH=apk; TEN="CamLink"; fi
+          mkdir -p /tmp/out && cp app/build/outputs/apk/debug/app-debug.apk "/tmp/out/${TEN}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "/tmp/out/${TEN}-${VER}.apk"      # bản Thử: CamLink-thu-<số>.apk
+          cd /tmp/out && git init -q && git checkout -q -b "${NHANH}"
           git config user.name "camlink-ci" && git config user.email "ci@users.noreply.github.com"
           echo "${GITHUB_SHA}" > version.txt
           git add . && git commit -qm "APK ${GITHUB_SHA}"
-          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" apk
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" "${NHANH}"
       - name: Publish trang xem (web/xem.html) to branch gh-pages
+        if: github.ref == 'refs/heads/main'
         run: |
           mkdir -p /tmp/web && cp web/xem.html web/chinh-sach.html /tmp/web/ && touch /tmp/web/.nojekyll
           cd /tmp/web && git init -q && git checkout -q -b gh-pages

@@ -530,6 +530,86 @@ def dang_cai():
     return str(_DANG_CAI.get("stt") or "")
 
 
+# ---------- 2.22.1: app tự đo — mỗi lượt cài thật ghi một dòng, để có con số "bao nhiêu điểm cài trọn ngay lần đầu, mất mấy phút" thay cho cảm nhận
+_dong_ho = time.time
+_KHOA_LUOT = threading.Lock()
+
+
+def _f_luot_cai():
+    return os.path.join(GOC, "luot_cai.json")      # ngoài ketqua/ (không lẫn vào file gửi đi); chỉ có mã dự án, số điểm, giờ, đạt/chưa, nguồn — không có mật khẩu
+
+
+def _doc_luot_cai():
+    try:
+        with open(_f_luot_cai(), encoding="utf-8") as fh:
+            d = json.load(fh)
+        return d if isinstance(d, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def _ghi_luot_cai(ma, stt, giay, nguon):
+    """Ghi một lượt cài vừa chạy xong. Đạt = điểm đang nằm trong da_xong (lõi chỉ ghi vào đó khi chạy trọn và mọi cam đạt). Không bao giờ ném lỗi."""
+    try:
+        dat = str(stt) in (_doc_du_an(ma).get("da_xong") or {})
+        with _KHOA_LUOT:
+            ds = _doc_luot_cai()
+            ds.append({"ma": str(ma), "stt": str(stt), "luc": time.strftime("%d/%m/%Y %H:%M"), "giay": int(max(0, giay)), "dat": bool(dat), "nguon": str(nguon or "")[:40]})
+            tam = _f_luot_cai() + ".tam"
+            with open(tam, "w", encoding="utf-8") as fh:
+                json.dump(ds[-500:], fh, ensure_ascii=False)
+            os.replace(tam, _f_luot_cai())
+    except Exception:
+        pass
+
+
+def thong_ke_cai():
+    """Số đo từ mọi lượt cài app đã chạy: {luot, diem (số điểm đã thử), tron_lan_dau, ti_le (% điểm trọn ngay lần đầu, None nếu chưa có lượt),
+    dat (điểm hiện đã đạt), phut_tb (phút trung bình của lượt đạt), theo_nguon, du_an:[{ma, ten, luot, diem, tron_lan_dau, ti_le}]}."""
+    ds = _doc_luot_cai()
+    dau, cuoi, theo_da, nguon = {}, {}, {}, {}
+    for r in ds:
+        k = (r.get("ma"), r.get("stt"))
+        dau.setdefault(k, bool(r.get("dat")))
+        cuoi[k] = bool(r.get("dat"))
+        theo_da.setdefault(r.get("ma"), []).append(r)
+        nguon[r.get("nguon") or "không rõ"] = nguon.get(r.get("nguon") or "không rõ", 0) + 1
+    giay_dat = [r.get("giay", 0) for r in ds if r.get("dat")]
+
+    def _tl(a, b):
+        return int(round(a * 100.0 / b)) if b else None
+    da_ = []
+    for ma, rs in theo_da.items():
+        kk = [k for k in dau if k[0] == ma]
+        try:
+            ten = _doc_du_an(ma).get("ten") or ma
+        except Exception:
+            ten = ma
+        tron = sum(1 for k in kk if dau[k])
+        da_.append({"ma": ma, "ten": ten, "luot": len(rs), "diem": len(kk), "tron_lan_dau": tron, "ti_le": _tl(tron, len(kk))})
+    tron = sum(1 for v in dau.values() if v)
+    return json.dumps({"luot": len(ds), "diem": len(dau), "tron_lan_dau": tron, "ti_le": _tl(tron, len(dau)), "dat": sum(1 for v in cuoi.values() if v),
+                       "phut_tb": round(sum(giay_dat) / 60.0 / len(giay_dat), 1) if giay_dat else None, "theo_nguon": nguon,
+                       "du_an": sorted(da_, key=lambda x: -x["luot"])}, ensure_ascii=False)
+
+
+def thong_ke_cai_chu():
+    """Câu chữ cho hộp 'Tỉ lệ cài trọn' ở tab Thêm."""
+    t = json.loads(thong_ke_cai())
+    if not t["luot"]:
+        return "Chưa có lượt cài nào được ghi.\nApp bắt đầu đếm từ bản này: mỗi lần bấm Cài điểm (hoặc tự cài) là một lượt."
+    so = lambda x: str(x).replace(".", ",")
+    dong = [f"Trọn ngay lần đầu: {t['tron_lan_dau']}/{t['diem']} điểm ({t['ti_le']}%)",
+            f"Hiện đã đạt: {t['dat']}/{t['diem']} điểm · tổng {t['luot']} lượt cài"]
+    if t["phut_tb"] is not None:
+        dong.append(f"Mỗi lượt đạt mất trung bình {so(t['phut_tb'])} phút")
+    dong.append("")
+    for d in t["du_an"]:
+        dong.append(f"• {d['ten']}: {d['tron_lan_dau']}/{d['diem']} điểm trọn lần đầu ({d['ti_le']}%) · {d['luot']} lượt")
+    dong += ["", "Chỉ đếm lượt cài bằng app trên máy này, từ bản 2.22.1. Điểm cài tay ngoài app không tính."]
+    return "\n".join(dong)
+
+
 def chay(ma, stt, may_ip, gw, log, nguon=""):
     """Cài một điểm. Đang có lượt cài khác → trả "BAN|<câu báo>" ngay, không đụng gì tới lượt đang chạy. Xong thì trả ""."""
     if not _KHOA_CAI.acquire(blocking=False):
@@ -544,11 +624,13 @@ def chay(ma, stt, may_ip, gw, log, nguon=""):
             pass
         return "BAN|" + cau
     _DANG_CAI.update(ma=ma, stt=str(stt))
+    t0 = _dong_ho()
     try:
         _chay_that(ma, stt, may_ip, gw, log, nguon)
     finally:
         _DANG_CAI.clear()
         _KHOA_CAI.release()
+        _ghi_luot_cai(ma, stt, _dong_ho() - t0, nguon)
     if MAU_URL and mau_dong_y() == "co":      # lượt cài vừa tự thu mẫu, người dùng đã đồng ý từ trước → gửi nền (không bắt người dùng chờ; mất mạng thì lần mở app sau gửi)
         threading.Thread(target=lambda: gui_mau_cho(log), daemon=True).start()
     return ""

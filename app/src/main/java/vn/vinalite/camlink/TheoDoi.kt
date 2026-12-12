@@ -112,7 +112,7 @@ object TheoDoi {
         }
     }
 
-    fun uriPdf(ctx: Context, f: String): Uri = FileProvider.getUriForFile(ctx, "vn.vinalite.camlink.files", File(f))
+    fun uriPdf(ctx: Context, f: String): Uri = FileProvider.getUriForFile(ctx, BuildConfig.APPLICATION_ID + ".files", File(f))
 
     fun moPdf(act: Activity, f: String, tieuDe: String = "Báo cáo theo dõi") {
         val u = uriPdf(act, f)

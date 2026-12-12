@@ -120,7 +120,7 @@ object Loi {
         AlertDialog.Builder(act).setTitle("Lần trước CamLink bị đóng do lỗi")
             .setMessage("App đã ghi lại lỗi. Bấm Gửi để chuyển cho kỹ thuật sửa.\n\n" + noiDung.lines().take(6).joinToString("\n"))
             .setPositiveButton("Gửi Zalo / Gmail") { _, _ ->
-                val u = FileProvider.getUriForFile(act, "vn.vinalite.camlink.files", ra)
+                val u = FileProvider.getUriForFile(act, BuildConfig.APPLICATION_ID + ".files", ra)
                 act.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, u)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Gửi báo lỗi CamLink"))
             }.setNegativeButton("Đóng", null).show()

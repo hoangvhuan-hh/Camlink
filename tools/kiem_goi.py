@@ -7,6 +7,7 @@
 import io, re, struct, sys, zipfile
 
 MUC_TOI_THIEU = 36
+TEN_GOI_CHO = "vn.vinalite.camlink.app"      # bản chợ cài song song với bản nội bộ (vn.vinalite.camlink), không đè lên nhau
 # gói Python lõi cần lúc chạy — bản chợ cài theo danh sách tường minh (--no-deps) nên thiếu một gói là hỏng lúc chạy mà build vẫn xanh
 GOI_PYTHON = ("PIL", "reportlab", "requests", "urllib3", "idna", "charset_normalizer", "certifi", "openpyxl", "et_xmlfile", "rsa", "pyasn1", "chardet")
 QUYEN_CAM = ("android.permission.RECEIVE_BOOT_COMPLETED", "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
@@ -87,6 +88,11 @@ def soat(aab, manifest_xml):
         chan.append("còn dịch vụ khai loại foreground service")
     if "BOOT_COMPLETED" in m:
         chan.append("còn bộ nhận tự chạy khi khởi động máy")
+    goi_ = re.search(r'package="([^"]+)"', m)
+    goi_ = goi_.group(1) if goi_ else "?"
+    bc.append(f"tên gói: {goi_}")
+    if goi_ != TEN_GOI_CHO:
+        chan.append(f"tên gói {goi_} không phải tên gói kênh chợ ({TEN_GOI_CHO})")
     vn = re.search(r'android:versionName="([^"]+)"', m)
     vc = re.search(r'android:versionCode="(\d+)"', m)
     bc.append(f"phiên bản: {vn.group(1) if vn else '?'} (mã {vc.group(1) if vc else '?'})")

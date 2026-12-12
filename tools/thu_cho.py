@@ -54,7 +54,7 @@ def goi(tm, ten, so_lib=16384, so_banh=16384, them=(), thieu_goi=()):
         for t in them:
             z.writestr(t, b"x")
     return f
-MF = ('<manifest android:versionCode="134" android:versionName="2.22.0" package="vn.vinalite.camlink">\n<uses-sdk android:minSdkVersion="24" android:targetSdkVersion="{muc}"/>\n'
+MF = ('<manifest android:versionCode="134" android:versionName="2.22.0" package="vn.vinalite.camlink.app">\n<uses-sdk android:minSdkVersion="24" android:targetSdkVersion="{muc}"/>\n'
       '<uses-permission android:name="android.permission.INTERNET"/>\n{them}<application android:label="CamLink"{dbg}>{nhan}</application></manifest>')
 if KG:
     with tempfile.TemporaryDirectory() as tm:
@@ -62,6 +62,8 @@ if KG:
         kt("G1a: gói đạt (mức 36, thư viện 16 KB, không quyền cấm) → không điểm chặn; báo cáo ghi rõ CHƯA KÝ để biết còn bước ký", c == [] and any("CHƯA KÝ" in x for x in bc), c)
         c, _ = KG.soat(goi(tm, "a.aab"), MF.format(muc=34, them="", dbg="", nhan=""))
         kt("G1b: nhắm mức 34 → chặn", len(c) == 1 and "34" in c[0], c)
+        c, _ = KG.soat(goi(tm, "a2.aab"), MF.format(muc=36, them="", dbg="", nhan="").replace("vn.vinalite.camlink.app", "vn.vinalite.camlink"))
+        kt("G1i: gói mang tên gói của bản nội bộ (vn.vinalite.camlink) → chặn: lên chợ phải là vn.vinalite.camlink.app", len(c) == 1 and "tên gói" in c[0], c)
         c, _ = KG.soat(goi(tm, "b.aab", so_lib=4096), MF.format(muc=36, them="", dbg="", nhan=""))
         kt("G1c: thư viện gốc căn lề 4 KB → chặn, nêu tên thư viện", len(c) == 1 and "libpython3.13.so" in c[0], c)
         c, bc = KG.soat(goi(tm, "c.aab", so_banh=4096), MF.format(muc=36, them="", dbg="", nhan=""))
@@ -88,6 +90,12 @@ kt("G2c: phiên bản bộ công cụ là tham số (-Pagp, -PkotlinV, -Pchaquop
    and not re.search(r'version "\d', goc_g))
 kt("G2d: khoá ký bản chợ lấy từ biến môi trường (CAMLINK_CHO_KHOA…), không ghi mật khẩu vào kho; khoá nội bộ 'chung' vẫn còn cho bản thử",
    "CAMLINK_CHO_KHOA" in g and "CAMLINK_CHO_MK" in g and 'create("chung")' in g and len(re.findall(r'Password = "', g)) == 2)
+import glob as _glob
+_kt_all = "".join(open(f, encoding="utf-8").read() for f in _glob.glob(os.path.join(GOC, "app/src/main/java/vn/vinalite/camlink/*.kt")))
+kt("G2h: bản chợ mang tên gói RIÊNG (vn.vinalite.camlink.app) để cài song song với bản nội bộ đang giữ dữ liệu công trình (hai bản khác khoá ký, trùng tên gói thì phải gỡ bản cũ = mất dữ liệu); "
+   "nơi chia sẻ file đi theo tên gói, không còn ghi cứng",
+   re.search(r'applicationId = if \(cho\) "vn\.vinalite\.camlink\.app" else "vn\.vinalite\.camlink"', g) and 'android:authorities="${applicationId}.files"' in doc("app", "src", "main", "AndroidManifest.xml")
+   and '"vn.vinalite.camlink.files"' not in _kt_all and _kt_all.count('BuildConfig.APPLICATION_ID + ".files"') == 8)
 kt("G2e: bản phát hành không dừng vì bộ soát lint (đã có cổng test riêng)", "checkReleaseBuilds = false" in g)
 kt("G2f: kênh chợ cài gói Python theo danh sách tường minh, KHÔNG kéo chaquopy-freetype (thư viện vẽ chữ dựng từ 2018, căn lề 4 KB — app không dùng: PDF dùng bộ đọc phông của reportlab); nội bộ cài như cũ",
    '"--no-deps"' in g and "chaquopy-libjpeg" in g and "chaquopy-freetype" not in re.sub(r"//.*", "", g) and all(f'"{x}"' in g for x in ("urllib3", "idna", "charset_normalizer", "certifi", "et-xmlfile", "pyasn1", "chardet")))
@@ -146,6 +154,9 @@ kt("G6a: quy trình kênh chợ: job gói CẦN job test xanh; build bằng -Pke
 kt("G6b: quy trình nội bộ không bị nới: vẫn test → build APK bản thử, và đưa thêm trang chính sách lên web",
    "needs: test" in ci_nb and "chay_test.py --du" in ci_nb and "assembleDebug" in ci_nb and "chinh-sach.html" in ci_nb)
 
+kt("G6c: hai kênh bản nội bộ — đẩy nhánh `thu` ra APK bản Thử ở nhánh apk-thu (tên file có chữ 'thu'), nhánh main vẫn là bản Ổn định ở nhánh apk; cả hai đều phải qua test; trang web chỉ cập nhật từ main",
+   "refs/heads/thu" in ci_nb and "apk-thu" in ci_nb and "CamLink-thu-" in ci_nb and ci_nb.count("needs: test") == 1
+   and re.search(r"Publish trang xem[^\n]*\n\s+if: github\.ref == 'refs/heads/main'", ci_nb))
 # ================= G7: tràn viền
 app = doc("app", "src", "main", "java", "vn", "vinalite", "camlink", "CamLinkApp.kt")
 kt("G7: bản chợ trên Android 15+ đệm nội dung khỏi thanh trạng thái / thanh điều hướng / bàn phím cho MỌI màn (một chỗ, theo vòng đời Activity)",

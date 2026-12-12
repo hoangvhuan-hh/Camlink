@@ -1549,7 +1549,7 @@ class MainActivity : Activity() {
     private fun guiFile(f: File, tieuDe: String) {
         val i = Intent(Intent.ACTION_SEND)
         i.type = "application/zip"
-        i.putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(this, "vn.vinalite.camlink.files", f))
+        i.putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(this, BuildConfig.APPLICATION_ID + ".files", f))
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         startActivity(Intent.createChooser(i, tieuDe))
     }
@@ -1563,7 +1563,7 @@ class MainActivity : Activity() {
                     nhatKy.ghi("Chưa có kết quả nào để gửi.")
                     return@post
                 }
-                val uris = ArrayList<Uri>(fs.map { FileProvider.getUriForFile(this, "vn.vinalite.camlink.files", it) })
+                val uris = ArrayList<Uri>(fs.map { FileProvider.getUriForFile(this, BuildConfig.APPLICATION_ID + ".files", it) })
                 val i = Intent(Intent.ACTION_SEND_MULTIPLE)
                 i.type = "*/*"
                 i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
@@ -1734,6 +1734,12 @@ class MainActivity : Activity() {
         them("📁", "Dự án", "File cấu hình từng dự án", khoaKhiChay = false) { chonTrang(5) }
         them("⚙️", "Cài đặt chung", "User/pass mặc định · tự cài", khoaKhiChay = false) { chonTrang(6) }
         them("📨", "Gửi mẫu cấu hình về CamLink", "Bật / tắt · xem gửi những gì", khoaKhiChay = false) { caiDatGuiMau() }
+        them("📊", "Tỉ lệ cài trọn", "Bao nhiêu điểm app cài xong ngay lần đầu, mất mấy phút", khoaKhiChay = false) {
+            thread {      // 2.22.1: số do app tự đếm từ mọi lượt cài
+                val chu = try { core.callAttr("thong_ke_cai_chu").toString() } catch (e: Exception) { "Chưa đọc được số liệu." }
+                ui.post { if (!isFinishing) AlertDialog.Builder(this).setTitle("Tỉ lệ cài trọn").setMessage(chu).setPositiveButton("Đóng", null).show() }
+            }
+        }
         them("🔒", "Chính sách quyền riêng tư", "CamLink thu gì, không thu gì", khoaKhiChay = false) {
             AlertDialog.Builder(this).setTitle("Chính sách quyền riêng tư").setMessage(try { core.callAttr("chinh_sach").toString() } catch (e: Exception) { "" }).setPositiveButton("Đóng", null).show()
         }
