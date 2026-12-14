@@ -238,5 +238,11 @@ kt("N22j: lấy ảnh cam hỏng KHÔNG chặn — vẫn vẽ / để trống = 
    "chupAnh" in _ai and "Chưa lấy được ảnh cam" in _ai and _ai.count("Không lấy được ảnh cam") == 0)
 kt("N22k: nạp lại vùng/vạch đã lưu để khách mở ra thấy đúng (VungView có hàm nạp)",
    "fun napVung" in _vv and "fun napVach" in _vv)
+kt("N22l: biết cam đã bật AI — nút đổi thành 'ĐANG BẬT · sửa' + nhãn 🤖 AI trên ô cam (đọc trạng thái thật)",
+   'callAttr("ai_doc_json"' in _gs and "ĐANG BẬT · sửa" in _gs and "🤖 AI" in _gs)
+kt("N22m: bật/tắt xong quay về Giám sát tự vẽ lại điểm để nhãn cập nhật ngay (không phải thoát vào lại)",
+   "override fun onResume" in _gs and "daRoiMan" in _gs and "moDiem(p)" in _gs)
+kt("N22n: màn cấu hình có nút Tắt khi cam đang bật (hỏi xác nhận rồi mới tắt)",
+   "dangBat = true" in _ai and "Tắt cam AI" in _ai and 'callAttr("ai_luu_json", ma, stt, cam, "")' in _ai and "AlertDialog" in _ai)
 
 print(f"\n✓ đi thử như người dùng: {dat}/{dat} đạt")
