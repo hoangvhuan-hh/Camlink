@@ -58,8 +58,71 @@ def preset_theo_view(view):
     return {"view": view, "luat": [luat_tu_loai(l) for l in PRESET.get(view, [])]}
 
 
+# ---- Mô tả "sẽ báo gì" cho mỗi view (cho khách thấy trước khi chọn) ----
+MO_TA_VIEW = {
+    "cong": "Báo người lạ vào ban đêm, trèo/vượt rào, lảng vảng, xe đỗ lâu, lửa/khói.",
+    "san": "Báo người lạ ngoài giờ, tụ tập đông, bỏ quên/lấy mất đồ, lửa/khói.",
+    "duong": "Chỉ báo lảng vảng/dừng lâu, xe đỗ lâu, tụ tập — người/xe đi ngang KHÔNG báo.",
+    "cua": "Báo người tới cửa, gói hàng để trước cửa, lửa/khói.",
+}
+
+# Khung giờ chọn sẵn + hệ số độ nhạy (đứng bao lâu mới báo)
+_GIO_CHON = {"dem": {"tu": "18:00", "den": "06:00"}, "ngay": {"tu": "06:00", "den": "18:00"}}
+_HE_SO_NHAY = {"cao": 0.5, "vua": 1.0, "thap": 2.0}
+# Đối tượng người dùng gạt được (các loại khác như lửa/khói/gói hàng luôn giữ để an toàn)
+_DOI_TUONG_GAT = {"nguoi", "xe", "dong_vat"}
+
+
+def mo_ta_view(view):
+    return MO_TA_VIEW.get(view, "")
+
+
 def danh_sach_view():
-    return [{"ma": k, "ten": v} for k, v in VIEW]
+    return [{"ma": k, "ten": v, "mo_ta": mo_ta_view(k)} for k, v in VIEW]
+
+
+def loc_doi_tuong(luat_cam, chon):
+    """Giữ luật khi đối tượng của nó không nằm trong nhóm gạt được, hoặc được khách chọn."""
+    if chon is None:
+        return luat_cam
+    chon = set(chon)
+    luat_cam["luat"] = [l for l in luat_cam.get("luat", [])
+                        if l["doi_tuong"] not in _DOI_TUONG_GAT or l["doi_tuong"] in chon]
+    return luat_cam
+
+
+def ap_gio(luat_cam, che_do):
+    """che_do: "" = giữ mặc định từng luật · "dem"/"ngay" = ép mọi luật vào khung giờ đó."""
+    g = _GIO_CHON.get(che_do or "")
+    if g:
+        for l in luat_cam.get("luat", []):
+            l["gio"] = dict(g)
+    return luat_cam
+
+
+def ap_do_nhay(luat_cam, muc):
+    """Nhạy cao → đứng ngắn đã báo; nhạy thấp → đứng lâu hơn mới báo (bỏ người/xe đi lướt)."""
+    f = _HE_SO_NHAY.get(muc or "vua", 1.0)
+    for l in luat_cam.get("luat", []):
+        if l.get("dai_dang_giay"):
+            l["dai_dang_giay"] = max(1, round(l["dai_dang_giay"] * f))
+    return luat_cam
+
+
+def tao_luat(view, vung=None, vach=None, tuy_chon=None):
+    """Dựng luật đầy đủ cho một cam: preset theo view → lọc đối tượng → khung giờ → độ nhạy → vùng/vạch.
+    Kèm 'chon' (lựa chọn của khách) để mở lại màn còn khôi phục đúng form."""
+    lc = preset_theo_view(view)
+    tc = tuy_chon or {}
+    if tc.get("doi_tuong") is not None:
+        loc_doi_tuong(lc, tc["doi_tuong"])
+    ap_gio(lc, tc.get("gio") or "")
+    ap_do_nhay(lc, tc.get("do_nhay") or "vua")
+    ap_vung(lc, vung, vach)
+    lc["chon"] = {"view": view, "doi_tuong": tc.get("doi_tuong"),
+                  "gio": tc.get("gio") or "", "do_nhay": tc.get("do_nhay") or "vua",
+                  "vung": vung, "vach": vach}
+    return lc
 
 
 def thu_vien():

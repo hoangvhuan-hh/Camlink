@@ -3439,11 +3439,13 @@ def ai_view_json():
     return json.dumps(A.danh_sach_view(), ensure_ascii=False)
 
 
-def ai_tao_luat(view, vung_json="", vach_json=""):
-    """Tạo luật cho một cam từ view + vùng/vạch khách vẽ → JSON luat_cam."""
+def ai_tao_luat(view, vung_json="", vach_json="", tuy_chon_json=""):
+    """Tạo luật cho một cam từ view + vùng/vạch + tuỳ chọn (đối tượng, giờ, độ nhạy) → JSON luat_cam."""
     import camlink_ai as A
-    lc = A.preset_theo_view(view)
-    A.ap_vung(lc, json.loads(vung_json) if vung_json else None, json.loads(vach_json) if vach_json else None)
+    lc = A.tao_luat(view,
+                    json.loads(vung_json) if vung_json else None,
+                    json.loads(vach_json) if vach_json else None,
+                    json.loads(tuy_chon_json) if tuy_chon_json else None)
     return json.dumps(lc, ensure_ascii=False)
 
 
