@@ -376,6 +376,14 @@ class GiamSatActivity : Activity() {
             oCam.addView(khung, LinearLayout.LayoutParams(-1, dp(cao)))
             val tt = chu("", 11f, false, "#9AA8B5")
             oCam.addView(tt)
+            oCam.addView(Button(this).apply {     // 2.26.0 — Bật cam AI cho đúng cam này (có khung hình để vẽ vùng)
+                text = "🤖 Bật cam AI"; isAllCaps = false; textSize = 12f
+                setOnClickListener {
+                    startActivity(Intent(this@GiamSatActivity, CamAiActivity::class.java)
+                        .putExtra("ma", ma).putExtra("stt", p.optString("stt")).putExtra("cam", c.optInt("so"))
+                        .putExtra("ten", "Cam ${c.optInt("so")} · ${p.optString("ten")}").putExtra("url", c.optString("live")))
+                }
+            })
             if (c.optString("muc") == "xanh" && c.optString("live").isNotEmpty() && soPhat < 4) {
                 soPhat++
                 val lichSu = c.optString("tu_lich_su")

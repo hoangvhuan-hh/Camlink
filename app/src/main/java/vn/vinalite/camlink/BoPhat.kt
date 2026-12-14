@@ -196,6 +196,43 @@ class BoPhat(private val act: Activity) {
     /** Cam này vừa có hình trong 90 giây qua (hoặc đang phát)? */
     fun vuaCoHinh(url: String) = System.currentTimeMillis() - (coHinhLuc[url] ?: 0L) < 90_000
     @Volatile private var tiepLuc = 0L
+    /** Chụp 1 khung từ cam (best-effort) để vẽ vùng Cam AI. cb(path) trên UI thread; "" nếu không lấy được. */
+    fun chupAnh(url: String, duongDan: String, cb: (String) -> Unit) {
+        if (url.isEmpty()) { ui.post { cb("") }; return }
+        try {
+            val layout = VLCVideoLayout(act)
+            val mp = MediaPlayer(lib)
+            mp.attachViews(layout, null, false, false)
+            val media = Media(lib, Uri.parse(url))
+            media.setHWDecoderEnabled(true, false)
+            media.addOption(":rtsp-tcp"); media.addOption(":network-caching=600")
+            mp.media = media; media.release()
+            var xong = false
+            fun ketThuc() {
+                if (xong) return
+                xong = true
+                val co = try { java.io.File(duongDan).length() > 0 } catch (_: Exception) { false }
+                try { mp.stop() } catch (_: Exception) {}
+                try { mp.detachViews() } catch (_: Exception) {}
+                try { mp.release() } catch (_: Exception) {}
+                ui.post { cb(if (co) duongDan else "") }
+            }
+            mp.setEventListener { ev ->
+                if (ev.type == MediaPlayer.Event.Vout && ev.voutCount > 0) {
+                    ui.postDelayed({
+                        try {
+                            val m = mp.javaClass.getMethod("takeSnapshot", Int::class.javaPrimitiveType, String::class.java, Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)
+                            m.invoke(mp, 0, duongDan, 0, 0)
+                        } catch (_: Throwable) {}
+                        ketThuc()
+                    }, 700)
+                }
+            }
+            mp.play()
+            ui.postDelayed({ ketThuc() }, 8000)
+        } catch (_: Exception) { ui.post { cb("") } }
+    }
+
     fun tamDung() { tamNghi = System.currentTimeMillis(); dang.values.forEach { try { it.pause() } catch (_: Exception) {} } }
     fun tiepTuc() { tamNghi = 0L; tiepLuc = System.currentTimeMillis(); dang.values.forEach { try { it.play() } catch (_: Exception) {} } }
 }

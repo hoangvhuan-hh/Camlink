@@ -41,6 +41,7 @@
         <activity android:name=".DiaDiemActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".BanDoActivity" android:exported="false" />
         <activity android:name=".GiamSatActivity" android:exported="false" android:configChanges="orientation|screenSize" />
+        <activity android:name=".CamAiActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".XacMinhActivity" android:exported="false" android:configChanges="orientation|screenSize" />
         <!-- 2.14.0: quét mã QR trong hồ sơ → trang xem → camlink://xem?d=<mã cam> → vào thẳng hình live (không cần thiết lập gì trong app) -->
         <activity android:name=".XemLiveActivity" android:exported="true"

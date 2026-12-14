@@ -209,4 +209,22 @@ kt("N20f: nút 'Mở thêm cam qua modem' chỉ hiện khi điểm vừa có cam
    'if (j.optBoolean("mo_them")) hop.setNeutralButton("Mở thêm cam qua modem")' in _cc)
 kt("N20g: modem đang khoá / không đủ quyền → hộp báo chỉ có nút 'Dừng', không mời thử lại ngay (thử lại chỉ làm khoá lâu hơn)",
    'vi == "sai_pass_modem" || vi == "thieu" || vi == "noi_khac" || vi == "khong_vao"' in _md and '"khoa"' not in _md)
+# N22 (2.26.0): màn Cam AI — soát màn hình (đọc nguồn Kotlin), không cần thiết bị.
+_kdir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/java/vn/vinalite/camlink")
+_ai = open(os.path.join(_kdir, "CamAiActivity.kt"), encoding="utf-8").read()
+_gs = open(os.path.join(_kdir, "GiamSatActivity.kt"), encoding="utf-8").read()
+_mf = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/AndroidManifest.xml"), encoding="utf-8").read()
+kt("N22a: có nút 'Bật cam AI' trong ô cam ở Giám sát, mở CamAiActivity kèm định danh cam (ma/stt/cam) + url để vẽ vùng",
+   'Bật cam AI' in _gs and "CamAiActivity::class.java" in _gs and 'putExtra("stt"' in _gs and 'putExtra("cam"' in _gs and 'putExtra("url"' in _gs)
+kt("N22b: CamAiActivity được khai báo trong AndroidManifest (không thì bấm nút sẽ văng)", ".CamAiActivity" in _mf)
+kt("N22c: màn Cam AI đi đúng 3 bước — chọn view, vẽ vùng/vạch, chọn kênh",
+   "1. Cam này nhìn gì?" in _ai and "2. Vẽ vùng" in _ai and "3. Nhận cảnh báo ở đâu?" in _ai and "ai_view_json" in _ai)
+kt("N22d: kênh app mặc định BẬT và KHOÁ (không đẩy đi đâu); nhãn miễn phí/trả phí hiện cho khách tự chọn",
+   'if (k.optString("ma") == "app") { isChecked = true; isEnabled = false }' in _ai and "miễn phí" in _ai and "trả phí" in _ai)
+kt("N22e: ô nhập số điện thoại chỉ hiện khi chọn kênh NGOÀI app (Zalo/SMS/Telegram), ẩn khi chỉ có app",
+   'visibility = View.GONE' in _ai and 'filterKeys { it != "app" }' in _ai)
+kt("N22f: nút Lưu gọi đúng cổng lưu luật + lưu kênh của lõi (lưu = áp dụng)",
+   'callAttr("ai_tao_luat"' in _ai and 'callAttr("ai_luu_json"' in _ai and 'callAttr("ai_kenh_luu_json"' in _ai)
+kt("N22g: lấy ảnh cam thất bại thì KHÔNG chặn — vẫn cho vẽ vùng / để cả khung, nói rõ",
+   "Không lấy được ảnh cam" in _ai and "cả khung" in _ai and "chupAnh" in _ai)
 print(f"\n✓ đi thử như người dùng: {dat}/{dat} đạt")
