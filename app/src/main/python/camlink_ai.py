@@ -188,15 +188,28 @@ class DongCo:
 
 # ---------------- Kênh cảnh báo (anh Huan bổ sung 14/12/2026): đẩy sang Zalo / SMS / app ----------------
 # Gửi THẬT (ZNS/SMS) nằm ở server điều phối (giữ key OA/nhà mạng) — lớp này chỉ quản cấu hình + soạn nội dung.
-KENH = [("app", "Thông báo trong app"), ("zalo", "Zalo (OA ZNS)"), ("sms", "Tin nhắn SMS"), ("telegram", "Telegram")]
+# Khách tự chọn kênh theo chi phí (anh Huan chốt 14/12): không chọn gì = chỉ nằm trong app, không đẩy đi đâu.
+#   app      — miễn phí, KHÔNG đẩy ra ngoài (thông báo trong app). Mặc định, luôn có.
+#   telegram — miễn phí nhưng khách phải cài app Telegram + kết nối.
+#   zalo/sms — TRẢ PHÍ (khách mua gói trả cho mình); mỗi tin tốn tiền ZNS/SMS.
+KENH = [
+    {"ma": "app", "ten": "Thông báo trong app", "mien_phi": True, "ngoai_app": False, "can_cai": False},
+    {"ma": "telegram", "ten": "Telegram", "mien_phi": True, "ngoai_app": True, "can_cai": True},
+    {"ma": "zalo", "ten": "Zalo (OA ZNS)", "mien_phi": False, "ngoai_app": True, "can_cai": False},
+    {"ma": "sms", "ten": "Tin nhắn SMS", "mien_phi": False, "ngoai_app": True, "can_cai": False},
+]
 
 
 def kenh_thu_vien():
-    return [{"ma": k, "ten": v} for k, v in KENH]
+    return [dict(k) for k in KENH]
+
+
+def kenh_tra_phi():
+    return [k["ma"] for k in KENH if not k["mien_phi"]]
 
 
 def kenh_mac_dinh():
-    return [{"loai": "app", "bat": True}]      # app push miễn phí, bật sẵn
+    return [{"loai": "app", "bat": True}]      # không chọn gì = chỉ thông báo trong app, không đẩy ra ngoài
 
 
 def soan_tin(cb, ten_cam, ten_diem=""):

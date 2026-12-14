@@ -175,4 +175,18 @@ nhan = K.ai_dinh_tuyen("d1", {"loai": "nguoi_ngoai_gio", "luc": 0})
 kt(f"B5: định tuyến 1 cảnh báo → chỉ các kênh đang bật nhận (app + Zalo), SMS tắt không nhận — {[k['loai'] for k in nhan]}",
    [k["loai"] for k in nhan] == ["app", "zalo"])
 
+# ---------------- B6: nhãn chi phí để khách tự chọn (anh Huan chốt 14/12)
+tv = {k["ma"]: k for k in A.kenh_thu_vien()}
+kt(f"B6: app + Telegram miễn phí, Zalo + SMS trả phí — {[k['ma'] for k in A.kenh_thu_vien() if not k['mien_phi']]}",
+   tv["app"]["mien_phi"] and tv["telegram"]["mien_phi"] and not tv["zalo"]["mien_phi"] and not tv["sms"]["mien_phi"] and set(A.kenh_tra_phi()) == {"zalo", "sms"})
+kt("B6: 'Thông báo trong app' KHÔNG đẩy ra ngoài (nằm trong app); Telegram miễn phí nhưng khách phải cài app",
+   tv["app"]["ngoai_app"] is False and tv["telegram"]["ngoai_app"] is True and tv["telegram"]["can_cai"] is True)
+g2 = tempfile.mkdtemp(prefix="camlink_ai2_")
+K.khoi_tao(g2)
+os.makedirs(os.path.join(K.GOC, "duan"), exist_ok=True)
+K._ghi_du_an("d2", {"ten": "D2", "diem": {"1": {"ten": "P", "so": 1}}})
+nhan = K.ai_dinh_tuyen("d2", {"loai": "lua_khoi", "luc": 0})
+kt(f"B6: khách KHÔNG chọn kênh ngoài nào → cảnh báo chỉ nằm trong app, không đẩy đi đâu — {[k['loai'] for k in nhan]}",
+   [k["loai"] for k in nhan] == ["app"])
+
 print(f"\nKẾT QUẢ: {dat} mục đạt — thu_ai · model on-device + gửi thật ZNS/SMS chưa nối (phần server), chưa thử trên cam thật")
