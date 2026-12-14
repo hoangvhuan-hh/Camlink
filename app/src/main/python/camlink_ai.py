@@ -1,0 +1,209 @@
+"""Động cơ luật cảnh báo Cam AI (CamLink) — anh Huan chốt 14/12/2026. TÁCH khỏi model phát hiện.
+
+Vào: từng khung {luc, gio?, ds: [{id, doi_tuong, x, y, w, h, do_tin}]} — x,y,w,h chuẩn hoá 0..1, (x,y) = tâm ĐÁY đối tượng.
+Ra: danh sách cảnh báo. Mỗi luật có đủ 8 tham số: đối tượng · vùng · giờ · hướng · dai dẳng · chống lặp · độ tin · số lượng/min_area.
+Model (on-device) cắm sau: chỉ cần sinh `ds` cho mỗi khung; động cơ không đổi. Follow bộ sự kiện Hikvision/Dahua/Reolink/Frigate.
+"""
+
+# ---- Danh sách view cam (để hỏi "cam này nhìn gì") ----
+VIEW = [
+    ("cong", "Cổng / lối vào"),
+    ("san", "Sân / kho / bãi"),
+    ("duong", "Mặt tiền đường"),
+    ("cua", "Cửa nhà / cửa hàng"),
+]
+
+# ---- Thư viện tình huống (A). kieu: trong_vung | vuot_vach | tu_tap | xuat_hien ----
+THU_VIEN = [
+    {"loai": "vao_vung", "ten": "Người vào vùng cấm", "doi_tuong": "nguoi", "kieu": "trong_vung", "md": {"dai_dang_giay": 3, "do_tin": 0.6}},
+    {"loai": "nguoi_ngoai_gio", "ten": "Người trong khu vực ngoài giờ", "doi_tuong": "nguoi", "kieu": "trong_vung", "md": {"dai_dang_giay": 3, "do_tin": 0.6, "gio": {"tu": "22:00", "den": "05:00"}}},
+    {"loai": "vuot_vach", "ten": "Vượt vạch / trèo rào", "doi_tuong": "nguoi", "kieu": "vuot_vach", "md": {"do_tin": 0.6}},
+    {"loai": "lang_vang", "ten": "Lảng vảng / dừng lâu", "doi_tuong": "nguoi", "kieu": "trong_vung", "md": {"dai_dang_giay": 30, "do_tin": 0.6}},
+    {"loai": "do_xe_lau", "ten": "Xe đỗ / dừng lâu", "doi_tuong": "xe", "kieu": "trong_vung", "md": {"dai_dang_giay": 120, "do_tin": 0.6}},
+    {"loai": "tu_tap", "ten": "Tụ tập đông người", "doi_tuong": "nguoi", "kieu": "tu_tap", "md": {"dai_dang_giay": 5, "so_luong": 3, "do_tin": 0.6}},
+    {"loai": "bo_quen_do", "ten": "Bỏ quên / lấy mất đồ", "doi_tuong": "do_vat", "kieu": "trong_vung", "md": {"dai_dang_giay": 60, "do_tin": 0.6}},
+    {"loai": "nguoi_toi_cua", "ten": "Người tới cửa", "doi_tuong": "nguoi", "kieu": "trong_vung", "md": {"dai_dang_giay": 2, "do_tin": 0.6}},
+    {"loai": "goi_hang", "ten": "Gói hàng để trước cửa", "doi_tuong": "goi_hang", "kieu": "trong_vung", "md": {"dai_dang_giay": 10, "do_tin": 0.6}},
+    {"loai": "lua_khoi", "ten": "Lửa / khói", "doi_tuong": "khoi", "kieu": "xuat_hien", "md": {"dai_dang_giay": 3, "do_tin": 0.6}},
+    {"loai": "am_thanh", "ten": "Âm thanh bất thường", "doi_tuong": "am_thanh", "kieu": "xuat_hien", "md": {"dai_dang_giay": 1, "do_tin": 0.6}},
+]
+
+_MAC_DINH = {"dai_dang_giay": 3, "chong_lap_phut": 5, "do_tin": 0.6, "so_luong": 1, "min_area": 0.0, "vung": None, "gio": None, "vach": None}
+
+# ---- Bộ cài mặc định theo view (C). Mặt tiền đường KHÔNG có "vào vùng" thường → người/xe đi ngang không báo ----
+PRESET = {
+    "cong": ["nguoi_ngoai_gio", "vuot_vach", "lang_vang", "do_xe_lau", "lua_khoi"],
+    "san": ["nguoi_ngoai_gio", "tu_tap", "bo_quen_do", "lua_khoi"],
+    "duong": ["lang_vang", "do_xe_lau", "tu_tap"],
+    "cua": ["nguoi_toi_cua", "goi_hang", "lua_khoi"],
+}
+
+
+def _mau(loai):
+    return next((t for t in THU_VIEN if t["loai"] == loai), None)
+
+
+def luat_tu_loai(loai, **ghi_de):
+    t = _mau(loai)
+    if not t:
+        raise ValueError("Không có tình huống " + str(loai))
+    r = dict(_MAC_DINH)
+    r.update({"loai": loai, "ten": t["ten"], "kieu": t["kieu"], "doi_tuong": t["doi_tuong"], "bat": True})
+    r.update(t.get("md", {}))
+    r.update(ghi_de)
+    return r
+
+
+def preset_theo_view(view):
+    return {"view": view, "luat": [luat_tu_loai(l) for l in PRESET.get(view, [])]}
+
+
+def danh_sach_view():
+    return [{"ma": k, "ten": v} for k, v in VIEW]
+
+
+def thu_vien():
+    return [{"loai": t["loai"], "ten": t["ten"], "kieu": t["kieu"], "doi_tuong": t["doi_tuong"]} for t in THU_VIEN]
+
+
+# ---------------- Động cơ ----------------
+def _trong_vung(vung, x, y):
+    if not vung:
+        return True
+    n = len(vung)
+    trong = False
+    j = n - 1
+    for i in range(n):
+        xi, yi = vung[i]
+        xj, yj = vung[j]
+        if ((yi > y) != (yj > y)) and (x < (xj - xi) * (y - yi) / ((yj - yi) or 1e-9) + xi):
+            trong = not trong
+        j = i
+    return trong
+
+
+def _hhmm(s):
+    h, m = str(s).split(":")
+    return int(h) + int(m) / 60.0
+
+
+def _trong_gio(gio, g):
+    if not gio:
+        return True
+    tu, den = _hhmm(gio["tu"]), _hhmm(gio["den"])
+    return (tu <= g < den) if tu <= den else (g >= tu or g < den)
+
+
+def _gio_hien(khung):
+    if khung.get("gio") is not None:
+        return float(khung["gio"])
+    import time
+    lt = time.localtime(khung.get("luc", 0))
+    return lt.tm_hour + lt.tm_min / 60.0
+
+
+def _canh(a, b, p):
+    return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
+
+
+class DongCo:
+    """Giữ trạng thái giữa các khung để đo 'dai dẳng' và 'chống lặp'. Mỗi cam một động cơ."""
+
+    def __init__(self, luat_cam):
+        self.luat = [l for l in (luat_cam or {}).get("luat", []) if l.get("bat", True)]
+        self.vao = {}    # (ri, id) -> lúc bắt đầu ở liên tục trong vùng
+        self.bao = {}    # (ri, id) -> lúc báo gần nhất (chống lặp)
+        self.phia = {}   # (ri, id) -> dấu phía so với vạch
+
+    def nhan(self, khung):
+        luc = float(khung.get("luc", 0))
+        g = _gio_hien(khung)
+        ds = khung.get("ds", [])
+        out = []
+        for ri, l in enumerate(self.luat):
+            if not _trong_gio(l.get("gio"), g):
+                for k in [k for k in list(self.vao) if k[0] == ri]:
+                    self.vao.pop(k, None)
+                continue
+            loc = [d for d in ds if d.get("doi_tuong") == l["doi_tuong"]
+                   and float(d.get("do_tin", 1)) >= l.get("do_tin", 0)
+                   and float(d.get("w", 0)) * float(d.get("h", 0)) >= l.get("min_area", 0)]
+            kieu = l.get("kieu")
+            cl = l.get("chong_lap_phut", 0) * 60
+
+            if kieu == "xuat_hien":
+                key = (ri, "_x")
+                if loc:
+                    self.vao.setdefault(key, luc)
+                    if luc - self.vao[key] >= l.get("dai_dang_giay", 0) and luc - self.bao.get(key, -1e9) >= cl:
+                        self.bao[key] = luc
+                        out.append(self._bao(l, luc, None))
+                else:
+                    self.vao.pop(key, None)
+                continue
+
+            if kieu == "vuot_vach":
+                v = l.get("vach") or {}
+                a, b, huong = v.get("a"), v.get("b"), v.get("huong", "hai")
+                if not (a and b):
+                    continue
+                for d in loc:
+                    key = (ri, d.get("id"))
+                    dau = 1 if _canh(a, b, (float(d["x"]), float(d["y"]))) >= 0 else -1
+                    cu = self.phia.get(key)
+                    self.phia[key] = dau
+                    if cu is not None and cu != dau:
+                        qua_ab = cu > 0 and dau < 0      # dương(trái vạch) -> âm(phải) = chiều a→b
+                        ok = huong == "hai" or (huong == "ab" and qua_ab) or (huong == "ba" and not qua_ab)
+                        if ok and luc - self.bao.get(key, -1e9) >= cl:
+                            self.bao[key] = luc
+                            out.append(self._bao(l, luc, d.get("id")))
+                continue
+
+            # trong_vung / tu_tap
+            trong = [d for d in loc if _trong_vung(l.get("vung"), float(d["x"]), float(d["y"]))]
+            ids = {d.get("id") for d in trong}
+            for d in trong:
+                self.vao.setdefault((ri, d.get("id")), luc)
+            for k in [k for k in list(self.vao) if k[0] == ri and k[1] not in ids and k[1] != "_x"]:
+                self.vao.pop(k, None)
+            du = [d for d in trong if luc - self.vao[(ri, d.get("id"))] >= l.get("dai_dang_giay", 0)]
+
+            if kieu == "tu_tap":
+                key = (ri, "_g")
+                if len(du) >= l.get("so_luong", 1) and luc - self.bao.get(key, -1e9) >= cl:
+                    self.bao[key] = luc
+                    out.append(self._bao(l, luc, None))
+            else:
+                for d in du:
+                    key = (ri, d.get("id"))
+                    if luc - self.bao.get(key, -1e9) >= cl:
+                        self.bao[key] = luc
+                        out.append(self._bao(l, luc, d.get("id")))
+        return out
+
+    def _bao(self, l, luc, idd):
+        return {"loai": l["loai"], "ten": l["ten"], "doi_tuong": l["doi_tuong"], "luc": luc, "id": idd}
+
+
+# ---------------- Kênh cảnh báo (anh Huan bổ sung 14/12/2026): đẩy sang Zalo / SMS / app ----------------
+# Gửi THẬT (ZNS/SMS) nằm ở server điều phối (giữ key OA/nhà mạng) — lớp này chỉ quản cấu hình + soạn nội dung.
+KENH = [("app", "Thông báo trong app"), ("zalo", "Zalo (OA ZNS)"), ("sms", "Tin nhắn SMS"), ("telegram", "Telegram")]
+
+
+def kenh_thu_vien():
+    return [{"ma": k, "ten": v} for k, v in KENH]
+
+
+def kenh_mac_dinh():
+    return [{"loai": "app", "bat": True}]      # app push miễn phí, bật sẵn
+
+
+def soan_tin(cb, ten_cam, ten_diem=""):
+    """Nội dung một cảnh báo để đẩy đi: loại sự kiện · cam · (điểm) · giờ."""
+    import time
+    gio = time.strftime("%H:%M", time.localtime(cb.get("luc", 0)))
+    noi = f"⚠ {cb.get('ten', 'Cảnh báo')} — {ten_cam}"
+    if ten_diem:
+        noi += f" ({ten_diem})"
+    return noi + f" lúc {gio}."

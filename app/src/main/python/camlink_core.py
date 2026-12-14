@@ -3341,3 +3341,93 @@ def chandoan_diem(ma, json_p):
     pd = CD.tinh(gop, ma, "dang_mat")
     pd["mot_dong"] = CD.dong_mot_dong(pd)
     return json.dumps(pd, ensure_ascii=False)
+
+
+# ================= 2.25.0: CAM AI — nút "Chuyển sang cam AI" + luật per-cam (anh Huan chốt 14/12/2026) =================
+# Model on-device cắm sau; lớp này quản cấu hình luật + lưu-là-áp-dụng. Lưu trong file dự án: da["cam_ai"]["<stt>:<cam>"].
+def ai_view():
+    import camlink_ai as A
+    return A.danh_sach_view()
+
+
+def ai_thu_vien():
+    import camlink_ai as A
+    return A.thu_vien()
+
+
+def ai_preset(view):
+    import camlink_ai as A
+    return A.preset_theo_view(view)
+
+
+def _ai_khoa(stt, cam):
+    return f"{stt}:{cam}"
+
+
+def ai_doc(ma, stt, cam):
+    """Luật AI của một cam (None nếu chưa bật)."""
+    try:
+        da = _doc_du_an(ma)
+    except (OSError, ValueError):
+        return None
+    return (da.get("cam_ai") or {}).get(_ai_khoa(stt, cam))
+
+
+def ai_luu(ma, stt, cam, luat_cam):
+    """Lưu = áp dụng ngay. luat_cam None = tắt AI cho cam đó."""
+    da = _doc_du_an(ma)
+    m = da.setdefault("cam_ai", {})
+    k = _ai_khoa(stt, cam)
+    if luat_cam is None:
+        m.pop(k, None)
+    else:
+        m[k] = luat_cam
+    _ghi_du_an(ma, da)
+    return True
+
+
+def ai_bat_nhieu(ma, ds_cam, view):
+    """Chọn nhiều cam -> bật AI theo preset của view. ds_cam = [(stt, cam), ...]."""
+    import camlink_ai as A
+    da = _doc_du_an(ma)
+    m = da.setdefault("cam_ai", {})
+    for stt, cam in ds_cam:
+        m[_ai_khoa(stt, cam)] = A.preset_theo_view(view)
+    _ghi_du_an(ma, da)
+    return len(ds_cam)
+
+
+def ai_ds_bat(ma):
+    """Các cam đã bật AI của dự án: {"<stt>:<cam>": view}."""
+    try:
+        da = _doc_du_an(ma)
+    except (OSError, ValueError):
+        return {}
+    return {k: (v or {}).get("view", "") for k, v in (da.get("cam_ai") or {}).items()}
+
+
+# ---- Cam AI: kênh cảnh báo (Zalo/SMS/app) per-dự án ----
+def ai_kenh_thu_vien():
+    import camlink_ai as A
+    return A.kenh_thu_vien()
+
+
+def ai_kenh_doc(ma):
+    import camlink_ai as A
+    try:
+        da = _doc_du_an(ma)
+    except (OSError, ValueError):
+        return A.kenh_mac_dinh()
+    return (da.get("canh_bao") or {}).get("kenh") or A.kenh_mac_dinh()
+
+
+def ai_kenh_luu(ma, kenh):
+    da = _doc_du_an(ma)
+    da.setdefault("canh_bao", {})["kenh"] = kenh
+    _ghi_du_an(ma, da)
+    return True
+
+
+def ai_dinh_tuyen(ma, cb):
+    """Các kênh đang bật sẽ nhận một cảnh báo (gửi thật ở server). cb chỉ để sau lọc theo loại nếu cần."""
+    return [k for k in ai_kenh_doc(ma) if k.get("bat", True)]

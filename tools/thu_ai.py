@@ -1,0 +1,178 @@
+# CAM AI — động cơ luật cảnh báo (anh Huan chốt 14/12/2026). Bài thử THUẦN logic, không mạng, không cam thật.
+# Tiêu chí "đạt khi" đã chốt:
+#   - Mặt tiền đường: dòng người/xe ĐI NGANG liên tục KHÔNG báo; chỉ dừng lâu / đỗ lâu / tụ tập mới báo.   (A3, A4)
+#   - Cổng ban đêm: người vào VÙNG cổng mới báo, đi ngoài vùng không báo, ban ngày không báo.              (A5, A6)
+#   - Mỗi cam đặt đủ 8 tham số (đối tượng, vùng, giờ, hướng, dai dẳng, chống lặp, độ tin, số lượng).        (A7–A12)
+#   - Lưu = áp dụng ngay cho đúng cam; chọn nhiều cam bật theo preset.                                      (A13)
+# Model on-device cắm sau: chỉ cần sinh `ds` cho mỗi khung; động cơ KHÔNG đổi. CHƯA thử trên cam thật.
+import os
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/python"))
+import camlink_ai as A
+
+dat = 0
+
+
+def kt(ten, dk):
+    global dat
+    if not dk:
+        raise SystemExit("✖ TRƯỢT: " + ten)
+    dat += 1
+    print("✓", ten, flush=True)
+
+
+def det(idd, obj, x, y, conf=0.9, w=0.12, h=0.25):
+    return {"id": idd, "doi_tuong": obj, "x": x, "y": y, "w": w, "h": h, "do_tin": conf}
+
+
+def chay(dc, khung_list):
+    bao = []
+    for k in khung_list:
+        bao += dc.nhan(k)
+    return bao
+
+
+VUNG_CONG = [[0.4, 0.4], [0.6, 0.4], [0.6, 0.7], [0.4, 0.7]]      # ô vuông giữa khung = cổng
+
+# ---------------- A1/A2 preset theo view
+duong = A.preset_theo_view("duong")
+kt(f"A1: preset 'Mặt tiền đường' chỉ có dừng lâu / đỗ xe / tụ tập — KHÔNG có 'vào vùng' (đi ngang không báo) — {[l['loai'] for l in duong['luat']]}",
+   {l["loai"] for l in duong["luat"]} == {"lang_vang", "do_xe_lau", "tu_tap"})
+cong = A.preset_theo_view("cong")
+kt(f"A2: preset 'Cổng' có người ngoài giờ, vượt vạch, lảng vảng, đỗ xe, lửa/khói — {[l['loai'] for l in cong['luat']]}",
+   {l["loai"] for l in cong["luat"]} == {"nguoi_ngoai_gio", "vuot_vach", "lang_vang", "do_xe_lau", "lua_khoi"})
+kt("A2: mỗi luật có đủ 8 tham số", all(all(k in l for k in ("doi_tuong", "vung", "gio", "vach", "dai_dang_giay", "chong_lap_phut", "do_tin", "so_luong")) for l in cong["luat"]))
+
+# ---------------- A3 (ĐẦU BÀI): mặt tiền đường — dòng người + xe ĐI NGANG liên tục → 0 báo
+dc = A.DongCo(A.preset_theo_view("duong"))
+kh = []
+for t in range(60):            # mỗi 2 giây một người mới đi ngang (id khác nhau), xen xe chạy qua
+    ds = [det(f"nguoi{t // 2}", "nguoi", 0.1 + (t % 20) * 0.04, 0.6)]
+    if t % 5 == 0:
+        ds.append(det(f"xe{t // 5}", "xe", 0.2 + (t % 10) * 0.06, 0.8, w=0.2, h=0.15))
+    kh.append({"luc": float(t), "gio": 14, "ds": ds})
+bao = chay(dc, kh)
+kt(f"A3: mặt tiền đường, người/xe đi ngang suốt 60 giây → KHÔNG cảnh báo lần nào — {bao}", bao == [])
+
+# ---------------- A4: cùng view đó — người DỪNG LÂU và xe ĐỖ LÂU → mới báo
+dc = A.DongCo(A.preset_theo_view("duong"))
+bao = chay(dc, [{"luc": float(t), "gio": 14, "ds": [det("ke_la", "nguoi", 0.5, 0.6)]} for t in range(36)])
+kt(f"A4: người đứng lì 36 giây → báo đúng 1 lần 'lảng vảng / dừng lâu' — {[b['loai'] for b in bao]}",
+   [b["loai"] for b in bao] == ["lang_vang"])
+dc = A.DongCo(A.preset_theo_view("duong"))
+bao = chay(dc, [{"luc": float(t), "gio": 14, "ds": [det("xe_do", "xe", 0.5, 0.75, w=0.2, h=0.15)]} for t in range(130)])
+kt(f"A4: xe đỗ 130 giây → báo đúng 1 lần 'xe đỗ / dừng lâu' — {[b['loai'] for b in bao]}", [b["loai"] for b in bao] == ["do_xe_lau"])
+
+# ---------------- A5: engine lọc VÙNG + GIỜ sạch (một luật) — đêm, người trong vùng báo, người ngoài vùng không
+luat1 = {"luat": [A.luat_tu_loai("nguoi_ngoai_gio", vung=VUNG_CONG)]}
+dc = A.DongCo(luat1)
+kh = []
+for t in range(60):
+    ds = [det("khach_bo", "nguoi", 0.05, 0.9)]      # người đi NGOÀI vùng cổng
+    if t >= 5:
+        ds.append(det("ke_treo", "nguoi", 0.5, 0.6))  # vào TRONG vùng cổng từ giây 5, ở lại
+    kh.append({"luc": float(t), "gio": 2, "ds": ds})
+bao = chay(dc, kh)
+kt(f"A5: đêm, người vào vùng cổng + người đi ngoài vùng → đúng 1 cảnh báo, của kẻ TRONG vùng — {[(b['loai'], b['id']) for b in bao]}",
+   len(bao) == 1 and bao[0]["id"] == "ke_treo")
+
+# ---------------- A5b: preset CỔNG đầy đủ, khách vẽ vùng cổng → mọi luật theo vùng; người NGOÀI vùng không bao giờ báo
+luat = A.preset_theo_view("cong")
+for l in luat["luat"]:
+    if l.get("kieu") == "trong_vung":      # vẽ 1 vùng áp cho mọi luật không gian của cam
+        l["vung"] = VUNG_CONG
+dc = A.DongCo(luat)
+bao = chay(dc, kh)
+kt(f"A5b: preset cổng + vẽ vùng → KHÔNG cảnh báo nào của người đi ngoài vùng (khach_bo); có cảnh báo cho kẻ trong vùng — {sorted({(b['loai'], b['id']) for b in bao})}",
+   bao and all(b["id"] != "khach_bo" for b in bao) and any(b["loai"] == "nguoi_ngoai_gio" and b["id"] == "ke_treo" for b in bao))
+
+# ---------------- A6: cùng vậy nhưng BAN NGÀY (ngoài khung giờ đêm) → 0 báo
+dc = A.DongCo(luat1)
+bao = chay(dc, [{"luc": float(t), "gio": 14, "ds": [det("ke_treo", "nguoi", 0.5, 0.6)]} for t in range(20)])
+kt(f"A6: người trong vùng cổng nhưng ban ngày (luật chỉ đêm 22h–5h) → không báo — {bao}", bao == [])
+
+# ---------------- A7: dai dẳng — vào vùng chỉ 2 giây (<3) rồi ra → 0
+l1 = A.luat_tu_loai("nguoi_ngoai_gio", vung=VUNG_CONG)
+dc = A.DongCo({"luat": [l1]})
+kh = [{"luc": 0.0, "gio": 2, "ds": [det("x", "nguoi", 0.5, 0.6)]},
+      {"luc": 1.0, "gio": 2, "ds": [det("x", "nguoi", 0.5, 0.6)]},
+      {"luc": 2.0, "gio": 2, "ds": [det("x", "nguoi", 0.05, 0.9)]}]      # đã ra khỏi vùng
+kt(f"A7: vào vùng 2 giây (<3) rồi ra → không báo — {chay(dc, kh)}", chay(dc, kh) == [])
+
+# ---------------- A8: độ tin thấp (0.4 < 0.6) → 0
+dc = A.DongCo({"luat": [A.luat_tu_loai("nguoi_ngoai_gio", vung=VUNG_CONG)]})
+bao = chay(dc, [{"luc": float(t), "gio": 2, "ds": [det("mo", "nguoi", 0.5, 0.6, conf=0.4)]} for t in range(10)])
+kt(f"A8: phát hiện độ tin 0.4 < ngưỡng 0.6 → không báo — {bao}", bao == [])
+
+# ---------------- A9: vượt vạch theo hướng
+vach = {"a": [0.5, 0.0], "b": [0.5, 1.0], "huong": "ab"}
+dc = A.DongCo({"luat": [A.luat_tu_loai("vuot_vach", vach=vach)]})
+bao = chay(dc, [{"luc": 0.0, "gio": 12, "ds": [det("t1", "nguoi", 0.3, 0.5)]},
+                {"luc": 1.0, "gio": 12, "ds": [det("t1", "nguoi", 0.7, 0.5)]}])      # trái -> phải = a→b
+kt(f"A9: đi trái→phải qua vạch, hướng a→b → báo 1 — {[b['loai'] for b in bao]}", [b["loai"] for b in bao] == ["vuot_vach"])
+dc = A.DongCo({"luat": [A.luat_tu_loai("vuot_vach", vach=vach)]})
+bao = chay(dc, [{"luc": 0.0, "gio": 12, "ds": [det("t2", "nguoi", 0.7, 0.5)]},
+                {"luc": 1.0, "gio": 12, "ds": [det("t2", "nguoi", 0.3, 0.5)]}])      # phải -> trái, ngược hướng
+kt(f"A9: đi phải→trái (ngược hướng a→b) → không báo — {bao}", bao == [])
+dc = A.DongCo({"luat": [A.luat_tu_loai("vuot_vach", vach={"a": [0.5, 0.0], "b": [0.5, 1.0], "huong": "ba"})]})
+bao = chay(dc, [{"luc": 0.0, "gio": 12, "ds": [det("t3", "nguoi", 0.7, 0.5)]},
+                {"luc": 1.0, "gio": 12, "ds": [det("t3", "nguoi", 0.3, 0.5)]}])
+kt(f"A9: hướng b→a + đi phải→trái → báo 1 — {[b['loai'] for b in bao]}", [b["loai"] for b in bao] == ["vuot_vach"])
+
+# ---------------- A10: tụ tập — < K không báo, ≥ K báo
+dc = A.DongCo({"luat": [A.luat_tu_loai("tu_tap", vung=None, so_luong=3, dai_dang_giay=5)]})
+bao = chay(dc, [{"luc": float(t), "gio": 12, "ds": [det("a", "nguoi", 0.3, 0.6), det("b", "nguoi", 0.5, 0.6)]} for t in range(10)])
+kt(f"A10: 2 người (< ngưỡng 3) → không báo — {bao}", bao == [])
+dc = A.DongCo({"luat": [A.luat_tu_loai("tu_tap", vung=None, so_luong=3, dai_dang_giay=5)]})
+bao = chay(dc, [{"luc": float(t), "gio": 12, "ds": [det("a", "nguoi", 0.3, 0.6), det("b", "nguoi", 0.5, 0.6), det("c", "nguoi", 0.6, 0.6)]} for t in range(10)])
+kt(f"A10: 3 người ở ≥5 giây → báo 'tụ tập' đúng 1 lần — {[b['loai'] for b in bao]}", [b["loai"] for b in bao] == ["tu_tap"])
+
+# ---------------- A11: lửa/khói (xuất hiện, không cần vùng)
+dc = A.DongCo({"luat": [A.luat_tu_loai("lua_khoi")]})
+bao = chay(dc, [{"luc": float(t), "gio": 3, "ds": [det("k", "khoi", 0.5, 0.5, w=0.3, h=0.3)]} for t in range(8)])
+kt(f"A11: khói xuất hiện ≥3 giây → báo 'lửa/khói' — {[b['loai'] for b in bao]}", [b["loai"] for b in bao] == ["lua_khoi"])
+
+# ---------------- A12: chống báo lặp đúng N phút
+dc = A.DongCo({"luat": [A.luat_tu_loai("lang_vang", vung=None, dai_dang_giay=3, chong_lap_phut=5)]})
+bao = chay(dc, [{"luc": float(t), "gio": 12, "ds": [det("li", "nguoi", 0.5, 0.6)]} for t in range(200)])      # đứng lì > 3 phút
+kt(f"A12: người đứng lì 200 giây, chống lặp 5 phút → đúng 1 báo (chưa tới mốc lặp) — {len(bao)}", len(bao) == 1)
+dc = A.DongCo({"luat": [A.luat_tu_loai("lang_vang", vung=None, dai_dang_giay=3, chong_lap_phut=5)]})
+bao = chay(dc, [{"luc": float(t), "gio": 12, "ds": [det("li", "nguoi", 0.5, 0.6)]} for t in range(400)])      # > 6 phút
+kt(f"A12: đứng lì 400 giây (>6 phút) → báo lại lần 2 sau mốc 5 phút — {len(bao)}", len(bao) == 2)
+
+# ---------------- A13: lưu = áp dụng (core, dự án tạm)
+import camlink_core as K
+g = tempfile.mkdtemp(prefix="camlink_ai_")
+K.khoi_tao(g)
+os.makedirs(os.path.join(K.GOC, "duan"), exist_ok=True)
+K._ghi_du_an("d1", {"ten": "Dự án 1", "diem": {"1": {"ten": "Cổng", "so": 2}, "2": {"ten": "Sân", "so": 1}}})
+kt("A13: chưa bật thì cam chưa có luật AI", K.ai_doc("d1", "1", 1) is None)
+K.ai_luu("d1", "1", 1, K.ai_preset("cong"))
+doc = K.ai_doc("d1", "1", 1)
+kt(f"A13: lưu preset 'cổng' cho cam 1 điểm 1 → đọc lại đúng view + luật — {doc and doc.get('view')}",
+   doc and doc.get("view") == "cong" and len(doc["luat"]) == 5)
+kt("A13: cam khác (cam 2) không bị ảnh hưởng", K.ai_doc("d1", "1", 2) is None)
+n = K.ai_bat_nhieu("d1", [("1", 2), ("2", 1)], "duong")
+kt(f"A13: chọn nhiều cam bật 1 lượt theo view 'đường' → {n} cam, đọc lại đúng", n == 2 and K.ai_doc("d1", "2", 1)["view"] == "duong")
+kt("A13: danh sách cam đã bật AI đủ 3 cam", set(K.ai_ds_bat("d1")) == {"1:1", "1:2", "2:1"})
+K.ai_luu("d1", "1", 1, None)
+kt("A13: lưu None = tắt AI cam đó, các cam khác còn", K.ai_doc("d1", "1", 1) is None and set(K.ai_ds_bat("d1")) == {"1:2", "2:1"})
+
+# ---------------- B: kênh cảnh báo (đẩy Zalo / SMS / app) — anh Huan bổ sung 14/12
+kt(f"B1: thư viện kênh có app, Zalo, SMS, Telegram — {[k['ma'] for k in A.kenh_thu_vien()]}",
+   {k["ma"] for k in A.kenh_thu_vien()} == {"app", "zalo", "sms", "telegram"})
+kt("B2: dự án chưa cấu hình kênh → mặc định Thông báo trong app (miễn phí), đang bật",
+   K.ai_kenh_doc("d1") == [{"loai": "app", "bat": True}])
+kt(f"B3: soạn nội dung cảnh báo có loại sự kiện + cam + điểm + giờ — {A.soan_tin({'ten': 'Người vào vùng cấm', 'luc': 0}, 'Cam 1', 'Cổng')}",
+   "Người vào vùng cấm" in A.soan_tin({"ten": "Người vào vùng cấm", "luc": 0}, "Cam 1", "Cổng") and "Cam 1" in A.soan_tin({"ten": "x", "luc": 0}, "Cam 1"))
+K.ai_kenh_luu("d1", [{"loai": "app", "bat": True}, {"loai": "zalo", "dia_chi": "0909000111", "bat": True}, {"loai": "sms", "dia_chi": "0909000111", "bat": False}])
+kenh = K.ai_kenh_doc("d1")
+kt(f"B4: liên kết Zalo (số ĐT) → lưu-đọc đúng, app vẫn bật, SMS tắt — {kenh}",
+   len(kenh) == 3 and kenh[1]["loai"] == "zalo" and kenh[1]["dia_chi"] == "0909000111")
+nhan = K.ai_dinh_tuyen("d1", {"loai": "nguoi_ngoai_gio", "luc": 0})
+kt(f"B5: định tuyến 1 cảnh báo → chỉ các kênh đang bật nhận (app + Zalo), SMS tắt không nhận — {[k['loai'] for k in nhan]}",
+   [k["loai"] for k in nhan] == ["app", "zalo"])
+
+print(f"\nKẾT QUẢ: {dat} mục đạt — thu_ai · model on-device + gửi thật ZNS/SMS chưa nối (phần server), chưa thử trên cam thật")
