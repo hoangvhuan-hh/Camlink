@@ -209,22 +209,34 @@ kt("N20f: nút 'Mở thêm cam qua modem' chỉ hiện khi điểm vừa có cam
    'if (j.optBoolean("mo_them")) hop.setNeutralButton("Mở thêm cam qua modem")' in _cc)
 kt("N20g: modem đang khoá / không đủ quyền → hộp báo chỉ có nút 'Dừng', không mời thử lại ngay (thử lại chỉ làm khoá lâu hơn)",
    'vi == "sai_pass_modem" || vi == "thieu" || vi == "noi_khac" || vi == "khong_vao"' in _md and '"khoa"' not in _md)
-# N22 (2.26.0): màn Cam AI — soát màn hình (đọc nguồn Kotlin), không cần thiết bị.
+# N22 (2.26.0): màn Cam AI — soát màn hình (đọc nguồn Kotlin + lõi), không cần thiết bị.
 _kdir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/java/vn/vinalite/camlink")
 _ai = open(os.path.join(_kdir, "CamAiActivity.kt"), encoding="utf-8").read()
+_vv = open(os.path.join(_kdir, "VungView.kt"), encoding="utf-8").read()
 _gs = open(os.path.join(_kdir, "GiamSatActivity.kt"), encoding="utf-8").read()
+_pyai = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/python/camlink_ai.py"), encoding="utf-8").read()
 _mf = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/AndroidManifest.xml"), encoding="utf-8").read()
-kt("N22a: có nút 'Bật cam AI' trong ô cam ở Giám sát, mở CamAiActivity kèm định danh cam (ma/stt/cam) + url để vẽ vùng",
+kt("N22a: nút 'Bật cam AI' ở ô cam Giám sát, mở CamAiActivity kèm định danh cam (ma/stt/cam) + url",
    'Bật cam AI' in _gs and "CamAiActivity::class.java" in _gs and 'putExtra("stt"' in _gs and 'putExtra("cam"' in _gs and 'putExtra("url"' in _gs)
-kt("N22b: CamAiActivity được khai báo trong AndroidManifest (không thì bấm nút sẽ văng)", ".CamAiActivity" in _mf)
-kt("N22c: màn Cam AI đi đúng 3 bước — chọn view, vẽ vùng/vạch, chọn kênh",
-   "1. Cam này nhìn gì?" in _ai and "2. Vẽ vùng" in _ai and "3. Nhận cảnh báo ở đâu?" in _ai and "ai_view_json" in _ai)
-kt("N22d: kênh app mặc định BẬT và KHOÁ (không đẩy đi đâu); nhãn miễn phí/trả phí hiện cho khách tự chọn",
-   'if (k.optString("ma") == "app") { isChecked = true; isEnabled = false }' in _ai and "miễn phí" in _ai and "trả phí" in _ai)
-kt("N22e: ô nhập số điện thoại chỉ hiện khi chọn kênh NGOÀI app (Zalo/SMS/Telegram), ẩn khi chỉ có app",
-   'visibility = View.GONE' in _ai and 'filterKeys { it != "app" }' in _ai)
-kt("N22f: nút Lưu gọi đúng cổng lưu luật + lưu kênh của lõi (lưu = áp dụng)",
-   'callAttr("ai_tao_luat"' in _ai and 'callAttr("ai_luu_json"' in _ai and 'callAttr("ai_kenh_luu_json"' in _ai)
-kt("N22g: lấy ảnh cam thất bại thì KHÔNG chặn — vẫn cho vẽ vùng / để cả khung, nói rõ",
-   "Không lấy được ảnh cam" in _ai and "cả khung" in _ai and "chupAnh" in _ai)
+kt("N22b: CamAiActivity khai báo trong AndroidManifest (không thì bấm là văng)", ".CamAiActivity" in _mf)
+kt("N22c: màn đủ 6 bước — view, đối tượng, giờ, độ nhạy, vẽ vùng, kênh",
+   all(x in _ai for x in ("1. Cam này nhìn gì?", "2. Báo khi thấy gì?", "3. Khi nào báo?", "4. Độ nhạy", "5. Vẽ vùng", "6. Nhận cảnh báo ở đâu?")))
+kt("N22d (LỖI radio cũ): radio tự vẽ, chọn 1 cái thì các cái khác về '◯' — không còn bug chọn 2 view",
+   '"◯  "' in _ai and '"◉  "' in _ai and "RadioGroup" not in _ai)
+kt("N22e: chọn view hiện dòng 'sẽ báo gì' (preset mô tả); lõi trả mo_ta cho từng view",
+   "capNhatMoTa" in _ai and "mo_ta" in _ai and "def mo_ta_view" in _pyai and 'MO_TA_VIEW = {' in _pyai)
+kt("N22f: lọc đối tượng + khung giờ + độ nhạy đều gửi xuống lõi khi lưu",
+   all(x in _ai for x in ('put("doi_tuong"', 'put("gio"', 'put("do_nhay"')) and 'callAttr("ai_tao_luat"' in _ai)
+kt("N22g: kênh app mặc định bật+khoá; nhãn miễn phí/trả phí; ô SĐT chỉ hiện khi chọn kênh ngoài app",
+   'if (k.optString("ma") == "app") { isChecked = true; isEnabled = false }' in _ai and "trả phí" in _ai
+   and 'visibility = View.GONE' in _ai and 'filterKeys { it != "app" }' in _ai)
+kt("N22h: mở lại màn NẠP đúng cấu hình đã lưu (luật + kênh của cam đó)",
+   "napCuaHienCo" in _ai and 'callAttr("ai_doc_json"' in _ai and 'callAttr("ai_kenh_doc_json"' in _ai and "napVung" in _ai)
+kt("N22i: 'Đổi hướng' chỉ hiện khi đang vẽ vạch (vẽ vùng thì ẩn) — bớt rối",
+   'nutHuong.visibility = if (vung.cheDo == "vach") View.VISIBLE else View.GONE' in _ai)
+kt("N22j: lấy ảnh cam hỏng KHÔNG chặn — vẫn vẽ / để trống = cả khung; và không lặp lại y nguyên câu báo",
+   "chupAnh" in _ai and "Chưa lấy được ảnh cam" in _ai and _ai.count("Không lấy được ảnh cam") == 0)
+kt("N22k: nạp lại vùng/vạch đã lưu để khách mở ra thấy đúng (VungView có hàm nạp)",
+   "fun napVung" in _vv and "fun napVach" in _vv)
+
 print(f"\n✓ đi thử như người dùng: {dat}/{dat} đạt")

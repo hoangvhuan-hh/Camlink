@@ -208,4 +208,42 @@ lc2 = _json.loads(K.ai_tao_luat("cong", vung, va))
 kt("C5: vẽ thêm vạch → luật vượt vạch nhận đúng vạch + hướng",
    any(l["kieu"] == "vuot_vach" and l["vach"]["huong"] == "ab" for l in lc2["luat"]))
 
+# ---------------- D: giảm báo rác — mô tả preset, lọc đối tượng, khung giờ, độ nhạy, nạp lại (2.26.0 UI)
+vs = _json.loads(K.ai_view_json())
+kt("D1: mỗi view có dòng mô tả 'sẽ báo gì' (không rỗng) để khách thấy trước khi chọn",
+   all(v.get("mo_ta", "").strip() for v in vs) and len(vs) == 4)
+
+tc_bo_xe = _json.dumps({"doi_tuong": ["nguoi"], "gio": "", "do_nhay": "vua"})
+lcx = _json.loads(K.ai_tao_luat("cong", "", "", tc_bo_xe))
+kt(f"D2: khách bỏ 'xe' → không còn luật nào canh xe — {[l['doi_tuong'] for l in lcx['luat']]}",
+   all(l["doi_tuong"] != "xe" for l in lcx["luat"]) and any(l["doi_tuong"] == "nguoi" for l in lcx["luat"]))
+kt("D2b: lọc đối tượng KHÔNG đụng tới lửa/khói (luôn giữ để an toàn)",
+   any(l["doi_tuong"] == "khoi" for l in lcx["luat"]))
+
+tc_dem = _json.dumps({"doi_tuong": ["nguoi", "xe"], "gio": "dem", "do_nhay": "vua"})
+lcd = _json.loads(K.ai_tao_luat("san", "", "", tc_dem))
+kt("D3: chọn 'chỉ ban đêm' → mọi luật đều gắn khung giờ đêm (không chạy ban ngày)",
+   all(l.get("gio") and l["gio"]["tu"] == "18:00" for l in lcd["luat"]))
+tc_ngay = _json.dumps({"doi_tuong": ["nguoi", "xe"], "gio": "", "do_nhay": "vua"})
+lcn = _json.loads(K.ai_tao_luat("san", "", "", tc_ngay))
+kt("D3b: để 'cả ngày' → không ép khung giờ (giữ mặc định của từng luật)",
+   any(l.get("gio") is None for l in lcn["luat"]))
+
+base = {l["loai"]: l.get("dai_dang_giay") for l in _json.loads(K.ai_tao_luat("san", "", "", _json.dumps({"doi_tuong":["nguoi","xe"],"gio":"","do_nhay":"vua"})))["luat"]}
+cao = {l["loai"]: l.get("dai_dang_giay") for l in _json.loads(K.ai_tao_luat("san", "", "", _json.dumps({"doi_tuong":["nguoi","xe"],"gio":"","do_nhay":"cao"})))["luat"]}
+thap = {l["loai"]: l.get("dai_dang_giay") for l in _json.loads(K.ai_tao_luat("san", "", "", _json.dumps({"doi_tuong":["nguoi","xe"],"gio":"","do_nhay":"thap"})))["luat"]}
+k0 = next(l for l in base if base[l])
+kt(f"D4: độ nhạy cao báo nhanh hơn, thấp báo chậm hơn (đứng lâu hơn mới báo) — {k0}: cao {cao[k0]} < vừa {base[k0]} < thấp {thap[k0]}",
+   cao[k0] < base[k0] < thap[k0])
+
+lc_chon = _json.loads(K.ai_tao_luat("cong", vung, "", _json.dumps({"doi_tuong": ["nguoi"], "gio": "dem", "do_nhay": "cao"})))
+kt("D5: luật có kèm 'chon' (lựa chọn của khách) để mở lại màn khôi phục đúng",
+   lc_chon.get("chon", {}).get("view") == "cong" and lc_chon["chon"]["gio"] == "dem"
+   and lc_chon["chon"]["do_nhay"] == "cao" and lc_chon["chon"]["doi_tuong"] == ["nguoi"]
+   and lc_chon["chon"].get("vung") == _json.loads(vung))
+K.ai_luu_json("d2", "9", 1, _json.dumps(lc_chon))
+lc_lai = _json.loads(K.ai_doc_json("d2", "9", 1))
+kt("D5b: lưu rồi đọc lại → 'chon' còn nguyên (nạp lại form đúng ý khách)",
+   lc_lai["chon"]["view"] == "cong" and lc_lai["chon"]["gio"] == "dem" and lc_lai["chon"]["doi_tuong"] == ["nguoi"])
+
 print(f"\nKẾT QUẢ: {dat} mục đạt — thu_ai · model on-device + gửi thật ZNS/SMS chưa nối (phần server), chưa thử trên cam thật")

@@ -48,6 +48,23 @@ class VungView(ctx: Context) : View(ctx) {
 
     fun xoa() { diem.clear(); invalidate() }
 
+    fun coDiem() = diem.isNotEmpty()
+
+    /** Nạp lại vùng đã lưu (toạ độ chuẩn hoá) để khách mở lại thấy đúng. */
+    fun napVung(a: JSONArray) {
+        cheDo = "vung"; diem.clear()
+        for (i in 0 until a.length()) { val p = a.getJSONArray(i); diem.add(floatArrayOf(p.getDouble(0).toFloat(), p.getDouble(1).toFloat())) }
+        invalidate()
+    }
+
+    fun napVach(o: org.json.JSONObject) {
+        cheDo = "vach"; diem.clear()
+        val a = o.getJSONArray("a"); val b = o.getJSONArray("b")
+        diem.add(floatArrayOf(a.getDouble(0).toFloat(), a.getDouble(1).toFloat()))
+        diem.add(floatArrayOf(b.getDouble(0).toFloat(), b.getDouble(1).toFloat()))
+        invalidate()
+    }
+
     override fun onDraw(c: Canvas) {
         val o = oAnh()
         val b = anh
