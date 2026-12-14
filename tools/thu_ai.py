@@ -189,4 +189,23 @@ nhan = K.ai_dinh_tuyen("d2", {"loai": "lua_khoi", "luc": 0})
 kt(f"B6: khách KHÔNG chọn kênh ngoài nào → cảnh báo chỉ nằm trong app, không đẩy đi đâu — {[k['loai'] for k in nhan]}",
    [k["loai"] for k in nhan] == ["app"])
 
+# ---------------- C: cổng JSON cho màn hình Kotlin (2.26.0)
+import json as _json
+vung = "[[0.4,0.4],[0.6,0.4],[0.6,0.7],[0.4,0.7]]"
+lc = _json.loads(K.ai_tao_luat("cong", vung, ""))
+kt("C1: tạo luật từ view + vùng khách vẽ → mọi luật không gian nhận đúng vùng đó",
+   all(l["vung"] == _json.loads(vung) for l in lc["luat"] if l["kieu"] == "trong_vung") and lc["view"] == "cong")
+K.ai_luu_json("d2", "1", 3, K.ai_tao_luat("duong", "", ""))
+kt("C2: lưu qua cổng JSON → đọc lại đúng view", _json.loads(K.ai_doc_json("d2", "1", 3))["view"] == "duong")
+kt("C3: cổng JSON của kênh đọc được thư viện + mặc định app",
+   {k["ma"] for k in _json.loads(K.ai_kenh_thu_vien_json())} == {"app", "telegram", "zalo", "sms"}
+   and _json.loads(K.ai_kenh_doc_json("d2"))[0]["loai"] in ("app", "zalo"))
+K.ai_kenh_luu_json("d2", _json.dumps([{"loai": "app", "bat": True}, {"loai": "telegram", "dia_chi": "@huan", "bat": True}]))
+kt("C4: lưu kênh qua cổng JSON (Telegram free) → đọc lại đúng",
+   [k["loai"] for k in _json.loads(K.ai_kenh_doc_json("d2"))] == ["app", "telegram"])
+va = "{\"a\":[0.5,0],\"b\":[0.5,1],\"huong\":\"ab\"}"
+lc2 = _json.loads(K.ai_tao_luat("cong", vung, va))
+kt("C5: vẽ thêm vạch → luật vượt vạch nhận đúng vạch + hướng",
+   any(l["kieu"] == "vuot_vach" and l["vach"]["huong"] == "ab" for l in lc2["luat"]))
+
 print(f"\nKẾT QUẢ: {dat} mục đạt — thu_ai · model on-device + gửi thật ZNS/SMS chưa nối (phần server), chưa thử trên cam thật")

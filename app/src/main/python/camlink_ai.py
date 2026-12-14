@@ -220,3 +220,13 @@ def soan_tin(cb, ten_cam, ten_diem=""):
     if ten_diem:
         noi += f" ({ten_diem})"
     return noi + f" lúc {gio}."
+
+
+def ap_vung(luat_cam, vung=None, vach=None):
+    """Khách vẽ MỘT vùng (và/hoặc một vạch) trên khung hình cam → áp cho các luật tương ứng của cam đó."""
+    for l in (luat_cam or {}).get("luat", []):
+        if l.get("kieu") == "trong_vung" and vung:
+            l["vung"] = vung
+        if l.get("kieu") == "vuot_vach" and vach:
+            l["vach"] = vach
+    return luat_cam

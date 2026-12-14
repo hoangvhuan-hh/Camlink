@@ -3431,3 +3431,40 @@ def ai_kenh_luu(ma, kenh):
 def ai_dinh_tuyen(ma, cb):
     """Các kênh đang bật sẽ nhận một cảnh báo (gửi thật ở server). cb chỉ để sau lọc theo loại nếu cần."""
     return [k for k in ai_kenh_doc(ma) if k.get("bat", True)]
+
+
+# ---- Cam AI: cổng JSON cho màn hình Kotlin gọi gọn (2.26.0) ----
+def ai_view_json():
+    import camlink_ai as A
+    return json.dumps(A.danh_sach_view(), ensure_ascii=False)
+
+
+def ai_tao_luat(view, vung_json="", vach_json=""):
+    """Tạo luật cho một cam từ view + vùng/vạch khách vẽ → JSON luat_cam."""
+    import camlink_ai as A
+    lc = A.preset_theo_view(view)
+    A.ap_vung(lc, json.loads(vung_json) if vung_json else None, json.loads(vach_json) if vach_json else None)
+    return json.dumps(lc, ensure_ascii=False)
+
+
+def ai_doc_json(ma, stt, cam):
+    return json.dumps(ai_doc(ma, stt, cam), ensure_ascii=False)
+
+
+def ai_luu_json(ma, stt, cam, luat_json):
+    ai_luu(ma, stt, cam, json.loads(luat_json) if luat_json else None)
+    return True
+
+
+def ai_kenh_thu_vien_json():
+    import camlink_ai as A
+    return json.dumps(A.kenh_thu_vien(), ensure_ascii=False)
+
+
+def ai_kenh_doc_json(ma):
+    return json.dumps(ai_kenh_doc(ma), ensure_ascii=False)
+
+
+def ai_kenh_luu_json(ma, kenh_json):
+    ai_kenh_luu(ma, json.loads(kenh_json))
+    return True
