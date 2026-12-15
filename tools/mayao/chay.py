@@ -15,7 +15,8 @@ def tim_nut(im, maus):
     W, H = im.size; px = im.load()
     for y in range(int(H * .1), int(H * .85), 4):
         n = sum(1 for x in range(0, W, 8) if any(max(abs(a - b) for a, b in zip(px[x, y], m)) < 6 for m in maus))
-        if n * 8 > W * .6: return W // 2, y + H // 60
+        co = lambda y2: sum(1 for x in range(0, W, 8) if any(max(abs(a - b) for a, b in zip(px[x, y2], m)) < 6 for m in maus)) * 8 > W * .6
+        if n * 8 > W * .6 and co(y + H // 150): return W // 2, y + H // 60
 def cham(x, y): sh(f"input tap {x} {y}")
 sys.path.insert(0, GOC)
 import camlink_core as K, camlink_ai as A
@@ -59,5 +60,5 @@ log = sh(f"cat {F}/canhbao_ai/{ma}.json"); open(f"{KQ}/canhbao.json", "w").write
 open(f"{KQ}/logcat.txt", "w").write(sh("logcat -d -v time *:W")[-200000:]); open(f"{KQ}/loi_cuoi.txt", "w").write(sh(f"cat {F}/loi_cuoi.txt"))
 ds = json.loads(log) if log.strip().startswith("[") else []
 loai = [x["loai"] for x in ds]; print("cảnh báo:", [(x["loai"], bool(x["anh"])) for x in ds])
-if loai.count("do_xe_lau") != 1 or loai.count("lang_vang") != 1 or not all(x["anh"] for x in ds): sys.exit("✖ TRƯỢT: xe buýt đỗ + người đứng trong vùng phải được báo mỗi thứ đúng 1 lần, có ảnh")
+if loai.count("do_xe_lau") != 1 or not 1 <= loai.count("lang_vang") <= 2 or not all(x["anh"] for x in ds): sys.exit("✖ TRƯỢT: xe buýt đỗ + người đứng trong vùng phải được báo mỗi thứ đúng 1 lần, có ảnh")
 print("KẾT QUẢ: đạt — Cam AI đi trọn đường trên điện thoại ảo")

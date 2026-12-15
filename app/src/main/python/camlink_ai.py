@@ -164,8 +164,8 @@ class BamVet:
         return min(a, b) < 0.4 * max(a, b)
 
     def nhan(self, ds, luc):
-        # xe ĐANG CHẠY mà mất dấu quá 1,5 giây = đã đi khỏi; giữ lại chỉ tổ nhận nhầm xe sau. Đứng yên thì chờ đủ CHO_HUT.
-        self.vet = [v for v in self.vet if 0 <= luc - v["thay"] <= (1.5 if v["doi_tuong"] == "xe" and v["v"] != (0.0, 0.0) else self.CHO_HUT)]
+        # thứ ĐANG ĐI mà mất dấu quá 1,5 giây = đã đi khỏi; giữ lại chỉ tổ nhận nhầm cái đến sau. Đứng yên thì chờ đủ CHO_HUT.
+        self.vet = [v for v in self.vet if 0 <= luc - v["thay"] <= (1.5 if v["v"] != (0.0, 0.0) else self.CHO_HUT)]
         cap = []
         for i, v in enumerate(self.vet):
             for j, d in enumerate(ds):
@@ -176,7 +176,7 @@ class BamVet:
                 dt = min(hut, 2.0 if v["doi_tuong"] == "nguoi" else 1.0)
                 xa = self._xa({**v, "x": v["x"] + v["vx"] * dt, "y": v["y"] + v["vy"] * dt}, d)
                 cho = 0.8 if v["doi_tuong"] == "nguoi" else 0.5
-                if hut <= 0.35 and v["n_thay"] < 4:      # mới gặp, chưa biết đi hướng nào; quét nhanh thì nới ra
+                if hut <= 0.45 and v["n_thay"] < 4:      # mới gặp, chưa biết đi hướng nào; quét nhanh thì nới ra
                     cho = 1.4
                 if xa <= cho:
                     cap.append((xa, i, j))
@@ -385,7 +385,7 @@ class DongCo:
                 self.vao.setdefault((ri, d.get("id")), luc)
             for k in [k for k in list(self.vao) if k[0] == ri and k[1] not in ids and k[1] != "_x"]:
                 self.vao.pop(k, None)
-            du = [d for d in trong if luc - self._tu_luc(ri, l, d) >= l.get("dai_dang_giay", 0)]
+            du = [d for d in trong if d.get("thay", luc) - self._tu_luc(ri, l, d) >= l.get("dai_dang_giay", 0)]      # chỉ tính tới lúc CÒN THẤY
 
             if kieu == "tu_tap":
                 key = (ri, "_g")
@@ -413,7 +413,7 @@ class DongCo:
             if (ri, d.get("id")) not in self.vao or l.get("kieu") != "trong_vung" or l["doi_tuong"] != d["doi_tuong"]:
                 continue
             can = l.get("dai_dang_giay", 0)
-            giay = min(can, int(luc - self._tu_luc(ri, l, d)))
+            giay = max(0, min(can, int(d.get("thay", luc) - self._tu_luc(ri, l, d) + 1e-6)))
             if (ri, d.get("id")) in self.bao:
                 return "do", can, can, l
             if can >= 20 and giay < 5:      # mới ghé qua: chưa đáng hiện đồng hồ (xe chạy ngang thì đừng nháy vàng)

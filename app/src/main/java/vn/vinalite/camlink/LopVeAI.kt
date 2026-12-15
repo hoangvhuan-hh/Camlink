@@ -62,9 +62,14 @@ class LopVeAI(ctx: Context, private val oHinh: () -> RectF?) : View(ctx) {
             val net = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
             val to = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
             val chu = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 11f * dp; isFakeBoldText = true }
+            val daCoNhan = ArrayList<RectF>()
             fun nhan(t: String, trai: Float, tren: Float, nen: Int, mauChu: Int) {
                 val cao = 16f * dp; val rong = chu.measureText(t) + 8f * dp
-                val l = trai.coerceIn(o.left, maxOf(o.left, o.right - rong)); val tr = tren.coerceIn(o.top, maxOf(o.top, o.bottom - cao))
+                val l = trai.coerceIn(o.left, maxOf(o.left, o.right - rong)); var tr = tren.coerceIn(o.top, maxOf(o.top, o.bottom - cao))
+                // sát nhau thì dời nhãn lên từng nấc; hết chỗ thì bỏ nhãn, khung vẫn còn
+                var lan = 0
+                while (daCoNhan.any { RectF.intersects(it, RectF(l, tr, l + rong, tr + cao)) }) { tr -= cao; if (++lan > 3 || tr < o.top) return }
+                daCoNhan.add(RectF(l, tr, l + rong, tr + cao))
                 to.color = nen; c.drawRect(l, tr, l + rong, tr + cao, to)
                 chu.color = mauChu; c.drawText(t, l + 4f * dp, tr + 12f * dp, chu)
             }
@@ -92,11 +97,11 @@ class LopVeAI(ctx: Context, private val oHinh: () -> RectF?) : View(ctx) {
                 val a = w.optJSONArray("a"); val b = w.optJSONArray("b")
                 if (a != null && b != null) c.drawLine(x(a.getDouble(0)), y(a.getDouble(1)), x(b.getDouble(0)), y(b.getDouble(1)), net)
             }
-            // 2) khung bám từng đối tượng — xám vẽ trước, vàng/đỏ đè lên trên
+            // 2) khung bám từng đối tượng — vàng/đỏ vẽ trước để giành chỗ đặt nhãn, xám sau
             val ds = d.optJSONArray("ds")
             if (coDoiTuong && ds != null) for (luot in 0..1) for (i in 0 until ds.length()) {
                 val t = ds.getJSONObject(i); val muc = t.optString("muc")
-                if ((muc == "xam") != (luot == 0)) continue
+                if ((muc == "xam") != (luot == 1)) continue
                 if (!t.optBoolean("hien", true)) continue
                 val hj = t.getJSONArray("hop")
                 val h = hopLuc?.invoke(t.optInt("id")) ?: FloatArray(4) { q -> hj.getDouble(q).toFloat() }

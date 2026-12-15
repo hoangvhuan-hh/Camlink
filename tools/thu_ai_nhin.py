@@ -132,6 +132,19 @@ kt(f"Q4: hộp trên ảnh cắt quy đúng về khung hình đầy đủ — {k
 so[0] += 1; K.ai_luu("d", "1", so[0], A.tao_luat("cong", None, {"a": [.3, .5], "b": [.3, .9], "huong": "ab"}, {"doi_tuong": ["nguoi", "xe"]}))
 kt(f"Q5: chỉ kẻ vạch (không vùng) → vẫn quét cả khung, vì các luật khác của cam canh cả khung — {o_quet(so[0])}", o_quet(so[0]) == [0, 0, 1, 1])
 
+# ---- G: lỗi lộ ra khi quay phim xe chạy trên điện thoại ảo 15/12
+c = moi(); cuoi = None
+for i in range(90):
+    t = i * .1; k = khung(c, [hop(0.75, 0.8, .05, .25, "person")] if t < 3 else [], t)
+    if t >= 4: cuoi = cuoi or [d["nhan"] for d in k["ds"] if d["hien"]]
+kt(f"G1: người đứng 3 giây rồi đi mất → khung tắt trong 1 giây, đồng hồ KHÔNG đếm tiếp cho người không còn đó — {cuoi}", not cuoi)
+c = moi(); gio = []
+for i in range(40): k = khung(c, [hop(0.75, 0.8)] if i < 20 else [], i * 1.0 if i < 20 else 19 + (i - 19) * .25); gio += [d["nhan"] for d in k["ds"]][:1]
+kt(f"G1b: xe đỗ bị che tạm thì giữ khung, đồng hồ đứng ở số giây lúc còn thấy — {gio[19]} → {gio[-1]}", gio[19] == gio[-1] == "Ô tô · 19/120 giây")
+c = moi(); bao = []
+for i in range(60): bao += khung(c, [hop(x, 0.8, .05, .25, "person") for x in (.6, .72, .84)][: 3 if i > 2 else 2], i)["canh_bao"]
+kt(f"G2: 3 người cùng đứng lâu → MỘT tin 'lảng vảng', không phải 3 tin dồn dập — {[b['loai'] for b in bao]}", [b["loai"] for b in bao].count("lang_vang") == 1)
+
 # ---- L: ảnh cảnh báo + lời hứa
 p = os.path.join(g, "a.jpg"); open(p, "wb").write(b"x"); c = moi(); b = []
 for i in range(125):

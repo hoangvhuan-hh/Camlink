@@ -3402,6 +3402,7 @@ def ai_khung_tu_model_json(ma, stt, cam, bbox_json, rong, cao, luc):
                                         float(rong), float(cao), float(luc)), ensure_ascii=False)
 
 
+_AI_VUA_BAO = {}  # (ma,stt,cam,loại) -> lúc báo gần nhất
 _AI_BAM = {}      # (ma,stt,cam) -> BamVet
 _AI_LUAT = {}     # (ma,stt,cam) -> (mtime file dự án, luật) — vòng AI chạy ~2 khung/giây, không đọc lại cả file dự án mỗi khung
 
@@ -3437,9 +3438,13 @@ def ai_khung_ve(ma, stt, cam, bbox, rong, cao, luc, o=None):
     if not cu or cu[0] != chu_ky:
         _AI_DONGCO[k] = cu = (chu_ky, A.DongCo(luat))
     ds = _AI_BAM.setdefault(k, A.BamVet()).nhan(A.tu_model(bbox, rong, cao, o), luc)
-    cbs = cu[1].nhan({"luc": luc, "ds": ds})
-    for cb in cbs:
-        ai_ghi_canh_bao(ma, stt, cam, cb)
+    cbs = []
+    for cb in cu[1].nhan({"luc": luc, "ds": ds}):      # nhiều người / xe cùng phạm một luật gần như cùng lúc → MỘT tin (ảnh kèm đã thấy đủ)
+        moc = _AI_VUA_BAO.get(k + (cb["loai"],))
+        if moc is None or not 0 <= luc - moc < 10:
+            _AI_VUA_BAO[k + (cb["loai"],)] = luc
+            ai_ghi_canh_bao(ma, stt, cam, cb)
+            cbs.append(cb)
     return dict(A.mo_ta_khung(luat, cu[1], ds, luc), canh_bao=cbs)
 
 

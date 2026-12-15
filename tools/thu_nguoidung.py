@@ -314,4 +314,6 @@ kt("N27d: app cắt đúng ô quét của vùng canh trước khi đưa vào mod
 
 kt("N27e: máy yếu (quét một lần lâu hơn 150 mili giây) thì nghỉ giữa hai lần quét, không để AI chiếm hết máy làm giật video", "fun nghi(" in _gs and "nghi(cho, System.currentTimeMillis() - chup)" in _gs)
 
+kt("N27f: nhiều đối tượng sát nhau thì nhãn không đè lên nhau (dời lên, hết chỗ thì bỏ nhãn, giữ khung)", "RectF.intersects" in _lv and "daCoNhan" in _lv)
+
 print(f"\n✓ đi thử như người dùng: {dat}/{dat} đạt")
