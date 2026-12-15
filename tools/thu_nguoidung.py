@@ -307,6 +307,6 @@ kt("N26i: cảnh báo kèm ảnh (có khung vẽ) và màn Cảnh báo hiện �
 kt("N27a: quét xong là quét tiếp ngay (nhịp 100 mili giây), không chờ nhịp 500 cứng như 2.29.0", "NHIP_QUET = 100L" in _gs and "aiNhanh" in _gs)
 kt("N27b: lớp vẽ trượt khung theo từng khung màn hình bằng TruotKhung, giờ tính từ lúc CHỤP chứ không phải lúc quét xong",
    "TruotKhung()" in _lv and "postInvalidateOnAnimation()" in _lv and "a.lop.dat(k, chup)" in _gs)
-kt("N27c: rời điểm / rời màn thì vòng quét nhanh cũng dừng", _gs.count("ui.removeCallbacks(aiTick)") == _gs.count("ui.removeCallbacks(aiNhanh)") and "if (!dangMoMan" in _gs)
+kt("N27c: rời điểm / rời màn thì vòng quét nhanh cũng dừng", _gs.count("ui.removeCallbacks(aiTick)") == _gs.count("ui.removeCallbacks(aiTick); ui.removeCallbacks(aiNhanh)") >= 4 and "if (!dangMoMan" in _gs)
 
 print(f"\n✓ đi thử như người dùng: {dat}/{dat} đạt")
