@@ -59,11 +59,12 @@ def preset_theo_view(view):
 
 
 # ---- Mô tả "sẽ báo gì" cho mỗi view (cho khách thấy trước khi chọn) ----
+# 2.29.0: CHỈ ghi thứ model đang nhận được (người / xe / động vật). Luật lửa/khói, gói hàng, mất đồ còn trong bộ cài nhưng chưa có model nuôi → không hứa.
 MO_TA_VIEW = {
-    "cong": "Báo người lạ vào ban đêm, trèo/vượt rào, lảng vảng, xe đỗ lâu, lửa/khói.",
-    "san": "Báo người lạ ngoài giờ, tụ tập đông, bỏ quên/lấy mất đồ, lửa/khói.",
+    "cong": "Báo người lạ vào ban đêm, vượt vạch (nếu có vẽ vạch), lảng vảng, xe đỗ lâu.",
+    "san": "Báo người trong khu vực ngoài giờ, tụ tập đông.",
     "duong": "Chỉ báo lảng vảng/dừng lâu, xe đỗ lâu, tụ tập — người/xe đi ngang KHÔNG báo.",
-    "cua": "Báo người tới cửa, gói hàng để trước cửa, lửa/khói.",
+    "cua": "Báo người tới cửa.",
 }
 
 # Khung giờ chọn sẵn + hệ số độ nhạy (đứng bao lâu mới báo)
@@ -89,6 +90,10 @@ _LOP_MODEL = {
 }
 
 
+TEN_LOP = {"person": "Người", "car": "Ô tô", "truck": "Xe tải", "bus": "Xe buýt", "motorcycle": "Xe máy", "motorbike": "Xe máy", "bicycle": "Xe đạp",
+           "cat": "Mèo", "dog": "Chó", "bird": "Chim", "horse": "Ngựa", "cow": "Bò"}
+
+
 def tu_model(bbox, rong, cao):
     """Kết quả model (list {lop, do_tin, x1,y1,x2,y2 pixel}) → ds cho động cơ luật.
     (x,y) = tâm ĐÁY đối tượng, chuẩn hoá 0..1. Bỏ lớp không phải người/xe/động vật."""
@@ -103,8 +108,89 @@ def tu_model(bbox, rong, cao):
         ds.append({"id": i, "doi_tuong": dt,
                    "x": (x1 + x2) / 2.0 / rong, "y": y2 / float(cao),
                    "w": (x2 - x1) / float(rong), "h": (y2 - y1) / float(cao),
-                   "do_tin": b.get("do_tin", 0.0)})
+                   "do_tin": b.get("do_tin", 0.0), "ten": TEN_LOP.get(b.get("lop"), "")})
     return ds
+
+
+class BamVet:
+    """Bám từng đối tượng qua các khung, mỗi cái một mã riêng (2.29.0). Một bộ cho mỗi cam.
+
+    Trước đây mã = thứ tự trong khung → nhiều xe KHÁC NHAU chạy qua bị gộp thành một xe "đỗ lâu",
+    còn xe đỗ thật mà model hụt một khung thì đếm lại từ đầu.
+    - Hụt tới CHO_HUT giây vẫn coi là còn đó (giữ chỗ cũ).
+    - Thấy dưới TY_LE số khung kể từ lúc bắt đầu tính → không phải một đối tượng ở lì, tính lại.
+    - "dung_tu": lúc bắt đầu ĐỨNG YÊN (tâm đáy lệch dưới NEO lần cỡ hộp so với điểm neo) — luật đỗ xe đếm từ mốc này."""
+    CHO_HUT = 6.0
+    TY_LE = 0.5
+    NEO = 0.35
+
+    def __init__(self):
+        self.vet = []
+        self._so = 0
+
+    @staticmethod
+    def _xa(v, d):
+        """Khoảng cách tâm đáy tính theo cỡ hộp (người: theo chiều cao, vì hộp người hẹp)."""
+        w, h = (v["w"] + d["w"]) / 2 or 1e-6, (v["h"] + d["h"]) / 2 or 1e-6
+        if v["doi_tuong"] == "nguoi":
+            w = max(w, h * 0.5)
+        return max(abs(v["x"] - d["x"]) / w, abs(v["y"] - d["y"]) / h)
+
+    @staticmethod
+    def _khac_co(v, d):
+        a, b = v["w"] * v["h"], d["w"] * d["h"]
+        return min(a, b) < 0.4 * max(a, b)
+
+    def nhan(self, ds, luc):
+        self.vet = [v for v in self.vet if luc - v["thay"] <= self.CHO_HUT and luc >= v["thay"]]
+        cap = []
+        for i, v in enumerate(self.vet):
+            for j, d in enumerate(ds):
+                if v["doi_tuong"] != d["doi_tuong"] or self._khac_co(v, d):
+                    continue
+                # người: đoán chỗ kế tiếp theo đà đang đi → hai người đi ngược chiều không bị đổi mã cho nhau
+                dt = min(luc - v["thay"], 2.0) if v["doi_tuong"] == "nguoi" else 0.0
+                xa = self._xa({**v, "x": v["x"] + v["vx"] * dt, "y": v["y"] + v["vy"] * dt}, d)
+                if xa <= (0.8 if v["doi_tuong"] == "nguoi" else 0.5):
+                    cap.append((xa, i, j))
+        cap.sort()
+        co_v, co_d = set(), set()
+        for _, i, j in cap:
+            if i in co_v or j in co_d:
+                continue
+            co_v.add(i)
+            co_d.add(j)
+            v, d = self.vet[i], ds[j]
+            yen = self._xa({**v, "x": v["neo"][0], "y": v["neo"][1]}, d) <= self.NEO
+            dt = max(luc - v["thay"], 0.1)
+            v["vx"], v["vy"] = 0.5 * v["vx"] + 0.5 * (d["x"] - v["x"]) / dt, 0.5 * v["vy"] + 0.5 * (d["y"] - v["y"]) / dt
+            v.update({k: d[k] for k in ("x", "y", "w", "h")})
+            v["do_tin"] = max(v["do_tin"], d["do_tin"])
+            v["thay"] = luc
+            v["n_thay"] += 1
+            if yen:
+                v["yen_cuoi"] = luc
+                v["n_yen"] += 1
+        for i, v in enumerate(self.vet):
+            v["n"] += 1
+            v["n_neo"] += 1
+            if v["n"] >= 6 and v["n_thay"] < self.TY_LE * v["n"]:
+                self._moi_ma(v, luc)
+            if luc - v["yen_cuoi"] > self.CHO_HUT or (v["n_neo"] >= 6 and v["n_yen"] < self.TY_LE * v["n_neo"]):
+                v.update(neo=(v["x"], v["y"]), dung_tu=luc, yen_cuoi=luc, n_neo=1, n_yen=1)
+        for j, d in enumerate(ds):
+            if j not in co_d:
+                v = dict(d)
+                v.update(vx=0.0, vy=0.0)
+                v.update(neo=(d["x"], d["y"]), dung_tu=luc, yen_cuoi=luc, n_neo=1, n_yen=1)
+                self._moi_ma(v, luc)
+                v["thay"] = luc
+                self.vet.append(v)
+        return [dict(v, hut=v["thay"] != luc) for v in self.vet]
+
+    def _moi_ma(self, v, luc):
+        self._so += 1
+        v.update(id=self._so, n=1, n_thay=1)
 
 
 def loc_doi_tuong(luat_cam, chon):
@@ -256,7 +342,7 @@ class DongCo:
                 self.vao.setdefault((ri, d.get("id")), luc)
             for k in [k for k in list(self.vao) if k[0] == ri and k[1] not in ids and k[1] != "_x"]:
                 self.vao.pop(k, None)
-            du = [d for d in trong if luc - self.vao[(ri, d.get("id"))] >= l.get("dai_dang_giay", 0)]
+            du = [d for d in trong if luc - self._tu_luc(ri, l, d) >= l.get("dai_dang_giay", 0)]
 
             if kieu == "tu_tap":
                 key = (ri, "_g")
@@ -270,6 +356,28 @@ class DongCo:
                         self.bao[key] = luc
                         out.append(self._bao(l, luc, d.get("id")))
         return out
+
+    def _tu_luc(self, ri, l, d):
+        """Mốc bắt đầu đếm: vào vùng; riêng luật đỗ xe còn phải ĐỨNG YÊN (có 'dung_tu' khi qua BamVet)."""
+        vao = self.vao[(ri, d.get("id"))]
+        return max(vao, d.get("dung_tu", vao)) if l["loai"] == "do_xe_lau" else vao
+
+    def tien_do(self, d, luc):
+        """Đồng hồ của một đối tượng để vẽ lên video (2.29.0): (muc, số giây, cần bao nhiêu giây, luật).
+        muc: do = đã báo và còn trong vùng · vang = đang đếm · xam = không có luật nào canh nó lúc này."""
+        tot = None
+        for ri, l in enumerate(self.luat):
+            if (ri, d.get("id")) not in self.vao or l.get("kieu") != "trong_vung" or l["doi_tuong"] != d["doi_tuong"]:
+                continue
+            can = l.get("dai_dang_giay", 0)
+            giay = min(can, int(luc - self._tu_luc(ri, l, d)))
+            if (ri, d.get("id")) in self.bao:
+                return "do", can, can, l
+            if can >= 20 and giay < 5:      # mới ghé qua: chưa đáng hiện đồng hồ (xe chạy ngang thì đừng nháy vàng)
+                continue
+            if tot is None or giay / (can or 1) > tot[1] / (tot[2] or 1):
+                tot = ("vang", giay, can, l)
+        return tot or ("xam", 0, 0, None)
 
     def _bao(self, l, luc, idd):
         return {"loai": l["loai"], "ten": l["ten"], "doi_tuong": l["doi_tuong"], "luc": luc, "id": idd}
@@ -319,3 +427,30 @@ def ap_vung(luat_cam, vung=None, vach=None):
         if l.get("kieu") == "vuot_vach" and vach:
             l["vach"] = vach
     return luat_cam
+
+
+def mo_ta_khung(luat_cam, dong_co, ds, luc):
+    """Mọi thứ màn hình cần để vẽ lên video cho một khung: vùng/vạch + từng đối tượng (hộp, màu, nhãn) + một câu tóm tắt."""
+    chon = (luat_cam or {}).get("chon") or {}
+    vung = next((l.get("vung") for l in luat_cam.get("luat", []) if l.get("kieu") == "trong_vung" and l.get("vung")), None) or chon.get("vung")
+    ve, dem, do, vang = [], {}, [], []
+    for d in ds:
+        muc, giay, can, l = dong_co.tien_do(d, luc)
+        ten = d.get("ten") or "Đối tượng"
+        nhan = ten if muc == "xam" else (f"{ten} · đã báo" if muc == "do" else f"{ten} · {giay}/{can} giây")
+        ve.append({"id": d["id"], "ten": ten, "muc": muc, "nhan": nhan, "hut": bool(d.get("hut")),
+                   "hop": [round(x, 4) for x in (d["x"] - d["w"] / 2, d["y"] - d["h"], d["x"] + d["w"] / 2, d["y"])]})
+        dem[ten.lower()] = dem.get(ten.lower(), 0) + 1
+        if muc == "do":
+            do.append(f"{ten.lower()} — {l['ten'].lower()}")
+        elif muc == "vang":
+            vang.append((giay / (can or 1), f"{ten} trong vùng: {giay}/{can} giây"))
+    if do:
+        cau = "Đã báo: " + do[0]
+    elif vang:
+        cau = max(vang)[1]
+    elif dem:
+        cau = "Thấy " + ", ".join(f"{n} {t}" for t, n in dem.items()) + " · chưa có gì phải báo"
+    else:
+        cau = "Chưa thấy người / xe"
+    return {"bat": True, "vung": vung, "vach": chon.get("vach"), "ds": ve, "muc": "do" if do else ("vang" if vang else "xanh"), "cau": cau}

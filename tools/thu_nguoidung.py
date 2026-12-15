@@ -238,8 +238,8 @@ kt("N22j: lấy ảnh cam hỏng KHÔNG chặn — vẫn vẽ / để trống = 
    "chupAnh" in _ai and "Chưa lấy được ảnh cam" in _ai and _ai.count("Không lấy được ảnh cam") == 0)
 kt("N22k: nạp lại vùng/vạch đã lưu để khách mở ra thấy đúng (VungView có hàm nạp)",
    "fun napVung" in _vv and "fun napVach" in _vv)
-kt("N22l: biết cam đã bật AI — nút đổi thành 'ĐANG BẬT · sửa' + nhãn 🤖 AI trên ô cam (đọc trạng thái thật)",
-   'callAttr("ai_doc_json"' in _gs and "ĐANG BẬT · sửa" in _gs and "🤖 AI" in _gs)
+kt("N22l: nút cam AI nói theo SỰ THẬT (2.29.0): 'AI đang nhìn' chỉ khi vừa có khung hình qua model, không thì 'AI chưa có hình' — hết chữ 'ĐANG BẬT' (chỉ là đã lưu cài đặt)",
+   'callAttr("ai_doc_json"' in _gs and "AI đang nhìn · sửa" in _gs and "AI chưa có hình · sửa" in _gs and "ĐANG BẬT" not in _gs and "🤖 AI" in _gs)
 kt("N22m: bật/tắt xong quay về Giám sát tự vẽ lại điểm để nhãn cập nhật ngay (không phải thoát vào lại)",
    "override fun onResume" in _gs and "daRoiMan" in _gs and "moDiem(p)" in _gs)
 kt("N22n: màn cấu hình có nút Tắt khi cam đang bật (hỏi xác nhận rồi mới tắt)",
@@ -275,13 +275,32 @@ kt("N25a: cầu model dùng ObjectDetector (TFLite), đọc model từ assets, l
 kt("N25b: gradle có thư viện TFLite + không nén .tflite; CI tải model lúc build",
    "tensorflow-lite-task-vision" in _gradle and 'noCompress += "tflite"' in _gradle and "camlink_nhandang.tflite" in _ci and "exit 1" in _ci)
 kt("N25c: Giám sát có vòng chạy AI cho cam đã bật (chụp khung → model → động cơ luật)",
-   "aiTick" in _gs and "NhanDang.nhan" in _gs and 'callAttr("ai_khung_tu_model_json"' in _gs and "aiMotCam" in _gs)
+   "aiTick" in _gs and "NhanDang.nhan" in _gs and 'callAttr("ai_khung_ve_json"' in _gs and "aiMotCam" in _gs)
 kt("N25d: chỉ chạy AI cho cam ĐÃ bật + có hình; rời điểm/màn thì DỪNG vòng (không chạy nền tốn pin ngoài ý)",
    "if (aiBat && c.optString(\"live\").isNotEmpty()) aiCam.add" in _gs and "ui.removeCallbacks(aiTick)" in _gs)
 kt("N25e: có cảnh báo → bắn thông báo kênh app (miễn phí), bấm vào mở màn Cảnh báo",
    "ThongBaoAI.bao" in _gs and "NotificationChannel" in _tb and "CanhBaoActivity" in _tb)
 kt("N25f: xin quyền thông báo (Android 13+) khi bắt đầu chạy AI", "POST_NOTIFICATIONS" in _gs and "xinQuyenThongBao" in _gs)
-kt("N25g: ô cam hiện DÒNG TRẠNG THÁI AI realtime (đang quét / thấy mấy người-xe / đã báo gì) — không chạy im",
-   "aiTT" in _gs and "đang quét" in _gs and "chưa tới ngưỡng báo" in _gs and "chưa lấy được khung" in _gs and "demDoiTuong" in _gs)
+kt("N25g: ô cam hiện dòng trạng thái AI realtime — câu từ lõi + số lần quét/giây đo thật; không có hình thì nêu lý do",
+   "aiTT" in _gs and 'optString("cau")' in _gs and "lần/giây" in _gs and "lyDoChuaCoHinh" in _gs)
+
+# N26 (2.29.0): AI lấy hình từ video ĐANG PHÁT + vẽ lên video
+_bp = open(os.path.join(_kdir, "BoPhat.kt"), encoding="utf-8").read()
+_lv_f = os.path.join(_kdir, "LopVeAI.kt")
+_lv = open(_lv_f, encoding="utf-8").read() if os.path.exists(_lv_f) else ""
+kt("N26a: AI lấy khung từ video đang phát (TextureView), KHÔNG mở thêm kết nối tới cam mỗi nhịp như 2.28.1",
+   "fun khungHinh(" in _bp and "TextureView" in _bp and "boPhat.khungHinh(" in _gs and "chupAnh(" not in _gs and "takeSnapshot" not in _bp)
+kt("N26b: lớp vẽ nằm TRÊN video, không chắn chạm (chạm đổi HD/nhẹ vẫn ăn), vẽ theo đúng ô hình thật của video",
+   "class LopVeAI" in _lv and "LopVeAI(" in _gs and "oHinh" in _lv and "isClickable = false" in _lv)
+kt("N26c: hình cũ quá 3 giây thì bỏ khung đối tượng (không vẽ hộp xe đã đi lên hình mới)", "CU_QUA_MS = 3000L" in _lv)
+kt("N26d: model lỗi thì NÓI là lỗi, không giả thành 'không thấy ai'", "var loi" in _nd and "NhanDang.loi" in _gs)
+kt("N26e: một lúc chỉ một khung đang xử lý (không dồn việc làm nóng máy)", "aiBan" in _gs)
+_i_ten = _ai.index('tenView = chu("", 12f'); _i_radio = _ai.index('oView.addView(radio(')
+kt("N26f (LỖI ảnh anh Huan 15/12: mục 1 trống, không chọn được kiểu cam): dòng mô tả phải có TRƯỚC khi dựng các lựa chọn", _i_ten < _i_radio)
+kt("N26g: mở lại màn thì nút Người/Xe, giờ, độ nhạy phải SÁNG đúng cái đã lưu → đọc cấu hình trước khi dựng nút",
+   "docDaLuu()" in _ai and _ai.index("docDaLuu()") < _ai.index("hangChonNhieu(listOf("))
+kt("N26h: màn cài đặt nhận ảnh vừa lấy từ video đang xem; không hứa lửa/khói",
+   'putExtra("anh"' in _gs and 'getStringExtra("anh")' in _ai and "Lửa/khói" not in _ai)
+kt("N26i: cảnh báo kèm ảnh (có khung vẽ) và màn Cảnh báo hiện ảnh đó", 'callAttr("ai_gan_anh"' in _gs and 'optString("anh")' in _cb)
 
 print(f"\n✓ đi thử như người dùng: {dat}/{dat} đạt")

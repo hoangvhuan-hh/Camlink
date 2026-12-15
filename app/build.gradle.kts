@@ -18,9 +18,9 @@ android {
         applicationId = if (cho) "vn.vinalite.camlink.app" else "vn.vinalite.camlink"
         minSdk = 24
         targetSdk = if (cho) 36 else 34
-        versionCode = 145
-        versionName = "2.28.1"
-        ndk { abiFilters += listOf("arm64-v8a") }   // chỉ arm64 (điện thoại Android hiện nay) → APK nhỏ hơn nhiều
+        versionCode = 146
+        versionName = "2.29.0"
+        ndk { abiFilters += if (project.hasProperty("mayao")) listOf("x86_64") else listOf("arm64-v8a") }   // chỉ arm64 (điện thoại Android hiện nay) → APK nhỏ hơn nhiều · -Pmayao: bản chạy trên điện thoại ảo của CI (mayao.yml), không phát hành
         // 2.16.0 — kênh phát hành: "noibo" (APK link tải, mặc định) hoặc "cho" (CH Play / App Store: build với -Pkenh=cho).
         // Bản "cho" KHÔNG tải / nạp lõi code qua mạng (luật Google Play + Apple 2.5.2); hồ sơ thiết bị (dữ liệu) vẫn tải được.
         buildConfigField("String", "KENH", "\"" + kenh + "\"")

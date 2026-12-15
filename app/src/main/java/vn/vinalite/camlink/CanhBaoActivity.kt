@@ -12,7 +12,7 @@ import org.json.JSONArray
 
 /**
  * Nhật ký cảnh báo cam AI của một dự án — kênh "app" miễn phí, mặc định.
- * Đọc camlink_core.ai_log_doc_json(ma). Cảnh báo thật chỉ có khi model on-device (B1/B2) đã chạy.
+ * Đọc camlink_core.ai_log_doc_json(ma); mỗi cảnh báo kèm ảnh lúc báo (2.29.0).
  */
 class CanhBaoActivity : Activity() {
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -45,6 +45,11 @@ class CanhBaoActivity : Activity() {
                 text = "Cam ${c.optInt("cam")} · điểm ${c.optString("stt")} · ${gio(c.optDouble("luc", 0.0))}"
                 textSize = 13f; setTextColor(Color.parseColor("#9AA8B5"))
             })
+            val anh = c.optString("anh")
+            if (anh.isNotEmpty() && java.io.File(anh).exists()) try {
+                val b = android.graphics.BitmapFactory.decodeFile(anh, android.graphics.BitmapFactory.Options().apply { inPreferredConfig = android.graphics.Bitmap.Config.RGB_565 })
+                if (b != null) o.addView(android.widget.ImageView(this).apply { setImageBitmap(b); adjustViewBounds = true }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+            } catch (_: Throwable) {}
             goc.addView(o, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         }
     }

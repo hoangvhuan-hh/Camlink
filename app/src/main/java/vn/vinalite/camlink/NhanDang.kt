@@ -18,6 +18,9 @@ object NhanDang {
     private const val MODEL = "camlink_nhandang.tflite"
     @Volatile private var detector: ObjectDetector? = null
     @Volatile private var daThu = false
+    /** Vì sao không nhận dạng được ("" = đang chạy tốt). Màn hình phải nói ra, không giả thành "không thấy ai". */
+    @Volatile var loi = ""
+        private set
 
     /** Nạp model một lần (lười). false = không có model / máy không chạy được → AI tắt êm, không văng. */
     @Synchronized
@@ -29,8 +32,9 @@ object NhanDang {
                 .setBaseOptions(BaseOptions.builder().setNumThreads(2).build())
                 .setScoreThreshold(0.4f).setMaxResults(10).build()
             detector = ObjectDetector.createFromFileAndOptions(ctx, MODEL, opt)
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
             detector = null
+            loi = "máy chưa nạp được bộ nhận dạng: ${e.message?.take(80)}"
         }
         return detector != null
     }
@@ -49,7 +53,8 @@ object NhanDang {
                     .put("x1", bb.left.toDouble()).put("y1", bb.top.toDouble())
                     .put("x2", bb.right.toDouble()).put("y2", bb.bottom.toDouble()))
             }
+            loi = ""
             arr.toString()
-        } catch (_: Throwable) { "[]" }
+        } catch (e: Throwable) { loi = "bộ nhận dạng lỗi: ${e.message?.take(80)}"; "[]" }
     }
 }

@@ -14,6 +14,8 @@ import org.json.JSONArray
 class VungView(ctx: Context) : View(ctx) {
     var anh: Bitmap? = null
         set(v) { field = v; invalidate() }
+    var cho = "Đang lấy ảnh cam…"      // chữ hiện khi chưa có ảnh
+        set(v) { field = v; invalidate() }
     var cheDo = "vung"   // "vung" | "vach"
     private val diem = ArrayList<FloatArray>()   // mỗi điểm [x,y] chuẩn hoá 0..1
 
@@ -69,7 +71,7 @@ class VungView(ctx: Context) : View(ctx) {
         val o = oAnh()
         val b = anh
         if (b != null) c.drawBitmap(b, null, android.graphics.RectF(o[0], o[1], o[2], o[3]), null)
-        else { c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), pNen); c.drawText("Không lấy được ảnh cam — vẽ vùng tương đối, hoặc để trống = cả khung", 24f, height / 2f, pChu) }
+        else { c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), pNen); c.drawText(cho, 24f, height / 2f, pChu) }
         if (diem.isEmpty()) return
         fun px(d: FloatArray) = floatArrayOf(o[0] + d[0] * (o[2] - o[0]), o[1] + d[1] * (o[3] - o[1]))
         if (cheDo == "vung" && diem.size >= 2) {

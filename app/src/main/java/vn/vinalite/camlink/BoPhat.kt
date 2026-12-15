@@ -2,11 +2,16 @@ package vn.vinalite.camlink
 
 import android.app.Activity
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.RectF
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.TextureView
+import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.TextView
@@ -52,7 +57,7 @@ class BoPhat(private val act: Activity) {
         val layout = VLCVideoLayout(act)
         khung.addView(layout, FrameLayout.LayoutParams(-1, dp(chieuCao)))
         val mp = MediaPlayer(lib)
-        mp.attachViews(layout, null, false, false)
+        mp.attachViews(layout, null, false, khung in khungAI)
         val media = Media(lib, Uri.parse(url))
         media.setHWDecoderEnabled(true, false)
         media.addOption(":rtsp-tcp")
@@ -196,41 +201,38 @@ class BoPhat(private val act: Activity) {
     /** Cam này vừa có hình trong 90 giây qua (hoặc đang phát)? */
     fun vuaCoHinh(url: String) = System.currentTimeMillis() - (coHinhLuc[url] ?: 0L) < 90_000
     @Volatile private var tiepLuc = 0L
-    /** Chụp 1 khung từ cam (best-effort) để vẽ vùng Cam AI. cb(path) trên UI thread; "" nếu không lấy được. */
-    fun chupAnh(url: String, duongDan: String, cb: (String) -> Unit) {
-        if (url.isEmpty()) { ui.post { cb("") }; return }
-        try {
-            val layout = VLCVideoLayout(act)
-            val mp = MediaPlayer(lib)
-            mp.attachViews(layout, null, false, false)
-            val media = Media(lib, Uri.parse(url))
-            media.setHWDecoderEnabled(true, false)
-            media.addOption(":rtsp-tcp"); media.addOption(":network-caching=600")
-            mp.media = media; media.release()
-            var xong = false
-            fun ketThuc() {
-                if (xong) return
-                xong = true
-                val co = try { java.io.File(duongDan).length() > 0 } catch (_: Exception) { false }
-                try { mp.stop() } catch (_: Exception) {}
-                try { mp.detachViews() } catch (_: Exception) {}
-                try { mp.release() } catch (_: Exception) {}
-                ui.post { cb(if (co) duongDan else "") }
-            }
-            mp.setEventListener { ev ->
-                if (ev.type == MediaPlayer.Event.Vout && ev.voutCount > 0) {
-                    ui.postDelayed({
-                        try {
-                            val m = mp.javaClass.getMethod("takeSnapshot", Int::class.javaPrimitiveType, String::class.java, Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)
-                            m.invoke(mp, 0, duongDan, 0, 0)
-                        } catch (_: Throwable) {}
-                        ketThuc()
-                    }, 700)
-                }
-            }
-            mp.play()
-            ui.postDelayed({ ketThuc() }, 8000)
-        } catch (_: Exception) { ui.post { cb("") } }
+    // ---- 2.29.0 — hình cho cam AI lấy THẲNG từ video đang phát, không mở thêm kết nối tới cam ----
+    private val khungAI = HashSet<FrameLayout>()
+    /** Gọi TRƯỚC phat(): khung này phát bằng TextureView để đọc được điểm ảnh và vẽ đè lên trên. */
+    fun choAI(khung: FrameLayout) { khungAI.add(khung) }
+
+    private fun timHinh(v: View): TextureView? {
+        if (v is TextureView) return v
+        if (v is ViewGroup) for (i in 0 until v.childCount) timHinh(v.getChildAt(i))?.let { return it }
+        return null
+    }
+
+    /** Khung hình đang chiếu (gọi trên luồng giao diện). null = chưa có hình thật (chưa phát / còn đen). */
+    fun khungHinh(khung: FrameLayout, rong: Int = 640): Bitmap? {
+        val t = timHinh(khung) ?: return null
+        if (!t.isAvailable || t.width <= 0 || t.height <= 0 || !dangPhat(khung)) return null
+        val b = try { t.getBitmap(rong, (rong.toLong() * t.height / t.width).toInt().coerceAtLeast(2)) } catch (_: Throwable) { null } ?: return null
+        for (i in 1..8) for (j in 1..8) {
+            val p = b.getPixel(b.width * i / 9, b.height * j / 9)
+            if (Color.red(p) + Color.green(p) + Color.blue(p) > 24) return b
+        }
+        b.recycle()
+        return null
+    }
+
+    /** Ô hình thật của video tính theo khung (trừ dải đen hai bên) — lớp vẽ bám theo ô này. */
+    fun oHinh(khung: FrameLayout): RectF? {
+        val t = timHinh(khung) ?: return null
+        if (!t.isAvailable || t.width <= 0 || t.height <= 0) return null
+        val a = IntArray(2); val b = IntArray(2)
+        t.getLocationInWindow(a); khung.getLocationInWindow(b)
+        val l = (a[0] - b[0]).toFloat(); val tr = (a[1] - b[1]).toFloat()
+        return RectF(l, tr, l + t.width, tr + t.height)
     }
 
     fun tamDung() { tamNghi = System.currentTimeMillis(); dang.values.forEach { try { it.pause() } catch (_: Exception) {} } }

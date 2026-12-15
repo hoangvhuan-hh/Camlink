@@ -3402,6 +3402,51 @@ def ai_khung_tu_model_json(ma, stt, cam, bbox_json, rong, cao, luc):
                                         float(rong), float(cao), float(luc)), ensure_ascii=False)
 
 
+_AI_BAM = {}      # (ma,stt,cam) -> BamVet
+_AI_LUAT = {}     # (ma,stt,cam) -> (mtime file dự án, luật) — vòng AI chạy ~2 khung/giây, không đọc lại cả file dự án mỗi khung
+
+
+def _ai_luat_nhanh(ma, stt, cam):
+    k = (str(ma), str(stt), int(cam))
+    try:
+        m = os.stat(os.path.join(_thu_muc_du_an(), ma + ".json")).st_mtime_ns
+    except OSError:
+        return None
+    cu = _AI_LUAT.get(k)
+    if cu and cu[0] == m:
+        return cu[1]
+    try:
+        luat = (_doc_du_an(ma).get("cam_ai") or {}).get(_ai_khoa(stt, cam))
+    except (OSError, ValueError):      # đúng lúc luồng khác đang ghi file → dùng luật vừa có, khung sau đọc lại
+        return cu[1] if cu else None
+    _AI_LUAT[k] = (m, luat)
+    return luat
+
+
+def ai_khung_ve(ma, stt, cam, bbox, rong, cao, luc):
+    """2.29.0 — một khung từ model → bám từng đối tượng → động cơ luật → cảnh báo + dữ liệu để vẽ lên video."""
+    import camlink_ai as A
+    k = (str(ma), str(stt), int(cam))
+    luat = _ai_luat_nhanh(ma, stt, cam)
+    if not luat:
+        _AI_DONGCO.pop(k, None)
+        _AI_BAM.pop(k, None)
+        return {"bat": False, "canh_bao": [], "ds": [], "vung": None, "vach": None, "muc": "xanh", "cau": "Cam AI đang tắt"}
+    chu_ky = json.dumps(luat.get("luat", []), ensure_ascii=False, sort_keys=True)
+    cu = _AI_DONGCO.get(k)
+    if not cu or cu[0] != chu_ky:
+        _AI_DONGCO[k] = cu = (chu_ky, A.DongCo(luat))
+    ds = _AI_BAM.setdefault(k, A.BamVet()).nhan(A.tu_model(bbox, rong, cao), luc)
+    cbs = cu[1].nhan({"luc": luc, "ds": ds})
+    for cb in cbs:
+        ai_ghi_canh_bao(ma, stt, cam, cb)
+    return dict(A.mo_ta_khung(luat, cu[1], ds, luc), canh_bao=cbs)
+
+
+def ai_khung_ve_json(ma, stt, cam, bbox_json, rong, cao, luc):
+    return json.dumps(ai_khung_ve(ma, stt, cam, json.loads(bbox_json) if bbox_json else [], float(rong), float(cao), float(luc)), ensure_ascii=False)
+
+
 def ai_doc(ma, stt, cam):
     """Luật AI của một cam (None nếu chưa bật)."""
     try:
@@ -3427,27 +3472,65 @@ def ai_luu(ma, stt, cam, luat_cam):
 _AI_LOG_TOI_DA = 200   # giữ tối đa 200 cảnh báo gần nhất mỗi dự án
 
 
-def ai_ghi_canh_bao(ma, stt, cam, cb, anh=""):
-    """Ghi 1 cảnh báo vào nhật ký dự án (mới nhất lên đầu, cắt bớt cái cũ)."""
+_AI_KHOA_LOG = threading.Lock()
+
+
+def _ai_f_log(ma):
+    """Nhật ký cảnh báo nằm file RIÊNG (2.29.0): vòng AI ghi liên tục thì không được đụng file dự án (dữ liệu công trình thật)."""
+    d = os.path.join(GOC, "canhbao_ai")
+    os.makedirs(d, exist_ok=True)
+    return os.path.join(d, str(ma) + ".json")
+
+
+def _ai_log_het(ma):
     try:
-        da = _doc_du_an(ma)
+        with open(_ai_f_log(ma), encoding="utf-8") as f:
+            return json.load(f)
     except (OSError, ValueError):
-        return False
-    log = da.setdefault("canh_bao_log", [])
-    log.insert(0, {"stt": str(stt), "cam": int(cam), "loai": cb.get("loai"), "ten": cb.get("ten"),
-                   "doi_tuong": cb.get("doi_tuong"), "luc": cb.get("luc"), "anh": anh})
-    del log[_AI_LOG_TOI_DA:]
-    _ghi_du_an(ma, da)
+        pass
+    try:
+        return list(_doc_du_an(ma).get("canh_bao_log") or [])     # nhật ký bản ≤ 2.28.1 còn nằm trong file dự án: chỉ đọc, không xoá
+    except (OSError, ValueError):
+        return []
+
+
+def _ai_log_ghi(ma, log):
+    f = _ai_f_log(ma)
+    with open(f + ".tam", "w", encoding="utf-8") as fh:
+        json.dump(log, fh, ensure_ascii=False)
+    os.replace(f + ".tam", f)
+
+
+def ai_ghi_canh_bao(ma, stt, cam, cb, anh=""):
+    """Ghi 1 cảnh báo vào nhật ký (mới nhất lên đầu, cắt bớt cái cũ kèm ảnh của nó)."""
+    with _AI_KHOA_LOG:
+        log = _ai_log_het(ma)
+        log.insert(0, {"stt": str(stt), "cam": int(cam), "loai": cb.get("loai"), "ten": cb.get("ten"),
+                       "doi_tuong": cb.get("doi_tuong"), "luc": cb.get("luc"), "anh": anh})
+        for x in log[_AI_LOG_TOI_DA:]:
+            if x.get("anh"):
+                try:
+                    os.remove(x["anh"])
+                except OSError:
+                    pass
+        _ai_log_ghi(ma, log[:_AI_LOG_TOI_DA])
+    return True
+
+
+def ai_gan_anh(ma, stt, cam, luc, anh):
+    """Gắn ảnh khung hình vào (các) cảnh báo vừa ghi lúc đó của cam đó."""
+    with _AI_KHOA_LOG:
+        log = _ai_log_het(ma)
+        for x in log:
+            if x.get("stt") == str(stt) and x.get("cam") == int(cam) and x.get("luc") == float(luc):
+                x["anh"] = anh
+        _ai_log_ghi(ma, log)
     return True
 
 
 def ai_log_doc(ma, gioi_han=50):
     """Danh sách cảnh báo gần nhất của dự án (mới nhất trước)."""
-    try:
-        da = _doc_du_an(ma)
-    except (OSError, ValueError):
-        return []
-    return (da.get("canh_bao_log") or [])[:gioi_han]
+    return _ai_log_het(ma)[:gioi_han]
 
 
 def ai_log_doc_json(ma, gioi_han=50):

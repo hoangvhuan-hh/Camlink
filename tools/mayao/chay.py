@@ -1,0 +1,45 @@
+# Chạy trong CI (mayao.yml): cài APK lên điện thoại ảo, đặt dự án giả, mở Giám sát → điểm → chờ AI nhìn, đếm giờ, báo. Chụp màn hình từng mốc.
+import io, json, os, subprocess, sys, tempfile, time
+from PIL import Image
+GOC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../..")
+sys.path.insert(0, os.path.join(GOC, "app/src/main/python"))
+os.environ["CAMLINK_THU_NOI_BO"] = "1"; os.environ["CAMLINK_MAU_URL"] = ""
+KQ = os.path.join(GOC, "kq"); os.makedirs(KQ, exist_ok=True)
+PK = "vn.vinalite.camlink"; F = f"/data/data/{PK}/files"
+def adb(*a, **k): return subprocess.run(["adb", *a], capture_output=True, **k).stdout
+def sh(c): return adb("shell", c).decode("utf-8", "replace")
+def chup(ten):
+    d = adb("exec-out", "screencap", "-p"); im = Image.open(io.BytesIO(d)).convert("RGB"); im.resize((im.width // 2, im.height // 2)).save(f"{KQ}/{ten}.png"); return im
+def tim_nut(im, maus):
+    """Tâm nút rộng (≥ 60% màn) trên cùng có màu cho trước."""
+    W, H = im.size; px = im.load()
+    for y in range(int(H * .1), int(H * .85), 4):
+        n = sum(1 for x in range(0, W, 8) if any(max(abs(a - b) for a, b in zip(px[x, y], m)) < 6 for m in maus))
+        if n * 8 > W * .6: return W // 2, y + 40
+def cham(x, y): sh(f"input tap {x} {y}")
+sys.path.insert(0, GOC)
+import camlink_core as K, camlink_ai as A
+g = tempfile.mkdtemp(); K.khoi_tao(g)
+ma = "thuai"; os.makedirs(K._thu_muc_du_an(), exist_ok=True)
+K._ghi_du_an(ma, {"ten": "Thu AI", "diem": {"1": {"ten": "TT05", "domain": "10.0.2.2", "so": 1}}})
+K.ai_luu(ma, "1", 1, A.tao_luat("duong", [[0.5, 0.02], [0.98, 0.02], [0.98, 0.98], [0.5, 0.98]], None, {"doi_tuong": ["nguoi", "xe"]}))
+open(os.path.join(g, "kq.json"), "w").write(json.dumps({"diem": [{"stt": "1", "ten": "TT05", "domain": "10.0.2.2", "muc": "xanh", "tong": "ĐẠT",
+    "cam": [{"so": 1, "http": 8080, "rtsp": 8554, "muc": "xanh", "nhan": "Đạt", "live": "rtsp://10.0.2.2:8554/cam"}]}]}))
+adb("root"); time.sleep(3); adb("wait-for-device")
+print(adb("install", "-r", "-g", os.path.join(GOC, "app/build/outputs/apk/debug/app-debug.apk")).decode())
+uid = sh(f"stat -c %u /data/data/{PK}").strip()
+sh(f"mkdir -p {F}"); adb("push", g + "/.", F); sh(f"chown -R {uid}:{uid} {F}; restorecon -R {F}; logcat -c")
+print(sh(f"am start -n {PK}/.GiamSatActivity --es file {F}/kq.json --es ma {ma}")); time.sleep(25)
+im = chup("1_luoi"); W, H = im.size
+cham(W // 2, int(H * .3)); t0 = time.time()
+for moc in (12, 25, 45, 100, 150):
+    time.sleep(max(0, moc - (time.time() - t0))); im = chup(f"2_diem_{moc}s")
+n = tim_nut(im, [(29, 122, 70), (245, 185, 66)]); print("nút AI:", n)
+if n: cham(*n); time.sleep(6); chup("3_caidat"); sh("input swipe 500 1800 500 700 400"); time.sleep(2); chup("3_caidat_cuon"); sh("input keyevent 4"); time.sleep(5); chup("4_quay_lai")
+sh(f"am start -n {PK}/.CanhBaoActivity --es ma {ma}"); time.sleep(4); chup("5_canhbao")
+log = sh(f"cat {F}/canhbao_ai/{ma}.json"); open(f"{KQ}/canhbao.json", "w").write(log)
+open(f"{KQ}/logcat.txt", "w").write(sh("logcat -d -v time *:W")[-200000:]); open(f"{KQ}/loi_cuoi.txt", "w").write(sh(f"cat {F}/loi_cuoi.txt"))
+ds = json.loads(log) if log.strip().startswith("[") else []
+loai = [x["loai"] for x in ds]; print("cảnh báo:", [(x["loai"], bool(x["anh"])) for x in ds])
+if loai.count("do_xe_lau") != 1 or not all(x["anh"] for x in ds): sys.exit("✖ TRƯỢT: xe buýt đỗ trong vùng phải được báo đúng 1 lần, có ảnh")
+print("KẾT QUẢ: đạt — Cam AI đi trọn đường trên điện thoại ảo")

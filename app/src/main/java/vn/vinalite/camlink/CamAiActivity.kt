@@ -22,7 +22,7 @@ import org.json.JSONObject
  * Bật cam AI cho MỘT cam — mở từ ô cam trong Giám sát.
  * Chọn view (hiện "sẽ báo gì") → báo khi thấy gì (người/xe/động vật) → khi nào báo (giờ) → độ nhạy
  * → vẽ vùng/vạch trên ảnh chụp từ cam → chọn kênh → Lưu = áp dụng.
- * Mở lại màn này nạp đúng cấu hình đã lưu. Model on-device + gửi thật ZNS/SMS nối sau (phần server); CHƯA thử trên cam thật.
+ * Mở lại màn này nạp đúng cấu hình đã lưu. Gửi thật ZNS/SMS nối sau (phần server).
  */
 class CamAiActivity : Activity() {
     private val boPhat by lazy { BoPhat(this) }
@@ -58,6 +58,7 @@ class CamAiActivity : Activity() {
         url = intent.getStringExtra("url") ?: ""
         val ten = intent.getStringExtra("ten") ?: "Cam $cam"
 
+        docDaLuu()      // đọc TRƯỚC khi dựng nút, để nút sáng đúng cái đã lưu
         val sv = ScrollView(this)
         val goc = LinearLayout(this); goc.orientation = LinearLayout.VERTICAL
         goc.setBackgroundColor(Color.parseColor("#0B1118")); goc.setPadding(dp(16), dp(16), dp(16), dp(16))
@@ -67,22 +68,23 @@ class CamAiActivity : Activity() {
 
         // 1) Cam này nhìn gì — radio ĐÚNG (mỗi nút một id) + dòng "sẽ báo gì"
         goc.addView(chu("1. Cam này nhìn gì?", 15f, true))
+        tenView = chu("", 12f, false, "#36D399")      // phải có TRƯỚC các lựa chọn: lựa chọn đang chọn ghi mô tả vào đây ngay lúc dựng
         val oView = LinearLayout(this); oView.orientation = LinearLayout.VERTICAL
         try {
             val views = JSONArray(core().callAttr("ai_view_json").toString())
             for (i in 0 until views.length()) {
                 val v = views.getJSONObject(i)
                 moTaView[v.optString("ma")] = v.optString("mo_ta")
-                oView.addView(radio(v.optString("ten"), v.optString("ma"), i == 0) { ma2 -> viewChon = ma2; capNhatMoTa() })
+                oView.addView(radio(v.optString("ten"), v.optString("ma"), v.optString("ma") == viewChon) { ma2 -> viewChon = ma2; capNhatMoTa() })
             }
         } catch (_: Exception) {}
         goc.addView(oView)
-        tenView = chu("", 12f, false, "#36D399"); goc.addView(tenView); capNhatMoTa()
+        goc.addView(tenView); capNhatMoTa()
 
         // 2) Báo khi thấy gì (đối tượng) — thứ khách chỉnh nhiều nhất để bớt báo rác
         goc.addView(chu("2. Báo khi thấy gì?", 15f, true))
         goc.addView(hangChonNhieu(listOf("nguoi" to "Người", "xe" to "Xe", "dong_vat" to "Động vật"), doiTuong))
-        goc.addView(chu("Bỏ tick thứ không cần (vd xe đi ngang) để đỡ báo rác. Lửa/khói luôn được báo.", 11f, false, chuThuong))
+        goc.addView(chu("Bỏ tick thứ không cần (vd xe đi ngang) để đỡ báo rác.", 11f, false, chuThuong))
 
         // 3) Khi nào báo (khung giờ)
         goc.addView(chu("3. Khi nào báo?", 15f, true))
@@ -96,6 +98,8 @@ class CamAiActivity : Activity() {
         // 5) Vẽ vùng / vạch trên ảnh cam
         goc.addView(chu("5. Vẽ vùng cần canh (chạm để thêm đỉnh). Không vẽ = cả khung hình.", 15f, true))
         val khungAnh = FrameLayout(this)
+        val khungLive = FrameLayout(this)      // nằm DƯỚI lớp vẽ: chỉ phát khi chưa có ảnh từ màn xem cam
+        khungAnh.addView(khungLive, FrameLayout.LayoutParams(-1, dp(210)))
         vung = VungView(this)
         khungAnh.addView(vung, FrameLayout.LayoutParams(-1, dp(210)))
         goc.addView(khungAnh, LinearLayout.LayoutParams(-1, dp(210)))
@@ -137,18 +141,14 @@ class CamAiActivity : Activity() {
         cbs.forEach { (_, cb) -> cb.setOnCheckedChangeListener { _, _ -> capNhatDt() } }
 
         // Nạp lại cấu hình đã lưu (nếu cam này đã bật AI)
-        napCuaHienCo(cbs, oDt, oView)
+        napCuaHienCo(cbs, oDt)
         toMode()
 
-        // Lấy ảnh cam để vẽ (không lấy được thì vẫn vẽ tương đối / để trống)
-        if (url.isNotEmpty()) {
-            val f = java.io.File(cacheDir, "camai_${System.currentTimeMillis()}.png")
-            boPhat.chupAnh(url, f.absolutePath) { path ->
-                if (isFinishing) return@chupAnh
-                if (path.isNotEmpty()) { try { vung.anh = BitmapFactory.decodeFile(path) } catch (_: Exception) {}; ttAnh.text = "Chạm lên ảnh để vẽ." }
-                else ttAnh.text = "Chưa lấy được ảnh cam — vẫn vẽ vùng tương đối được, hoặc để trống = cả khung."
-            }
-        } else ttAnh.text = "Cam chưa có luồng hình — để trống = cả khung, hoặc mở hình cam rồi quay lại."
+        // Ảnh để vẽ: lấy từ video đang xem ở Giám sát; không có thì tự phát cam rồi lấy khung đầu tiên
+        val co = intent.getStringExtra("anh")?.let { try { BitmapFactory.decodeFile(it) } catch (_: Exception) { null } }
+        if (co != null) { vung.anh = co; ttAnh.text = "Chạm lên ảnh để vẽ." }
+        else if (url.isNotEmpty()) chupAnhCam(khungLive, ttAnh)
+        else { vung.cho = "Cam chưa có hình"; ttAnh.text = "Cam chưa có luồng hình — để trống = cả khung, hoặc mở hình cam rồi quay lại." }
 
         val luu = Button(this).apply {
             text = "Lưu & bật cam AI"; isAllCaps = false; textSize = 15f; minHeight = dp(52); setTextColor(Color.WHITE)
@@ -173,6 +173,42 @@ class CamAiActivity : Activity() {
                 }
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         }
+    }
+
+    private var daLuu: JSONObject? = null      // lựa chọn đã lưu của cam này ("chon" trong luật)
+
+    private fun docDaLuu() {
+        try {
+            val cu = core().callAttr("ai_doc_json", ma, stt, cam).toString()
+            if (cu.isEmpty() || cu == "null") return
+            dangBat = true
+            val chon = JSONObject(cu).optJSONObject("chon") ?: return
+            daLuu = chon
+            viewChon = chon.optString("view", viewChon)
+            chon.optJSONArray("doi_tuong")?.let { a -> doiTuong.clear(); for (i in 0 until a.length()) doiTuong.add(a.getString(i)) }
+            gioChon = chon.optString("gio", ""); doNhay = chon.optString("do_nhay", "vua")
+            chon.optJSONObject("vach")?.let { huong = it.optString("huong", "ab") }
+        } catch (_: Exception) {}
+    }
+
+    private val ui = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /** Phát cam dưới lớp vẽ, có khung hình đầu tiên thì lấy làm ảnh rồi tắt ngay. Chờ tối đa 20 giây. */
+    private fun chupAnhCam(khung: FrameLayout, ttAnh: TextView) {
+        boPhat.choAI(khung)
+        boPhat.phat(khung, url, TextView(this), 210, tuGoCua = false)
+        val het = System.currentTimeMillis() + 20_000
+        ui.postDelayed(object : Runnable { override fun run() {
+            if (isFinishing) return
+            val b = boPhat.khungHinh(khung, 960)
+            if (b != null) { vung.anh = b; ttAnh.text = "Chạm lên ảnh để vẽ."; boPhat.tat(khung); return }
+            if (System.currentTimeMillis() > het) {
+                boPhat.tat(khung); vung.cho = "Chưa có ảnh cam"
+                ttAnh.text = "Chưa lấy được ảnh cam — vẫn vẽ vùng tương đối được, hoặc để trống = cả khung."
+                return
+            }
+            ui.postDelayed(this, 500)
+        } }, 500)
     }
 
     private fun capNhatMoTa() { tenView.text = "→ " + (moTaView[viewChon] ?: "") }
@@ -226,22 +262,10 @@ class CamAiActivity : Activity() {
 
     private fun nutNho(t: String, bam: () -> Unit) = Button(this).apply { text = t; isAllCaps = false; textSize = 12f; setOnClickListener { bam() } }
 
-    private fun napCuaHienCo(cbs: Map<String, CheckBox>, oDt: EditText, oView: LinearLayout) {
+    private fun napCuaHienCo(cbs: Map<String, CheckBox>, oDt: EditText) {
         try {
-            val cu = core().callAttr("ai_doc_json", ma, stt, cam).toString()
-            if (cu.isNotEmpty() && cu != "null") {
-                val chon = JSONObject(cu).optJSONObject("chon")
-                if (chon != null) {
-                    dangBat = true
-                    viewChon = chon.optString("view", viewChon); capNhatMoTa()
-                    for (i in 0 until oView.childCount) { val c = oView.getChildAt(i) as TextView
-                        c.text = (if (c.tag == viewChon) "◉  " else "◯  ") + c.text.toString().substring(3) }
-                    chon.optJSONArray("doi_tuong")?.let { a -> doiTuong.clear(); for (i in 0 until a.length()) doiTuong.add(a.getString(i)) }
-                    gioChon = chon.optString("gio", ""); doNhay = chon.optString("do_nhay", "vua")
-                    chon.optJSONArray("vung")?.let { vung.napVung(it) }
-                    chon.optJSONObject("vach")?.let { vung.napVach(it); huong = it.optString("huong", "ab") }
-                }
-            }
+            daLuu?.optJSONArray("vung")?.let { vung.napVung(it) }
+            daLuu?.optJSONObject("vach")?.let { vung.napVach(it) }
             val ks = core().callAttr("ai_kenh_doc_json", ma).toString()
             if (ks.isNotEmpty() && ks != "null") {
                 val a = JSONArray(ks); var dc = ""
@@ -276,5 +300,5 @@ class CamAiActivity : Activity() {
         }
     }
 
-    override fun onDestroy() { try { boPhat.dungHet() } catch (_: Exception) {}; super.onDestroy() }
+    override fun onDestroy() { ui.removeCallbacksAndMessages(null); try { boPhat.dungHet() } catch (_: Exception) {}; super.onDestroy() }
 }

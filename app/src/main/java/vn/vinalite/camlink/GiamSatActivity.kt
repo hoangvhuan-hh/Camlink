@@ -95,58 +95,79 @@ class GiamSatActivity : Activity() {
     @Volatile private var dangDo = false
     private var pMo: JSONObject? = null       // điểm đang mở, để vẽ lại khi quay về (vd sau khi bật/tắt cam AI)
     private var daRoiMan = false
-    private val aiCam = ArrayList<Triple<String, Int, String>>()   // (stt, số cam, url) cam đã bật AI ở điểm đang mở
+    /** Một cam đã bật AI ở điểm đang mở. */
+    private class AiO(val stt: String, val so: Int, val khung: FrameLayout, val lop: LopVeAI, val nut: Button) {
+        var luc = 0L                              // lần cuối một khung hình ĐI QUA model xong
+        val nhip = java.util.ArrayDeque<Long>()      // mốc các khung gần đây, để đo số lần quét/giây thật
+    }
+    private val aiCam = ArrayList<AiO>()
     private val aiTT = HashMap<String, TextView>()                  // dòng trạng thái AI theo "stt:so"
     private var aiIdx = 0
+    @Volatile private var aiBan = false                              // đang xử lý một khung — không dồn việc
+    private val aiTick = object : Runnable { override fun run() { aiMotCam(); ui.postDelayed(this, 500) } }
 
-    private fun demDoiTuong(bbox: String): Pair<Int, Int> {
-        var ng = 0; var xe = 0
-        try {
-            val a = JSONArray(bbox)
-            for (i in 0 until a.length()) when (a.getJSONObject(i).optString("lop")) {
-                "person" -> ng++
-                "car", "truck", "bus", "motorcycle", "motorbike", "bicycle" -> xe++
-            }
-        } catch (_: Throwable) {}
-        return Pair(ng, xe)
+    private fun nutAi(b: Button, nhin: Boolean) {
+        b.text = if (nhin) "🤖 AI đang nhìn · sửa" else "🤖 AI chưa có hình · sửa"
+        b.setTextColor(Color.parseColor(if (nhin) "#FFFFFF" else "#2A1C00"))
+        b.background = GradientDrawable().apply { setColor(Color.parseColor(if (nhin) "#1D7A46" else "#F5B942")); cornerRadius = dp(8).toFloat() }
     }
-    private val aiTick = object : Runnable { override fun run() { aiMotCam(); ui.postDelayed(this, 4000) } }
 
-    /** Mỗi nhịp xử lý 1 cam đã bật AI: chụp 1 khung → model nhận người/xe → động cơ luật → thông báo. */
+    private fun lyDoChuaCoHinh(a: AiO) = when {
+        NhanDang.loi.isNotEmpty() -> NhanDang.loi
+        !boPhat.dangPhat(a.khung) -> "cam chưa lên hình"
+        else -> "đang chờ khung hình đầu tiên"
+    }
+
+    /** Mỗi nhịp xử lý 1 cam đã bật AI: lấy khung từ video ĐANG PHÁT → model nhận người/xe → lõi bám + luật → vẽ lên video, báo. */
     private fun aiMotCam() {
-        if (aiCam.isEmpty()) return
-        val (stt, so, url) = aiCam[aiIdx % aiCam.size]; aiIdx++
-        if (url.isEmpty() || dangMo != stt) return
-        val tv = aiTT["$stt:$so"]
-        runOnUiThread { tv?.text = "🤖 AI: đang quét…" }
-        val gio = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
-        val f = java.io.File(cacheDir, "ai_${stt}_$so.png")
-        boPhat.chupAnh(url, f.absolutePath) { path ->
-            if (dangMo != stt) return@chupAnh
-            if (path.isEmpty()) { runOnUiThread { tv?.text = "🤖 AI $gio: chưa lấy được khung để quét (cam đang bận) — thử lại sau" }; return@chupAnh }
-            Thread {
-                try {
-                    val bmp = android.graphics.BitmapFactory.decodeFile(path)
-                    if (bmp == null) { runOnUiThread { tv?.text = "🤖 AI $gio: khung hỏng, bỏ qua" }; return@Thread }
-                    val bbox = NhanDang.nhan(this@GiamSatActivity, bmp)
-                    val (ng, xe) = demDoiTuong(bbox)
-                    val luc = System.currentTimeMillis() / 1000.0
-                    val cbs = JSONArray(core().callAttr("ai_khung_tu_model_json", ma, stt, so, bbox, bmp.width, bmp.height, luc).toString())
-                    val ten = ArrayList<String>()
-                    for (i in 0 until cbs.length()) {
-                        val cb = cbs.getJSONObject(i)
-                        ten.add(cb.optString("ten"))
-                        val noi = "⚠ ${cb.optString("ten")} — Cam $so · điểm $stt"
-                        runOnUiThread { ThongBaoAI.bao(this@GiamSatActivity, ma, "Cảnh báo cam AI", noi, (stt + so).hashCode()) }
-                    }
-                    val thay = if (ng == 0 && xe == 0) "chưa thấy người/xe" else "thấy ${if (ng > 0) "$ng người " else ""}${if (xe > 0) "$xe xe" else ""}".trim()
-                    val ketQua = if (ten.isNotEmpty()) " · ⚠ ${ten.joinToString(", ")}" else " · chưa tới ngưỡng báo"
-                    runOnUiThread { tv?.text = "🤖 AI $gio: $thay$ketQua" }
-                } catch (e: Throwable) {
-                    runOnUiThread { tv?.text = "🤖 AI $gio: lỗi quét (${e.message})" }
-                }
-            }.start()
+        val now = System.currentTimeMillis()
+        for (a in aiCam) if (now - a.luc > 5000) {      // nút nói theo sự thật: quá 5 giây không có khung nào qua model
+            nutAi(a.nut, false); a.nhip.clear(); a.lop.invalidate()
+            aiTT["${a.stt}:${a.so}"]?.text = "AI chưa nhìn được: ${lyDoChuaCoHinh(a)}"
         }
+        if (aiCam.isEmpty() || aiBan) return
+        val a = aiCam[aiIdx % aiCam.size]; aiIdx++
+        if (dangMo != a.stt) return
+        val bmp = boPhat.khungHinh(a.khung) ?: return
+        aiBan = true
+        Thread {
+            try {
+                val bbox = NhanDang.nhan(this, bmp)
+                if (NhanDang.loi.isEmpty()) {
+                    val luc = System.currentTimeMillis() / 1000.0
+                    val k = JSONObject(core().callAttr("ai_khung_ve_json", ma, a.stt, a.so, bbox, bmp.width, bmp.height, luc).toString())
+                    val cbs = k.optJSONArray("canh_bao") ?: JSONArray()
+                    if (cbs.length() > 0) {
+                        luuAnhCanhBao(a, bmp, k, luc)
+                        for (i in 0 until cbs.length())
+                            ThongBaoAI.bao(this, ma, "Cảnh báo cam AI", "⚠ ${cbs.getJSONObject(i).optString("ten")} — Cam ${a.so} · điểm ${a.stt}", (a.stt + a.so).hashCode())
+                    }
+                    runOnUiThread {
+                        val t = System.currentTimeMillis(); a.luc = t
+                        a.nhip.addLast(t); while (a.nhip.size > 10) a.nhip.removeFirst()
+                        val giay = (t - a.nhip.peekFirst()!!) / 1000.0
+                        val toc = if (a.nhip.size >= 3 && giay > 0) " · quét ${String.format(java.util.Locale.GERMANY, "%.1f", (a.nhip.size - 1) / giay)} lần/giây" else ""
+                        a.lop.dat(k); nutAi(a.nut, true)
+                        aiTT["${a.stt}:${a.so}"]?.text = k.optString("cau") + toc
+                    }
+                }
+            } catch (e: Throwable) {
+                runOnUiThread { aiTT["${a.stt}:${a.so}"]?.text = "AI lỗi khi quét: ${e.message?.take(80)}" }
+            } finally { bmp.recycle(); aiBan = false }
+        }.start()
+    }
+
+    /** Ảnh lúc báo, có vẽ sẵn vùng + khung, gắn vào nhật ký cảnh báo. */
+    private fun luuAnhCanhBao(a: AiO, bmp: android.graphics.Bitmap, k: JSONObject, luc: Double) {
+        try {
+            val b = bmp.copy(android.graphics.Bitmap.Config.ARGB_8888, true)
+            LopVeAI.ve(android.graphics.Canvas(b), android.graphics.RectF(0f, 0f, b.width.toFloat(), b.height.toFloat()), k, 1.3f, true)
+            val d = File(filesDir, "canhbao_ai"); d.mkdirs()
+            val f = File(d, "${ma}_${a.stt}_${a.so}_${(luc * 1000).toLong()}.jpg")
+            f.outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, it) }
+            b.recycle()
+            core().callAttr("ai_gan_anh", ma, a.stt, a.so, luc, f.absolutePath)
+        } catch (_: Throwable) {}
     }
 
     private fun xinQuyenThongBao() {
@@ -438,28 +459,42 @@ class GiamSatActivity : Activity() {
             oCam.orientation = LinearLayout.VERTICAL
             oCam.background = GradientDrawable().apply { setColor(Color.parseColor("#172029")); cornerRadius = dp(6).toFloat(); setStroke(dp(1), Color.parseColor(mauVien[c.optString("muc")] ?: "#5B6776")) }
             oCam.setPadding(dp(4), dp(4), dp(4), dp(4))
-            val aiBat = try {     // cam này đã bật AI chưa (để hiện đúng trạng thái)
+            val aiLuat = try {     // cam này đã bật AI chưa (để hiện đúng trạng thái)
                 val s = com.chaquo.python.Python.getInstance().getModule("camlink_core")
                     .callAttr("ai_doc_json", ma, p.optString("stt"), c.optInt("so")).toString()
-                s.isNotEmpty() && s != "null"
-            } catch (_: Exception) { false }
+                if (s.isNotEmpty() && s != "null") JSONObject(s) else null
+            } catch (_: Exception) { null }
+            val aiBat = aiLuat != null
             oCam.addView(chu("Cam ${c.optInt("so")} · port ${c.optInt("http")} · ${c.optString("nhan")}" + (if (aiBat) " · 🤖 AI" else ""), 12f, true, if (aiBat) "#36D399" else "#E7EDF2").apply { maxLines = 2 })
             val khung = FrameLayout(this)
             khung.setBackgroundColor(Color.BLACK)
-            oCam.addView(khung, LinearLayout.LayoutParams(-1, dp(cao)))
+            var lopAi: LopVeAI? = null
+            if (aiBat) {      // video + lớp vẽ AI chồng lên nhau trong một ô
+                boPhat.choAI(khung)
+                val lop = LopVeAI(this) { boPhat.oHinh(khung) }
+                aiLuat?.optJSONObject("chon")?.let { lop.datVung(it.optJSONArray("vung"), it.optJSONObject("vach")) }
+                val boc = FrameLayout(this)
+                boc.addView(khung, FrameLayout.LayoutParams(-1, -1)); boc.addView(lop, FrameLayout.LayoutParams(-1, -1))
+                oCam.addView(boc, LinearLayout.LayoutParams(-1, dp(cao)))
+                lopAi = lop
+            } else oCam.addView(khung, LinearLayout.LayoutParams(-1, dp(cao)))
             val tt = chu("", 11f, false, "#9AA8B5")
             oCam.addView(tt)
-            oCam.addView(Button(this).apply {     // 2.26.0/2.26.2 — Bật/sửa cam AI; nút đổi trạng thái khi đã bật
-                text = if (aiBat) "🤖 Cam AI: ĐANG BẬT · sửa" else "🤖 Bật cam AI"; isAllCaps = false; textSize = 12f
-                if (aiBat) { setTextColor(Color.WHITE); background = GradientDrawable().apply { setColor(Color.parseColor("#1D7A46")); cornerRadius = dp(8).toFloat() } }
+            if (aiBat) oCam.addView(chu("AI chưa nhìn được: cam chưa lên hình", 12f, false, "#36D399").apply { aiTT["${p.optString("stt")}:${c.optInt("so")}"] = this })
+            val nutCamAi = Button(this).apply {     // 2.26.0 bật/sửa cam AI · 2.29.0 chữ trên nút theo việc AI có đang nhìn được hình hay không
+                text = "🤖 Bật cam AI"; isAllCaps = false; textSize = 12f
                 setOnClickListener {
+                    val anh = try {      // đưa luôn khung hình đang chiếu sang màn vẽ vùng
+                        boPhat.khungHinh(khung, 960)?.let { b -> File(cacheDir, "camai_ve.jpg").also { f -> f.outputStream().use { o2 -> b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, o2) } }.absolutePath }
+                    } catch (_: Exception) { null }
                     startActivity(Intent(this@GiamSatActivity, CamAiActivity::class.java)
                         .putExtra("ma", ma).putExtra("stt", p.optString("stt")).putExtra("cam", c.optInt("so"))
-                        .putExtra("ten", "Cam ${c.optInt("so")} · ${p.optString("ten")}").putExtra("url", c.optString("live")))
+                        .putExtra("ten", "Cam ${c.optInt("so")} · ${p.optString("ten")}").putExtra("url", c.optString("live")).putExtra("anh", anh))
                 }
-            })
-            if (aiBat && c.optString("live").isNotEmpty()) aiCam.add(Triple(p.optString("stt"), c.optInt("so"), c.optString("live")))
-            if (aiBat) oCam.addView(chu("🤖 AI: chờ quét…", 11f, false, "#36D399").apply { aiTT["${p.optString("stt")}:${c.optInt("so")}"] = this })
+            }
+            if (aiBat) nutAi(nutCamAi, false)
+            oCam.addView(nutCamAi)
+            if (aiBat && c.optString("live").isNotEmpty()) aiCam.add(AiO(p.optString("stt"), c.optInt("so"), khung, lopAi!!, nutCamAi))
             if (c.optString("muc") == "xanh" && c.optString("live").isNotEmpty() && soPhat < 4) {
                 soPhat++
                 val lichSu = c.optString("tu_lich_su")
@@ -507,7 +542,7 @@ class GiamSatActivity : Activity() {
         h2.addView(nutDuoi("✕ Đóng") { veLuoi() }, lp())
         duoi.addView(h1); duoi.addView(h2)
         ui.removeCallbacks(aiTick)
-        if (aiCam.isNotEmpty()) { xinQuyenThongBao(); ui.postDelayed(aiTick, 4000) }   // chạy AI cho cam đã bật ở điểm đang mở
+        if (aiCam.isNotEmpty()) { xinQuyenThongBao(); ui.postDelayed(aiTick, 1000) }   // chạy AI cho cam đã bật ở điểm đang mở
     }
 
     // ---------------- CHẨN ĐOÁN THEO % KHẢ NĂNG LỖI (không khẳng định) ----------------
