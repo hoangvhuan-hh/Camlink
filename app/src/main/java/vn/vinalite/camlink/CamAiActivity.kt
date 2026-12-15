@@ -37,6 +37,7 @@ class CamAiActivity : Activity() {
     private var gioChon = ""                            // "" giữ mặc định · dem · ngay
     private var doNhay = "vua"                           // cao · vua · thap
     private var huong = "ab"
+    private var dangBat = false
     private val moTaView = HashMap<String, String>()
     private lateinit var tenView: TextView
 
@@ -155,6 +156,23 @@ class CamAiActivity : Activity() {
             setOnClickListener { luuLai(ten, oDt.text.toString().trim(), cbs) }
         }
         goc.addView(luu, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
+
+        if (dangBat) {
+            goc.addView(chu("Cam này đang BẬT AI. Sửa ở trên rồi Lưu, hoặc Tắt hẳn:", 12f, false, "#FFD27A").apply { setPadding(0, dp(14), 0, 0) })
+            goc.addView(Button(this).apply {
+                text = "Tắt cam AI cho cam này"; isAllCaps = false; textSize = 14f; setTextColor(Color.parseColor("#FF8A80"))
+                background = GradientDrawable().apply { setStroke(dp(1), Color.parseColor("#FF8A80")); cornerRadius = dp(10).toFloat() }
+                setOnClickListener {
+                    android.app.AlertDialog.Builder(this@CamAiActivity)
+                        .setMessage("Tắt cam AI cho ${ten}? Cấu hình vẽ vùng/kênh sẽ bị xoá, bật lại phải khai báo lại.")
+                        .setNegativeButton("Không", null)
+                        .setPositiveButton("Tắt") { _, _ ->
+                            try { core().callAttr("ai_luu_json", ma, stt, cam, ""); Toast.makeText(this@CamAiActivity, "Đã tắt cam AI cho $ten", Toast.LENGTH_LONG).show(); finish() }
+                            catch (e: Exception) { Toast.makeText(this@CamAiActivity, "Lỗi khi tắt: ${e.message}", Toast.LENGTH_LONG).show() }
+                        }.show()
+                }
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        }
     }
 
     private fun capNhatMoTa() { tenView.text = "→ " + (moTaView[viewChon] ?: "") }
@@ -214,6 +232,7 @@ class CamAiActivity : Activity() {
             if (cu.isNotEmpty() && cu != "null") {
                 val chon = JSONObject(cu).optJSONObject("chon")
                 if (chon != null) {
+                    dangBat = true
                     viewChon = chon.optString("view", viewChon); capNhatMoTa()
                     for (i in 0 until oView.childCount) { val c = oView.getChildAt(i) as TextView
                         c.text = (if (c.tag == viewChon) "◉  " else "◯  ") + c.text.toString().substring(3) }

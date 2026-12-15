@@ -93,6 +93,13 @@ class GiamSatActivity : Activity() {
     private val dangHoiPhu = HashSet<String>()
     private var tieuDe: TextView? = null
     @Volatile private var dangDo = false
+    private var pMo: JSONObject? = null       // điểm đang mở, để vẽ lại khi quay về (vd sau khi bật/tắt cam AI)
+    private var daRoiMan = false
+    override fun onPause() { super.onPause(); daRoiMan = true }
+    override fun onResume() {
+        super.onResume()
+        if (daRoiMan) { daRoiMan = false; val p = pMo; if (p != null && dangMo != null) moDiem(p) }
+    }
     private var dangMoMan = false
     private fun khoa(p: JSONObject, c: JSONObject) = "${p.optString("stt")}:${c.optInt("http")}"
     private val nhipDo = object : Runnable { override fun run() { doTatCa(); ui.postDelayed(this, 30_000) } }
@@ -320,6 +327,7 @@ class GiamSatActivity : Activity() {
 
     // ---------------- MỘT ĐIỂM: bấy nhiêu cam, bấy nhiêu ô phát trực tiếp ----------------
     private fun moDiem(p: JSONObject) {
+        pMo = p
         boPhat.dungHet(); dangMo = p.optString("stt"); dangPhatO.clear()
         goc.removeAllViews()
         val muc = p.optString("muc")
@@ -370,14 +378,20 @@ class GiamSatActivity : Activity() {
             oCam.orientation = LinearLayout.VERTICAL
             oCam.background = GradientDrawable().apply { setColor(Color.parseColor("#172029")); cornerRadius = dp(6).toFloat(); setStroke(dp(1), Color.parseColor(mauVien[c.optString("muc")] ?: "#5B6776")) }
             oCam.setPadding(dp(4), dp(4), dp(4), dp(4))
-            oCam.addView(chu("Cam ${c.optInt("so")} · port ${c.optInt("http")} · ${c.optString("nhan")}", 12f, true, "#E7EDF2").apply { maxLines = 2 })
+            val aiBat = try {     // cam này đã bật AI chưa (để hiện đúng trạng thái)
+                val s = com.chaquo.python.Python.getInstance().getModule("camlink_core")
+                    .callAttr("ai_doc_json", ma, p.optString("stt"), c.optInt("so")).toString()
+                s.isNotEmpty() && s != "null"
+            } catch (_: Exception) { false }
+            oCam.addView(chu("Cam ${c.optInt("so")} · port ${c.optInt("http")} · ${c.optString("nhan")}" + (if (aiBat) " · 🤖 AI" else ""), 12f, true, if (aiBat) "#36D399" else "#E7EDF2").apply { maxLines = 2 })
             val khung = FrameLayout(this)
             khung.setBackgroundColor(Color.BLACK)
             oCam.addView(khung, LinearLayout.LayoutParams(-1, dp(cao)))
             val tt = chu("", 11f, false, "#9AA8B5")
             oCam.addView(tt)
-            oCam.addView(Button(this).apply {     // 2.26.0 — Bật cam AI cho đúng cam này (có khung hình để vẽ vùng)
-                text = "🤖 Bật cam AI"; isAllCaps = false; textSize = 12f
+            oCam.addView(Button(this).apply {     // 2.26.0/2.26.2 — Bật/sửa cam AI; nút đổi trạng thái khi đã bật
+                text = if (aiBat) "🤖 Cam AI: ĐANG BẬT · sửa" else "🤖 Bật cam AI"; isAllCaps = false; textSize = 12f
+                if (aiBat) { setTextColor(Color.WHITE); background = GradientDrawable().apply { setColor(Color.parseColor("#1D7A46")); cornerRadius = dp(8).toFloat() } }
                 setOnClickListener {
                     startActivity(Intent(this@GiamSatActivity, CamAiActivity::class.java)
                         .putExtra("ma", ma).putExtra("stt", p.optString("stt")).putExtra("cam", c.optInt("so"))
