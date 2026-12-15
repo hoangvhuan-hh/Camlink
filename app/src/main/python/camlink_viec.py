@@ -148,7 +148,8 @@ def gop(ds, vet=(), luc=0.0):
             dt = min(luc - v["thay"], 1.0)
             vx, vy = v["x"] + v["vx"] * dt, v["y"] + v["vy"] * dt
             if abs(p["x"] - vx) < 0.6 * v["w"] and abs((p["y"] - p["h"]) - (vy - v["h"])) < 0.4 * v["h"]:
-                p.update(doi_tuong="xe", ten=v["ten"], w=v["w"], y=p["y"] - p["h"] + v["h"], h=v["h"])
+                # vết đang ôm cả người lẫn xe → đầu người = đỉnh hộp; vết mới thấy mỗi chiếc xe → giữ chân theo đà của vết
+                p.update(doi_tuong="xe", ten=v["ten"], w=v["w"], y=p["y"] - p["h"] + v["h"] if v["h"] > 1.2 * p["h"] else vy, h=v["h"])
                 break
     return ra + xe2 + le
 
@@ -211,7 +212,7 @@ class CanhViec:
         self.nho = {k: n for k, n in self.nho.items() if k in con}
         self.bao = {k: t for k, t in self.bao.items() if k[1] in con or k[1] == "*"}
         for d in ds:
-            n = self.nho.setdefault(d["id"], {"vao": {}, "toc": [], "dang": d.get("dang", 0), "khung": None, "nguoc": None})
+            n = self.nho.setdefault(d["id"], {"vao": {}, "toc": [], "cho": [], "dang": d.get("dang", 0), "khung": None, "nguoc": None})
             d["chac"], d["lan"], d["nho"] = d["do_tin"] >= 0.6, self._lan(d), n
             if d["hut"]:
                 d["cham"] = 0.0 if d["v"] == (0.0, 0.0) else 9.0
@@ -219,11 +220,13 @@ class CanhViec:
             n["dang"] += 0.2 * (d.get("dang", n["dang"]) - n["dang"])
             vx, vy = d["v"]
             d["cham"] = math.hypot(vx / (d["w"] or 1e-9), vy / (d["h"] or 1e-9))      # số lần cỡ hộp mỗi giây
-            n["toc"] = [t for t in n["toc"] if luc - t[0] <= 1.6] + [(luc, d["cham"], vx, vy)]
+            n["toc"] = [t for t in n["toc"] if luc - t[0] <= 1.6] + [(luc, d["cham"])]
+            n["cho"] = [c for c in n["cho"] if luc - c[0] <= 2.5] + [(luc, d["x"], d["y"])]
             if d["cham"] < 0.15:
-                nhanh = max(n["toc"], key=lambda t: t[1])
-                if n["khung"] is None and nhanh[1] >= 0.8:
-                    n["khung"] = (luc, nhanh[2], nhanh[3])
+                # hướng lao tới = quãng đường THẬT trong 2,5 giây trước đó, phải dài hơn cỡ hộp: hộp co giãn (lúc thấy cả người, lúc chỉ thấy xe) không được tính là "đang chạy"
+                dx, dy = d["x"] - n["cho"][0][1], d["y"] - n["cho"][0][2]
+                if n["khung"] is None and max(t[1] for t in n["toc"]) >= 0.8 and max(abs(dx) / d["w"], abs(dy) / d["h"]) >= 1:
+                    n["khung"] = (luc, dx, dy)
             else:
                 n["khung"] = None
             # đang đi ngược mũi tên của làn mình đang ở?
