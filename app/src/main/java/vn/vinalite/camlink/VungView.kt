@@ -120,7 +120,8 @@ class VungView(ctx: Context) : View(ctx) {
     override fun onDraw(c: Canvas) {
         val o = oAnh(); val b = anh
         if (b != null) c.drawBitmap(b, null, o, null) else { c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), pNen); c.drawText(cho, 24f, height / 2f, pChu) }
-        fun x(p: FloatArray) = o.left + p[0] * o.width(); fun y(p: FloatArray) = o.top + p[1] * o.height()
+        fun x(p: FloatArray) = o.left + p[0] * o.width()
+        fun y(p: FloatArray) = o.top + p[1] * o.height()
         fun hinh(ds: List<FloatArray>, vien: String, nen: String, dong: Boolean, cham: Boolean) {
             if (ds.isEmpty()) return
             val d = Path(); ds.forEachIndexed { i, p -> if (i == 0) d.moveTo(x(p), y(p)) else d.lineTo(x(p), y(p)) }; if (dong) d.close()
