@@ -281,5 +281,7 @@ kt("N25d: chỉ chạy AI cho cam ĐÃ bật + có hình; rời điểm/màn th�
 kt("N25e: có cảnh báo → bắn thông báo kênh app (miễn phí), bấm vào mở màn Cảnh báo",
    "ThongBaoAI.bao" in _gs and "NotificationChannel" in _tb and "CanhBaoActivity" in _tb)
 kt("N25f: xin quyền thông báo (Android 13+) khi bắt đầu chạy AI", "POST_NOTIFICATIONS" in _gs and "xinQuyenThongBao" in _gs)
+kt("N25g: ô cam hiện DÒNG TRẠNG THÁI AI realtime (đang quét / thấy mấy người-xe / đã báo gì) — không chạy im",
+   "aiTT" in _gs and "đang quét" in _gs and "chưa tới ngưỡng báo" in _gs and "chưa lấy được khung" in _gs and "demDoiTuong" in _gs)
 
 print(f"\n✓ đi thử như người dùng: {dat}/{dat} đạt")
