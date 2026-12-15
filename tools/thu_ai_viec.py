@@ -52,9 +52,11 @@ kt("M4: hình bị bóp ngang thì trả về đúng tỉ lệ trước khi xét
 import shutil, subprocess
 if shutil.which("javac"):
     d = tempfile.mkdtemp(); goc = os.path.dirname(os.path.abspath(__file__))
-    open(os.path.join(d, "T.java"), "w").write("import vn.vinalite.camlink.OAnh; public class T { public static void main(String[] a) { for (float[] q : new float[][]{{704,576,1,1,998,412},{1920,1080,1,1,998,412},{0,0,1,1,998,412},{704,576,16,11,998,412},{1920,1080,1,1,400,900}}) { float[] o = OAnh.tinh((int)q[0],(int)q[1],(int)q[2],(int)q[3],q[4],q[5]); System.out.println(o[0]+\" \"+o[1]+\" \"+o[2]+\" \"+o[3]); } } }")
+    open(os.path.join(d, "T.java"), "w").write("import vn.vinalite.camlink.OAnh; public class T { public static void main(String[] a) { for (float[] q : new float[][]{{704,576,1,1,998,412},{1920,1080,1,1,998,412},{0,0,1,1,998,412},{704,576,16,11,998,412},{1920,1080,1,1,400,900}}) { float[] o = OAnh.tinh((int)q[0],(int)q[1],(int)q[2],(int)q[3],q[4],q[5]); System.out.println(o[0]+\" \"+o[1]+\" \"+o[2]+\" \"+o[3]); } System.out.println(OAnh.bop(704,576,1,1)+\" \"+OAnh.bop(352,288,0,0)+\" \"+OAnh.bop(704,576,16,11)+\" \"+OAnh.bop(1920,1080,1,1)+\" \"+OAnh.bop(640,480,1,1)); } }")
     subprocess.run(["javac", "-encoding", "UTF-8", "-d", d, os.path.join(goc, "../app/src/main/java/vn/vinalite/camlink/OAnh.java"), os.path.join(d, "T.java")], check=True)
-    o = [[float(x) for x in l.split()] for l in subprocess.run(["java", "-cp", d, "T"], capture_output=True, text=True).stdout.splitlines()]
+    ra = subprocess.run(["java", "-cp", d, "T"], capture_output=True, text=True).stdout.splitlines()
+    kt(f"M6 (2.31.0): luồng phụ 704×576, 352×288 bị bóp ngang → nhận ra để chiếu lại đúng 16:9; luồng khác giữ nguyên — {ra[-1]}", ra[-1] == "true true false false false")
+    o = [[float(x) for x in l.split()] for l in ra[:-1]]
     kt(f"M5: ô hình thật trong khung phát, đối chiếu ảnh 16:16 ngày 15/12 (cam 1 rộng 504, cam 2 rộng 734) — {[round(q[2] - q[0]) for q in o]}", abs(o[0][2] - o[0][0] - 504) < 3 and abs(o[1][2] - o[1][0] - 734) < 3 and o[2] == [0, 0, 998, 412] and abs(o[3][2] - o[3][0] - 732) < 4 and o[4][0] == 0 and abs(o[4][3] - o[4][1] - 225) < 1)
 
 # ---- N: ngược chiều

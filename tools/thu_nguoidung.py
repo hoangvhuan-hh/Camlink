@@ -326,4 +326,19 @@ kt("N31: hai mảnh ảnh quét SONG SONG khi máy đo thấy nhanh hơn; không
 
 kt("N32: đang đo xem quét kiểu nào nhanh hơn thì chưa được kết luận 'máy yếu'", "NhanDang.dangDo()" in _gs and "fun dangDo()" in _nd)
 
+# N33 (2.31.0, anh Huan 15/12 21:52: "khi chọn bất kỳ một cam nào thì phóng full màn hình cam đó, có nút thoát hoặc nút back")
+_xl = open(os.path.join(_kdir, "XemLiveActivity.kt"), encoding="utf-8").read()
+_lu = _gs[_gs.index("private fun veLuoi"):_gs.index("private fun moDiem")]; _md = _gs[_gs.index("private fun moDiem"):_gs.index("CHẨN ĐOÁN THEO")]
+kt("N33a: chạm cam ở lưới hoặc ở màn điểm đều phóng kín màn hình; cam không có hình thì chỉ mở điểm", "moDiem(p, khoa(p, c))" in _lu and "phongTo(" in _md and 'optString("live").isNotEmpty()' in _lu)
+kt("N33b: có nút Thoát nhìn thấy được, và nút Back của máy thoát phóng to TRƯỚC, không nhảy thẳng ra lưới", "✕ Thoát" in _gs and _gs.index("if (full != null) thoatFull()") < _gs.index("else if (dangMo != null) veLuoi()"))
+kt("N33c: phóng ngay tại chỗ, không nhấc ô video đi (nhấc là video tắt, phải tải lại)", "removeView(x.boc" not in _gs and "boPhat.kin(x.khung" in _gs)
+kt("N33d: đang phóng to thì cam khác nghỉ, AI dồn cho cam đang xem; thoát ra thì các cam kia phát lại", "boPhat.tat(q.khung)" in _gs and "it.khung === full" in _gs and "phatLai" in _gs)
+kt("N33e: chuyển app rồi quay lại vẫn ở cam đang phóng to", "moDiem(p, f)" in _gs)
+kt("N33f: đổi nét / nhẹ vẫn còn, nay là nút trong màn phóng to (trước là chạm hình)", "xemHd" in _gs and "chạm để xem HD" not in _gs and "Nét HD" in _gs)
+kt("N33g: cam mở từ Sơ đồ, Kiểm tra từ xa, mã QR cũng kín màn hình và có nút Thoát", "KinMan.bat(this)" in _xl and "✕ Thoát" in _xl)
+import re as _re2
+for _t in ("GiamSatActivity", "XemLiveActivity"):
+    _k = _re2.search(r'<activity android:name="\.' + _t + r'".*?>', _mf, _re2.S).group(0)
+    kt(f"N33h: xoay màn không dựng lại {_t} (dựng lại là mất video đang xem)", all(x in _k for x in ("orientation", "screenSize", "smallestScreenSize", "screenLayout")))
+
 print(f"\n✓ đi thử như người dùng: {dat}/{dat} đạt")

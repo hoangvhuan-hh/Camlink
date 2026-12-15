@@ -3,6 +3,7 @@ package vn.vinalite.camlink
 import android.app.Activity
 import android.graphics.Color
 import android.os.Bundle
+import android.view.Gravity
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -30,22 +31,21 @@ class XemLiveActivity : Activity() {
                 if (ten.isNotEmpty()) tieu = ten
             } catch (_: Exception) { }
         }
-        val goc = LinearLayout(this)
-        goc.orientation = LinearLayout.VERTICAL
+        KinMan.bat(this)      // 2.31.0: kín màn hình như ở Giám sát
+        val goc = FrameLayout(this)
         goc.setBackgroundColor(Color.BLACK)
-        val tieuDe = TextView(this).apply {
-            text = tieu
-            textSize = 16f; setTextColor(Color.WHITE); setPadding(24, 24, 24, 8)
-        }
-        val tt = TextView(this).apply { textSize = 13f; setTextColor(Color.parseColor("#9AA8B5")); setPadding(24, 8, 24, 8) }
+        val tieuDe = TextView(this).apply { text = tieu; textSize = 14f; setTextColor(Color.WHITE) }
+        val tt = TextView(this).apply { textSize = 12f; setTextColor(Color.parseColor("#9AA8B5")) }
         val khung = FrameLayout(this)
-        goc.addView(tieuDe)
-        goc.addView(khung, LinearLayout.LayoutParams(-1, 0, 1f))
-        goc.addView(tt)
+        goc.addView(khung, FrameLayout.LayoutParams(-1, -1))
+        val m = (8 * resources.displayMetrics.density).toInt()
+        goc.addView(KinMan.nut(this, "✕ Thoát") { finish() }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(m, m, 0, 0) })
+        goc.addView(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(m, m / 2, m, m / 2); setBackgroundColor(Color.parseColor("#99000000")); addView(tieuDe); addView(tt) },
+            FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply { setMargins(m, 0, m, m) })
         setContentView(goc)
-        val caoDp = (resources.displayMetrics.heightPixels / resources.displayMetrics.density).toInt() - 140
         if (url.isEmpty()) { tt.text = "Mã này không có link xem trực tiếp. Hãy quét lại mã QR trong hồ sơ."; return }
-        khung.post { boPhat.phat(khung, url, tt, caoDp) }
+        boPhat.kin(khung, true, 200)
+        khung.post { boPhat.phat(khung, url, tt) }
     }
 
     override fun onPause() { boPhat.tamDung(); super.onPause() }

@@ -67,11 +67,88 @@ class GiamSatActivity : Activity() {
         cuon.viewTreeObserver.addOnScrollChangedListener { ui.removeCallbacks(chonVideoR); ui.postDelayed(chonVideoR, 400) }
         nen.addView(cuon, LinearLayout.LayoutParams(-1, 0, 1f))
         nen.addView(duoi, LinearLayout.LayoutParams(-1, -2))
-        setContentView(nen)
+        man = FrameLayout(this)
+        man.addView(nen, FrameLayout.LayoutParams(-1, -1))
+        man.addOnLayoutChangeListener { _, _, tr, _, d, _, _, _, _ -> full?.let { x -> if (x.boc.layoutParams.height != d - tr) ui.post { if (full === x) x.boc.layoutParams = x.boc.layoutParams.apply { height = man.height } } } }      // xoay xong thì hình lấp theo cỡ màn mới
+        setContentView(man)
         veLuoi()
     }
 
     private lateinit var cuon: ScrollView
+
+    // ---------------- PHÓNG KÍN MÀN HÌNH (2.31.0): phóng ngay tại chỗ — nhấc ô video sang chỗ khác là video tắt, phải tải lại ----------------
+    private class OMo(val khung: FrameLayout, val boc: View, val c: JSONObject, val tt: TextView, val cao: Int, val stt: String, val ten: String)
+    private lateinit var man: FrameLayout
+    private val oMo = LinkedHashMap<String, OMo>()      // các ô phát được của điểm đang mở
+    private var full: OMo? = null
+    private var thoatLuc = 0L
+    private val traLai = ArrayList<() -> Unit>()          // việc phải làm để trả màn về như cũ
+    private val chepChu = object : Runnable { override fun run() {
+        val x = full ?: return
+        chuFull?.text = listOf(aiTT["${x.stt}:${x.c.optInt("so")}"]?.text?.toString() ?: "", x.tt.text.toString()).filter { it.isNotBlank() }.joinToString("\n")
+        ui.postDelayed(this, 500)
+    } }
+    private var chuFull: TextView? = null
+
+    private fun phongTo(x: OMo) {
+        if (full != null) return
+        full = x
+        for (q in oMo.values) if (q !== x) boPhat.tat(q.khung)      // cam khác nghỉ: đỡ băng thông, AI dồn cho cam đang xem
+        val cuonCu = cuon.scrollY
+        var v: View = x.boc
+        while (v !== man) {
+            val con = v; val cha = con.parent as? android.view.ViewGroup ?: break
+            if (cha !== man) {
+                for (i in 0 until cha.childCount) { val e = cha.getChildAt(i); if (e !== con && e.visibility != View.GONE) { val cu = e.visibility; e.visibility = View.GONE; traLai.add { e.visibility = cu } } }
+                val l = cha.paddingLeft; val t = cha.paddingTop; val r = cha.paddingRight; val b = cha.paddingBottom
+                cha.setPadding(0, 0, 0, 0); traLai.add { cha.setPadding(l, t, r, b) }
+            }
+            (con.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.let { m ->
+                val l = m.leftMargin; val t = m.topMargin; val r = m.rightMargin; val b = m.bottomMargin
+                m.setMargins(0, 0, 0, 0); con.layoutParams = m; traLai.add { m.setMargins(l, t, r, b); con.layoutParams = m }
+            }
+            v = cha
+        }
+        val caoCu = x.boc.layoutParams.height
+        x.boc.layoutParams = x.boc.layoutParams.apply { height = if (man.height > 0) man.height else -1 }
+        traLai.add { x.boc.layoutParams = x.boc.layoutParams.apply { height = caoCu } }
+        boPhat.kin(x.khung, true, x.cao)
+        val noi = FrameLayout(this)
+        noi.addView(KinMan.nut(this, "✕ Thoát") { thoatFull() }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(dp(8), dp(10), 0, 0) })
+        if (x.c.optString("live_phu").isNotEmpty()) {      // có luồng phụ thì mới có gì để đổi
+            lateinit var b: Button
+            fun ten() = if (x.c.optString("live") in xemHd) "Xem nhẹ" else "Nét HD"
+            b = KinMan.nut(this, ten()) { val k = x.c.optString("live"); if (!xemHd.add(k)) xemHd.remove(k); b.text = ten(); phatO(x.khung, x.c, x.tt, x.cao) }
+            noi.addView(b, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { setMargins(0, dp(10), dp(8), 0) })
+        }
+        val duoiHinh = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), dp(4), dp(10), dp(6)); background = GradientDrawable().apply { setColor(Color.parseColor("#99000000")); cornerRadius = dp(8).toFloat() } }
+        duoiHinh.addView(chu("Cam ${x.c.optInt("so")} · ${x.ten}", 13f, true, "#FFFFFF"))
+        chuFull = chu("", 12f, false, "#7ED6A0").apply { maxLines = 3 }; duoiHinh.addView(chuFull)
+        noi.addView(duoiHinh, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply { setMargins(dp(8), 0, dp(8), dp(8)) })
+        man.addView(noi, FrameLayout.LayoutParams(-1, -1)); traLai.add { man.removeView(noi); chuFull = null }
+        traLai.add { cuon.post { cuon.scrollTo(0, cuonCu) } }
+        cuon.scrollTo(0, 0)
+        KinMan.bat(this)
+        ui.removeCallbacks(chepChu); ui.post(chepChu)
+    }
+
+    /** Trả màn về như trước khi phóng to. [phatLai] = cho các cam khác của điểm phát lại (không cần khi sắp vẽ lại cả màn). */
+    private fun thoatFull(phatLai: Boolean = true) {
+        val x = full ?: return
+        full = null; thoatLuc = System.currentTimeMillis()
+        ui.removeCallbacks(chepChu)
+        boPhat.kin(x.khung, false, x.cao)
+        traLai.asReversed().forEach { it() }; traLai.clear()
+        KinMan.tat(this)
+        if (phatLai) { var n = 0; for (q in oMo.values) if (q !== x) ui.postDelayed({ if (full == null && oMo.containsValue(q)) phatO(q.khung, q.c, q.tt, q.cao) }, 1000L + 2000L * n++) }
+    }
+
+    /** Cỡ màn hình để chia ô. Vừa thoát phóng to thì máy còn đang nằm ngang, phải tính theo chiều đứng. */
+    private fun coMan(): Pair<Int, Int> {
+        val d = resources.displayMetrics
+        return if (System.currentTimeMillis() - thoatLuc < 2000) minOf(d.widthPixels, d.heightPixels) to maxOf(d.widthPixels, d.heightPixels) else d.widthPixels to d.heightPixels
+    }
+
     private val ui = android.os.Handler(android.os.Looper.getMainLooper())
 
     private fun diemList(): List<JSONObject> {
@@ -144,7 +221,9 @@ class GiamSatActivity : Activity() {
     private fun aiMotCam() {
         if (!dangMoMan || aiCam.isEmpty() || aiBan) return
         ui.removeCallbacks(aiNhanh)
-        val a = aiCam[aiIdx % aiCam.size]; aiIdx++
+        val ds = if (full == null) aiCam else aiCam.filter { it.khung === full?.khung }      // đang phóng to: chỉ quét cam đang xem
+        if (ds.isEmpty()) return
+        val a = ds[aiIdx % ds.size]; aiIdx++
         if (dangMo != a.stt) return
         val chup = System.currentTimeMillis()      // giờ CHỤP: lớp vẽ dựa vào đây để bù phần xe đã đi trong lúc quét
         // lấy hình đủ nét để ô quét còn ≥ ~700 điểm ngang (2 mảnh × 384)
@@ -387,6 +466,7 @@ class GiamSatActivity : Activity() {
 
     // ---------------- LƯỚI TỔNG (trực tiếp) ----------------
     private fun veLuoi() {
+        thoatFull(false); oMo.clear()
         ui.removeCallbacks(aiTick); ui.removeCallbacks(aiNhanh); aiCam.clear()
         boPhat.dungHet(); dangMo = null
         dangPhatO.clear(); oLuoi.clear(); theDiem.clear()
@@ -403,8 +483,8 @@ class GiamSatActivity : Activity() {
             text = "🔔 Cảnh báo cam AI"; isAllCaps = false; textSize = 13f
             setOnClickListener { startActivity(Intent(this@GiamSatActivity, CanhBaoActivity::class.java).putExtra("ma", ma)) }
         })
-        goc.addView(chu("Xanh = trả lời trong lần đo gần nhất (30 giây/lần) · video luồng phụ ở ô đang hiện · chạm ô để phóng to", 10f, false, "#9AA8B5").apply { setPadding(dp(4), 0, dp(4), dp(6)) })
-        val rong = (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt() - 16
+        goc.addView(chu("Xanh = trả lời trong lần đo gần nhất (30 giây/lần) · video luồng phụ ở ô đang hiện · chạm hình cam để xem kín màn hình, chạm tên điểm để mở điểm", 10f, false, "#9AA8B5").apply { setPadding(dp(4), 0, dp(4), dp(6)) })
+        val rong = (coMan().first / resources.displayMetrics.density).toInt() - 16
         for (p in diemList()) {
             val k = LinearLayout(this)
             k.orientation = LinearLayout.VERTICAL
@@ -427,7 +507,7 @@ class GiamSatActivity : Activity() {
                 val o = O(fr, nhan, bm, p, c)
                 oLuoi[khoa(p, c)] = o
                 tatO(o)
-                fr.setOnClickListener { moDiem(p) }
+                fr.setOnClickListener { if (c.optString("live").isNotEmpty() && c.optString("muc") == "xanh") moDiem(p, khoa(p, c)) else moDiem(p) }      // cam có hình: phóng kín màn hình luôn
                 g.addView(fr, GridLayout.LayoutParams(GridLayout.spec(GridLayout.UNDEFINED, 1f), GridLayout.spec(GridLayout.UNDEFINED, 1f)).apply { width = 0; height = dp(caoO); setMargins(dp(2), dp(2), dp(2), dp(2)) })
             }
             k.addView(g)
@@ -451,7 +531,8 @@ class GiamSatActivity : Activity() {
     }
 
     // ---------------- MỘT ĐIỂM: bấy nhiêu cam, bấy nhiêu ô phát trực tiếp ----------------
-    private fun moDiem(p: JSONObject) {
+    private fun moDiem(p: JSONObject, phong: String? = null) {
+        thoatFull(false); oMo.clear()
         pMo = p
         ui.removeCallbacks(aiTick); ui.removeCallbacks(aiNhanh); aiCam.clear(); aiTT.clear(); aiIdx = 0
         boPhat.dungHet(); dangMo = p.optString("stt"); dangPhatO.clear()
@@ -494,8 +575,9 @@ class GiamSatActivity : Activity() {
         val hangSo = (cs.length() + cot - 1) / cot
         o.columnCount = cot
         val dm = resources.displayMetrics
-        val rongDp = (dm.widthPixels / dm.density).toInt() - 16 - cot * 14
-        val caoTrong = (dm.heightPixels / dm.density).toInt() - 300 - (if (lmStt.isNotEmpty()) 60 else 0)
+        val (manR, manC) = coMan()
+        val rongDp = (manR / dm.density).toInt() - 16 - cot * 14
+        val caoTrong = (manC / dm.density).toInt() - 300 - (if (lmStt.isNotEmpty()) 60 else 0)
         val cao = minOf(rongDp / cot * 9 / 16, maxOf(120, caoTrong / maxOf(1, hangSo) - 48)).coerceAtLeast(110)
         var soPhat = 0
         for (i in 0 until cs.length()) {
@@ -514,6 +596,7 @@ class GiamSatActivity : Activity() {
             val khung = FrameLayout(this)
             khung.setBackgroundColor(Color.BLACK)
             var lopAi: LopVeAI? = null
+            var bocHinh: View = khung
             if (aiBat) {      // video + lớp vẽ AI chồng lên nhau trong một ô
                 boPhat.choAI(khung)
                 val lop = LopVeAI(this) { boPhat.oHinh(khung) }
@@ -521,7 +604,7 @@ class GiamSatActivity : Activity() {
                 val boc = FrameLayout(this)
                 boc.addView(khung, FrameLayout.LayoutParams(-1, -1)); boc.addView(lop, FrameLayout.LayoutParams(-1, -1))
                 oCam.addView(boc, LinearLayout.LayoutParams(-1, dp(cao)))
-                lopAi = lop
+                lopAi = lop; bocHinh = boc
             } else oCam.addView(khung, LinearLayout.LayoutParams(-1, dp(cao)))
             val tt = chu("", 11f, false, "#9AA8B5")
             oCam.addView(tt)
@@ -553,13 +636,16 @@ class GiamSatActivity : Activity() {
                     if (f[2] - f[0] < 0.999f || f[3] - f[1] < 0.999f) { oQuet = f; oJson = oj }
                 } catch (_: Exception) {}
             })
-            if (c.optString("muc") == "xanh" && c.optString("live").isNotEmpty() && soPhat < 4) {
+            if (c.optString("muc") == "xanh" && c.optString("live").isNotEmpty() && (soPhat < 4 || khoa(p, c) == phong)) {
                 soPhat++
+                val x = OMo(khung, bocHinh, c, tt, cao, p.optString("stt"), p.optString("ten").ifEmpty { "Điểm ${soHien(p)}" })
+                oMo[khoa(p, c)] = x
+                khung.setOnClickListener { phongTo(x) }
                 val lichSu = c.optString("tu_lich_su")
                 if (lichSu.isNotEmpty()) oCam.addView(chu("↺ lấy từ lần kiểm $lichSu — live lên = còn tốt; không lên thì bấm Chi tiết / sửa → kiểm lại", 10f, false, "#9AA8B5"), 1)
                 // Không tự quét lại cả điểm khi hình rớt (dồn việc lên cam đúng lúc cam yếu) — bộ phát tự gõ cửa nhẹ tới khi cam lên
                 val stt0 = p.optString("stt")
-                ui.postDelayed({ if (dangMo == stt0) phatO(khung, c, tt, cao) }, 3000L * (soPhat - 1))   // mở lần lượt, không dồn luồng vào điểm
+                if (phong == null) ui.postDelayed({ if (dangMo == stt0 && oMo.containsValue(x) && full == null) phatO(khung, c, tt, cao) }, 3000L * (soPhat - 1))   // mở lần lượt, không dồn luồng vào điểm
             } else {
                 khung.setBackgroundColor(Color.parseColor("#5A1F1A"))
                 val ly = c.optString("nguyen_nhan").take(140)
@@ -600,6 +686,7 @@ class GiamSatActivity : Activity() {
         h2.addView(nutDuoi("✕ Đóng") { veLuoi() }, lp())
         duoi.addView(h1); duoi.addView(h2)
         ui.removeCallbacks(aiTick); ui.removeCallbacks(aiNhanh)
+        oMo[phong]?.let { x -> phatO(x.khung, x.c, x.tt, x.cao); phongTo(x) }      // các cam còn lại phát khi thoát phóng to
         if (aiCam.isNotEmpty()) { xinQuyenThongBao(); ui.postDelayed(aiTick, 1000) }   // chạy AI cho cam đã bật ở điểm đang mở
     }
 
@@ -747,16 +834,15 @@ class GiamSatActivity : Activity() {
     private val daXacMinh = HashSet<String>()
     private val xemHd = HashSet<String>()     // cam người dùng chọn xem HD (luồng chính)
 
-    /** Mặc định xem LUỒNG PHỤ (nhẹ 6–8 lần, không tranh băng thông với IOC); chạm khung để đổi HD ↔ luồng phụ. */
+    /** Mặc định xem LUỒNG PHỤ (nhẹ 6–8 lần, không tranh băng thông với IOC); đổi HD ↔ luồng phụ bằng nút trong màn phóng to. */
     private fun phatO(khung: FrameLayout, c: JSONObject, tt: TextView, cao: Int) {
         val chinh = c.optString("live"); val phu = c.optString("live_phu")
         val khoa = chinh
         fun chay() {
             val hd = phu.isEmpty() || xemHd.contains(khoa)
             boPhat.phat(khung, if (hd) chinh else phu, tt, cao,
-                ghiChu = if (phu.isEmpty()) "" else if (hd) " · HD (chạm để xem nhẹ)" else " · luồng phụ (chạm để xem HD)")
+                ghiChu = if (phu.isEmpty()) "" else if (hd) " · HD" else " · luồng phụ")
         }
-        if (phu.isNotEmpty()) khung.setOnClickListener { if (!xemHd.add(khoa)) xemHd.remove(khoa); chay() }
         chay()
     }
 
@@ -828,13 +914,13 @@ class GiamSatActivity : Activity() {
             }.setNegativeButton("Huỷ", null).show()
     }
 
-    override fun onBackPressed() { if (dangMo != null) veLuoi() else super.onBackPressed() }
+    override fun onBackPressed() { if (full != null) thoatFull() else if (dangMo != null) veLuoi() else super.onBackPressed() }
     override fun onPause() { dangMoMan = false; daRoiMan = true; ui.removeCallbacks(nhipDo); ui.removeCallbacks(dongHo); ui.removeCallbacks(aiTick); ui.removeCallbacks(aiNhanh); boPhat.tamDung(); super.onPause() }
     override fun onResume() {
         TheoDoi.damBaoChay(this)
         super.onResume(); dangMoMan = true; boPhat.tiepTuc()
         ui.removeCallbacks(nhipDo); ui.post(nhipDo); ui.removeCallbacks(dongHo); ui.postDelayed(dongHo, 5_000)
-        if (daRoiMan) { daRoiMan = false; val p = pMo; if (p != null && dangMo != null) moDiem(p) }   // quay về sau bật/tắt cam AI → vẽ lại nhãn
+        if (daRoiMan) { daRoiMan = false; val p = pMo; val f = oMo.entries.firstOrNull { it.value === full }?.key; if (p != null && dangMo != null) moDiem(p, f) }   // quay về sau bật/tắt cam AI → vẽ lại nhãn
     }
     override fun onDestroy() { ui.removeCallbacksAndMessages(null); aiLuong.shutdown(); boPhat.dungHet(); super.onDestroy() }
 }

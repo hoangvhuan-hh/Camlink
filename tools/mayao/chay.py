@@ -34,7 +34,7 @@ MS = S.ma_noi("127.0.0.1", 8443, KHOA)
 print("server:", S.goi(MS, "POST", "/cam", {"cho_phep": True, "cam": [{"ma": "thuchay|1|1", "ten": "Cam 1", "diem": "Xe chay", "rtsp": "rtsp://127.0.0.1:8554/cam2", "luat": K.ai_doc("thuchay", "1", 1)}]}))
 open(os.path.join(g, "ai_server.json"), "w").write(json.dumps({"ma": S.ma_noi("10.0.2.2", 8443, KHOA), "khoa": KHOA, "keo_tu": time.time()}))
 open(os.path.join(g, "kq2.json"), "w").write(json.dumps({"diem": [{"stt": "1", "ten": "Xe chay", "domain": "10.0.2.2", "muc": "xanh", "tong": "ĐẠT",
-    "cam": [{"so": 1, "http": 8080, "rtsp": 8554, "muc": "xanh", "nhan": "Đạt", "live": "rtsp://10.0.2.2:8554/cam2"}]}]}))
+    "cam": [{"so": 1, "http": 8080, "rtsp": 8554, "muc": "xanh", "nhan": "Đạt", "live": "rtsp://10.0.2.2:8554/cam2", "live_phu": "rtsp://10.0.2.2:8554/cam2p"}]}]}))
 subprocess.run("sudo systemctl stop camlink-cam", shell=True)      # server và điện thoại ảo chung 4 nhân: đo điện thoại thì cho server nghỉ
 adb("root"); time.sleep(3); adb("wait-for-device")
 sh("wm size 540x1170; wm density 220")      # màn nhỏ: điện thoại ảo vẽ bằng CPU, màn lớn thì video tự đứng hình
@@ -45,7 +45,27 @@ uid = sh(f"stat -c %u /data/data/{PK}").strip()
 sh(f"mkdir -p {F}"); adb("push", g + "/.", F); sh(f"chown -R {uid}:{uid} {F}; restorecon -R {F}; logcat -c")
 print(sh(f"am start -n {PK}/.GiamSatActivity --es file {F}/kq.json --es ma {ma}")); time.sleep(25)
 im = chup("1_luoi"); W, H = im.size
+# 2.31.0 — chạm hình cam ở lưới: phóng kín màn hình; Back: về màn điểm, video KHÔNG phải tải lại; chạm hình lần nữa rồi bấm nút Thoát
+def chu_man(): sh("uiautomator dump /data/local/tmp/u.xml"); return sh("cat /data/local/tmp/u.xml")
+def so_phat(): return sh("logcat -d -s CamAI:I").count("PHAT moi")
+def tam(chu):      # tâm của nút mang chữ này
+    import re
+    m = re.search(r'text="[^"]*' + chu + r'[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', chu_man())
+    return m and ((int(m[1]) + int(m[3])) // 2, (int(m[2]) + int(m[4])) // 2)
+def doi(dk, ten, giay=40):
+    t = time.time()
+    while time.time() - t < giay:
+        if dk(): print("✓", ten); return
+        time.sleep(2)
+    chup("loi_phong_to"); sys.exit("✖ TRƯỢT: " + ten)
 cham(W // 2, int(H * .3)); t0 = time.time()
+doi(lambda: tam("Thoát"), "chạm cam ở lưới → phóng kín màn hình, có nút Thoát"); time.sleep(15); a = chup("1b_phong_to"); n0 = so_phat()
+sh("input keyevent 4"); doi(lambda: tam("Kiểm tra sâu") and not tam("Thoát"), "Back → về màn của điểm, không nhảy ra lưới"); time.sleep(4); chup("1c_thoat_ra")
+cham(W // 2, int(H * .25)); doi(lambda: tam("Thoát"), "chạm hình ở màn điểm → phóng to"); time.sleep(6); chup("1d_phong_to_lan_2")
+cham(*tam("Thoát")); doi(lambda: tam("Kiểm tra sâu") and not tam("Thoát"), "bấm nút Thoát → về màn của điểm"); n1 = so_phat()
+if n1 != n0: sys.exit(f"✖ TRƯỢT: phóng to / thoát làm video tải lại ({n0} → {n1} lần phát)")
+if a.size[0] <= a.size[1]: sys.exit(f"✖ TRƯỢT: phóng to phải nằm ngang, đang {a.size}")
+print("✓ phóng to, thoát, phóng to lại: video phát liền, không tải lại")
 for moc in (12, 45, 100, 150, 200):
     time.sleep(max(0, moc - (time.time() - t0))); im = chup(f"2_diem_{moc}s")
 n = tim_nut(im, [(29, 122, 70), (245, 185, 66)]); print("nút AI:", n)
@@ -54,7 +74,8 @@ if n:
     for i in (2, 3, 4): sh("input swipe 60 950 60 250 500"); time.sleep(2); chup(f"3_caidat_{i}"); sh("input keyevent 4"); time.sleep(5); chup("4_quay_lai")
 # ---- xe CHẠY: quay màn hình, đo khung trắng so với vạch hồng giữa xe
 sh(f"am force-stop {PK}; logcat -c"); sh(f"am start -n {PK}/.GiamSatActivity --es file {F}/kq2.json --es ma thuchay"); time.sleep(20)
-cham(W // 2, int(H * .3)); time.sleep(20)
+cham(W // 2, int(H * .3)); doi(lambda: tam("Thoát"), "cam có luồng phụ → phóng to"); time.sleep(20); chup("6b_phong_to_704x576")
+cham(*tam("Nét HD")); time.sleep(12); chup("6c_phong_to_hd"); cham(*tam("Xem nhẹ")); time.sleep(8); sh("input keyevent 4"); time.sleep(8)
 sh("screenrecord --time-limit 14 --bit-rate 12000000 /data/local/tmp/q.mp4"); adb("pull", "/data/local/tmp/q.mp4", f"{KQ}/xe_chay.mp4"); chup("6_xe_chay")
 open(f"{KQ}/model_chay.txt", "w").write("\n".join(sh("logcat -d -s CamAI:I").splitlines()))
 subprocess.run([sys.executable, os.path.join(GOC, "tools/mayao/do_truot.py"), f"{KQ}/xe_chay.mp4", KQ])

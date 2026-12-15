@@ -55,7 +55,8 @@ class BoPhat(private val act: Activity) {
         khung.removeAllViews()
         if (url.isEmpty()) { trangThai.text = "Không có luồng video"; return }
         val layout = VLCVideoLayout(act)
-        khung.addView(layout, FrameLayout.LayoutParams(-1, dp(chieuCao)))
+        khung.addView(layout, FrameLayout.LayoutParams(-1, if (khung === oKin) -1 else dp(chieuCao)))
+        android.util.Log.i("CamAI", "PHAT moi")
         val mp = MediaPlayer(lib)
         mp.attachViews(layout, null, false, khung in khungAI)
         val media = Media(lib, Uri.parse(url))
@@ -79,6 +80,7 @@ class BoPhat(private val act: Activity) {
                     khung.setBackgroundColor(Color.TRANSPARENT)
                     if (nl != null) ghiLoi(url, nl, System.currentTimeMillis())
                     canhHinhDung(khung, url, trangThai, chieuCao, mp, khiLoi)
+                    ui.postDelayed({ if (dang[url] === mp) doCoHinh(khung) }, 500)
                 }
                 MediaPlayer.Event.EncounteredError -> ui.post { loi(khung, url, trangThai, "libVLC báo lỗi luồng (sau ${(System.currentTimeMillis() - t0) / 1000}s)", chieuCao); khiLoi?.invoke() }
                 MediaPlayer.Event.EndReached -> ui.post { loi(khung, url, trangThai, "Luồng kết thúc sớm — cam ngắt kết nối", chieuCao); khiLoi?.invoke() }
@@ -103,6 +105,7 @@ class BoPhat(private val act: Activity) {
             // Số khung hình ĐÃ CHIẾU: có cam phát bình thường mà mp.time đứng ở 0 → chỉ tin mp.time là báo rớt giả ở giây 15 (2.29.1)
             val hinh = try { mp.media?.let { m -> try { m.stats?.displayedPictures ?: -1 } finally { m.release() } } ?: -1 } catch (_: Throwable) { -1 }
             val now = System.currentTimeMillis()
+            doCoHinh(khung)
             android.util.Log.i("CamAI", "CANH t=$t hinh=$hinh dung=${now - dungTu}")
             if (tamNghi > 0L || now - tiepLuc < 8000) { tCu = t; hinhCu = hinh; dungTu = now; ui.postDelayed(this, 5000); return }
             if (t != tCu || hinh != hinhCu || !mp.isPlaying && t < 0) { val chay = t > 0 || hinh > 0; tCu = t; hinhCu = hinh; dungTu = now; if (chay) coHinhLuc[url] = now }
@@ -245,6 +248,14 @@ class BoPhat(private val act: Activity) {
         return RectF(l + o[0], tr + o[1], l + o[2], tr + o[3])
     }
 
+    private var oKin: FrameLayout? = null      // ô đang phóng kín màn hình
+
+    /** Cho video của ô này lấp hết ô (phóng to) hoặc trả về chiều cao cũ. Không tắt video, không kết nối lại. */
+    fun kin(khung: FrameLayout, bat: Boolean, caoDp: Int) {
+        oKin = if (bat) khung else null
+        for (i in 0 until khung.childCount) (khung.getChildAt(i) as? VLCVideoLayout)?.let { v -> v.layoutParams = v.layoutParams.apply { height = if (bat) -1 else dp(caoDp) } }
+    }
+
     private val coVideo = HashMap<String, IntArray>()      // url → [rộng, cao, sar tử, sar mẫu]
     private val doCoLuc = HashMap<String, Long>()
 
@@ -254,7 +265,11 @@ class BoPhat(private val act: Activity) {
         val now = System.currentTimeMillis()
         if (now - (doCoLuc[url] ?: 0L) < 2000) return
         doCoLuc[url] = now
-        try { dang[url]?.currentVideoTrack?.let { if (it.width > 0 && it.height > 0) coVideo[url] = intArrayOf(it.width, it.height, it.sarNum, it.sarDen) } }
+        try { val mp = dang[url]; mp?.currentVideoTrack?.let {
+            if (OAnh.bop(it.width, it.height, it.sarNum, it.sarDen)) {      // 2.31.0: luồng phụ bị bóp ngang → chiếu lại đúng 16:9, hình hết ốm
+                if (mp.videoScale != MediaPlayer.ScaleType.SURFACE_16_9) mp.videoScale = MediaPlayer.ScaleType.SURFACE_16_9
+                coVideo[url] = intArrayOf(16, 9, 1, 1)
+            } else if (it.width > 0 && it.height > 0) coVideo[url] = intArrayOf(it.width, it.height, it.sarNum, it.sarDen) } }
         catch (e: Throwable) { android.util.Log.w("CamAI", "chưa đọc được cỡ video: ${e.message}") }
     }
 
