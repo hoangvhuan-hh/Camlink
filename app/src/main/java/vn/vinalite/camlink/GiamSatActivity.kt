@@ -129,6 +129,7 @@ class GiamSatActivity : Activity() {
         traLai.add { cuon.post { cuon.scrollTo(0, cuonCu) } }
         cuon.scrollTo(0, 0)
         KinMan.bat(this)
+        android.util.Log.i("CamAI", "PHONGTO bat")
         ui.removeCallbacks(chepChu); ui.post(chepChu)
     }
 
@@ -140,6 +141,7 @@ class GiamSatActivity : Activity() {
         boPhat.kin(x.khung, false, x.cao)
         traLai.asReversed().forEach { it() }; traLai.clear()
         KinMan.tat(this)
+        android.util.Log.i("CamAI", "PHONGTO tat")
         if (phatLai) { var n = 0; for (q in oMo.values) if (q !== x) ui.postDelayed({ if (full == null && oMo.containsValue(q)) phatO(q.khung, q.c, q.tt, q.cao) }, 1000L + 2000L * n++) }
     }
 

@@ -119,6 +119,7 @@ class BoPhat(private val act: Activity) {
 
     /** Rớt → báo GIỜ RỚT, rồi gõ cửa cam 10 giây/lần (1 kết nối TCP, không kéo video). Cam trả lời là tự phát lại — không cần bấm. */
     private fun loi(khung: FrameLayout, url: String, trangThai: TextView, ly: String, chieuCao: Int = 200) {
+        android.util.Log.i("CamAI", "ROT $ly")
         dung(url)
         if (url in khongGoCua) { canh.remove(url)?.let { ui.removeCallbacks(it) }; khung.removeAllViews(); trangThai.text = ly; return }
         khung.removeAllViews()

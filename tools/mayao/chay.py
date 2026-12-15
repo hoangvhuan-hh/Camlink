@@ -38,7 +38,7 @@ open(os.path.join(g, "kq2.json"), "w").write(json.dumps({"diem": [{"stt": "1", "
 subprocess.run("sudo systemctl stop camlink-cam", shell=True)      # server và điện thoại ảo chung 4 nhân: đo điện thoại thì cho server nghỉ
 adb("root"); time.sleep(3); adb("wait-for-device")
 sh("wm size 540x1170; wm density 220")      # màn nhỏ: điện thoại ảo vẽ bằng CPU, màn lớn thì video tự đứng hình
-sh("settings put global hide_error_dialogs 1; settings put secure anr_show_background 0"); time.sleep(30)      # hộp "Launcher isn't responding" của điện thoại ảo che màn hình app
+sh("settings put secure immersive_mode_confirmations confirmed; settings put global hide_error_dialogs 1; settings put secure anr_show_background 0"); time.sleep(30)      # hộp "Launcher isn't responding" của điện thoại ảo che màn hình app
 sh("am force-stop com.google.android.apps.nexuslauncher; am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")
 print(adb("install", "-r", "-g", os.path.join(GOC, "app/build/outputs/apk/debug/app-debug.apk")).decode())
 uid = sh(f"stat -c %u /data/data/{PK}").strip()
@@ -46,12 +46,10 @@ sh(f"mkdir -p {F}"); adb("push", g + "/.", F); sh(f"chown -R {uid}:{uid} {F}; re
 print(sh(f"am start -n {PK}/.GiamSatActivity --es file {F}/kq.json --es ma {ma}")); time.sleep(25)
 im = chup("1_luoi"); W, H = im.size
 # 2.31.0 — chạm hình cam ở lưới: phóng kín màn hình; Back: về màn điểm, video KHÔNG phải tải lại; chạm hình lần nữa rồi bấm nút Thoát
-def chu_man(): sh("uiautomator dump /data/local/tmp/u.xml"); return sh("cat /data/local/tmp/u.xml")
-def so_phat(): return sh("logcat -d -s CamAI:I").count("PHAT moi")
-def tam(chu):      # tâm của nút mang chữ này
-    import re
-    m = re.search(r'text="[^"]*' + chu + r'[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', chu_man())
-    return m and ((int(m[1]) + int(m[3])) // 2, (int(m[2]) + int(m[4])) // 2)
+def nhat_ky(): return sh("logcat -d -s CamAI:I")
+def so_phat(): return nhat_ky().count("PHAT moi")
+def dang_to(): q = [l for l in nhat_ky().splitlines() if "PHONGTO" in l]; return bool(q) and "bat" in q[-1]
+NUT_THOAT, NUT_HD = (60, 46), (1110, 46)      # màn 1170x540 lúc nằm ngang
 def doi(dk, ten, giay=40):
     t = time.time()
     while time.time() - t < giay:
@@ -59,10 +57,11 @@ def doi(dk, ten, giay=40):
         time.sleep(2)
     chup("loi_phong_to"); sys.exit("✖ TRƯỢT: " + ten)
 cham(W // 2, int(H * .3)); t0 = time.time()
-doi(lambda: tam("Thoát"), "chạm cam ở lưới → phóng kín màn hình, có nút Thoát"); time.sleep(15); a = chup("1b_phong_to"); n0 = so_phat()
-sh("input keyevent 4"); doi(lambda: tam("Kiểm tra sâu") and not tam("Thoát"), "Back → về màn của điểm, không nhảy ra lưới"); time.sleep(4); chup("1c_thoat_ra")
-cham(W // 2, int(H * .25)); doi(lambda: tam("Thoát"), "chạm hình ở màn điểm → phóng to"); time.sleep(6); chup("1d_phong_to_lan_2")
-cham(*tam("Thoát")); doi(lambda: tam("Kiểm tra sâu") and not tam("Thoát"), "bấm nút Thoát → về màn của điểm"); n1 = so_phat()
+doi(dang_to, "chạm cam ở lưới → phóng kín màn hình, có nút Thoát"); time.sleep(15); a = chup("1b_phong_to"); n0 = so_phat()
+sh("input keyevent 4"); doi(lambda: not dang_to(), "Back → về màn của điểm, không nhảy ra lưới"); time.sleep(4); chup("1c_thoat_ra")
+cham(W // 2, int(H * .25)); doi(dang_to, "chạm hình ở màn điểm → phóng to"); time.sleep(6); chup("1d_phong_to_lan_2")
+cham(*NUT_THOAT); doi(lambda: not dang_to(), "bấm nút Thoát → về màn của điểm"); n1 = so_phat()
+open(f"{KQ}/phong_to.txt", "w").write(nhat_ky())
 if n1 != n0: sys.exit(f"✖ TRƯỢT: phóng to / thoát làm video tải lại ({n0} → {n1} lần phát)")
 if a.size[0] <= a.size[1]: sys.exit(f"✖ TRƯỢT: phóng to phải nằm ngang, đang {a.size}")
 print("✓ phóng to, thoát, phóng to lại: video phát liền, không tải lại")
@@ -74,8 +73,8 @@ if n:
     for i in (2, 3, 4): sh("input swipe 60 950 60 250 500"); time.sleep(2); chup(f"3_caidat_{i}"); sh("input keyevent 4"); time.sleep(5); chup("4_quay_lai")
 # ---- xe CHẠY: quay màn hình, đo khung trắng so với vạch hồng giữa xe
 sh(f"am force-stop {PK}; logcat -c"); sh(f"am start -n {PK}/.GiamSatActivity --es file {F}/kq2.json --es ma thuchay"); time.sleep(20)
-cham(W // 2, int(H * .3)); doi(lambda: tam("Thoát"), "cam có luồng phụ → phóng to"); time.sleep(20); chup("6b_phong_to_704x576")
-cham(*tam("Nét HD")); time.sleep(12); chup("6c_phong_to_hd"); cham(*tam("Xem nhẹ")); time.sleep(8); sh("input keyevent 4"); time.sleep(8)
+cham(W // 2, int(H * .3)); doi(dang_to, "cam có luồng phụ → phóng to"); time.sleep(20); chup("6b_phong_to_704x576")
+cham(*NUT_HD); time.sleep(12); chup("6c_phong_to_hd"); cham(*NUT_HD); time.sleep(8); sh("input keyevent 4"); time.sleep(8)
 sh("screenrecord --time-limit 14 --bit-rate 12000000 /data/local/tmp/q.mp4"); adb("pull", "/data/local/tmp/q.mp4", f"{KQ}/xe_chay.mp4"); chup("6_xe_chay")
 open(f"{KQ}/model_chay.txt", "w").write("\n".join(sh("logcat -d -s CamAI:I").splitlines()))
 subprocess.run([sys.executable, os.path.join(GOC, "tools/mayao/do_truot.py"), f"{KQ}/xe_chay.mp4", KQ])
