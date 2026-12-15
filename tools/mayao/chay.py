@@ -26,6 +26,8 @@ K.ai_luu(ma, "1", 1, A.tao_luat("duong", [[0.5, 0.02], [0.98, 0.02], [0.98, 0.98
 open(os.path.join(g, "kq.json"), "w").write(json.dumps({"diem": [{"stt": "1", "ten": "TT05", "domain": "10.0.2.2", "muc": "xanh", "tong": "ĐẠT",
     "cam": [{"so": 1, "http": 8080, "rtsp": 8554, "muc": "xanh", "nhan": "Đạt", "live": "rtsp://10.0.2.2:8554/cam"}]}]}))
 adb("root"); time.sleep(3); adb("wait-for-device")
+sh("settings put global hide_error_dialogs 1; settings put secure anr_show_background 0"); time.sleep(30)      # hộp "Launcher isn't responding" của điện thoại ảo che màn hình app
+sh("am force-stop com.google.android.apps.nexuslauncher; am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")
 print(adb("install", "-r", "-g", os.path.join(GOC, "app/build/outputs/apk/debug/app-debug.apk")).decode())
 uid = sh(f"stat -c %u /data/data/{PK}").strip()
 sh(f"mkdir -p {F}"); adb("push", g + "/.", F); sh(f"chown -R {uid}:{uid} {F}; restorecon -R {F}; logcat -c")
