@@ -1,0 +1,132 @@
+# CAM AI BẮT ĐÚNG VIỆC (2.30.0) — anh Huan duyệt 15/12/2026. Thuần logic, đường MÔ PHỎNG; chưa phải số đo trên cam thật.
+# G*: gộp người + xe máy · N*: ngược chiều · D*: dừng lâu · B*: đi bộ dưới lòng đường · U*: ùn tắc · T*: nghi tai nạn · C*: cấu hình, màn ngoài
+import json, os, random, sys, tempfile
+os.environ["CAMLINK_THU_NOI_BO"] = "1"
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/python"))
+import camlink_ai as A, camlink_core as K, camlink_viec as V
+dat = 0
+def kt(ten, dk):
+    global dat
+    if not dk: raise SystemExit("✖ TRƯỢT: " + ten)
+    dat += 1; print("✓", ten, flush=True)
+g = tempfile.mkdtemp(prefix="camlink_viec_"); K.khoi_tao(g); os.makedirs(os.path.join(K.GOC, "duan"), exist_ok=True)
+K._ghi_du_an("d", {"ten": "D", "diem": {"1": {"ten": "TT05", "so": 1}}})
+W, H = 960, 540
+# đường ngang 2 làn: làn 1 (trên) đi sang TRÁI, làn 2 (dưới) đi sang PHẢI; ngoài y 0.3–0.9 là vỉa hè
+LAN = [{"vung": [[0, .3], [1, .3], [1, .6], [0, .6]], "huong": [[.8, .45], [.2, .45]]}, {"vung": [[0, .6], [1, .6], [1, .9], [0, .9]], "huong": [[.2, .75], [.8, .75]]}]
+so = [0]
+def moi(*viec, lan=LAN, **kw):
+    so[0] += 1; K.ai_luu("d", "1", so[0], V.tao("duong", [{"loai": v} if isinstance(v, str) else v for v in viec], lan, **kw)); return so[0]
+def b(lop, x, y, w, h, tin=.7): return {"lop": lop, "do_tin": tin, "x1": (x - w / 2) * W, "x2": (x + w / 2) * W, "y1": (y - h) * H, "y2": y * H}
+def oto(x, y): return [b("car", x, y, .13, .12)]
+def bo(x, y): return [b("person", x, y, .025, .13)]
+def xemay(x, y, r=None):                       # người ngồi trên xe: người ở trên, xe ở dưới; r → model hụt xe hoặc người ngẫu nhiên
+    o = [b("person", x, y - .045, .045, .10), b("motorcycle", x, y, .06, .09)]
+    return [i for i in o if r is None or r.random() > .3]
+T0 = 1_000_000.0
+def kh(c, bb, t, gio=None): return json.loads(K.ai_khung_ve_json("d", "1", c, json.dumps(bb), W, H, T0 + t))
+def chay(c, ham, giay, nhip=.25):
+    o = []
+    for i in range(int(giay / nhip)):
+        t = i * nhip
+        o += [(round(t, 1), x["loai"], x.get("noi_dung", "")) for x in kh(c, ham(t), t)["canh_bao"]]
+    return o
+
+# ---- G: gộp người + xe
+ds = V.gop(A.tu_model(xemay(.4, .7), W, H))
+kt(f"G1: người ngồi trên xe máy + xe → MỘT đối tượng 'Xe máy', hộp ôm cả người lẫn xe — {[d['ten'] for d in ds]}", len(ds) == 1 and ds[0]["ten"] == "Xe máy" and ds[0]["h"] > .13)
+ds = V.gop(A.tu_model(xemay(.4, .7) + [b("person", .41, .66, .03, .07)], W, H))
+kt(f"G2: xe máy chở hai người → vẫn một xe — {[d['ten'] for d in ds]}", len(ds) == 1)
+ds = V.gop(A.tu_model([b("motorcycle", .4, .7, .06, .09), b("person", .455, .705, .028, .15)], W, H))
+kt(f"G3: người ĐỨNG cạnh xe máy đang dựng → người vẫn là người — {sorted(d['ten'] for d in ds)}", sorted(d["ten"] for d in ds) == ["Người", "Xe máy"])
+ds = V.gop(A.tu_model(oto(.5, .5) + [b("truck", .502, .5, .128, .125, .5)] + [b("car", .48, .5, .07, .115, .45)], W, H))
+kt(f"G4: hai mảnh ảnh cùng thấy một xe / xe bị cắt đôi → còn một — {[d['ten'] for d in ds]}", [d["ten"] for d in ds] == ["Ô tô"])
+
+# ---- N: ngược chiều
+kt(f"N1: xe máy đi sang phải ở làn 1 (làn sang trái) → báo 1 lần, trong 4 giây — {(x := chay(moi('nguoc_chieu'), lambda t: xemay(.05 + .1 * t, .5), 9))}", len(x) == 1 and x[0][1] == "nguoc_chieu" and x[0][0] <= 4 and "Xe máy" in x[0][2] and "làn 1" in x[0][2])
+kt(f"N2: cùng xe đó đi đúng làn 2 → không báo — {(x := chay(moi('nguoc_chieu'), lambda t: xemay(.05 + .1 * t, .8), 9))}", x == [])
+kt(f"N3: xe đứng yên, hộp rung → không báo — {(x := chay(moi('nguoc_chieu'), lambda t, r=random.Random(1): [{**oto(.5, .5)[0], 'x1': oto(.5, .5)[0]['x1'] + r.uniform(-6, 6)}], 60))}", x == [])
+kt(f"N4: xe CẮT NGANG đường (qua đường) → không gọi là ngược chiều — {(x := chay(moi('nguoc_chieu'), lambda t: oto(.5, .32 + .08 * t), 7))}", x == [])
+def dong(hat, md=.6, nguoc=False):
+    r = random.Random(hat); s = {"ds": [], "t": 0.}
+    def f(t):
+        dt = t - s["t"]; s["t"] = t
+        if r.random() < md * dt: l = r.choice([0, 1]); s["ds"].append([r.choice(["xm", "xm", "xm", "car"]), 1.05 if l == 0 else -.05, r.uniform(.42, .56) if l == 0 else r.uniform(.72, .86), (-1 if l == 0 else 1) * r.uniform(.06, .3)])
+        for d in s["ds"]: d[1] += d[3] * dt
+        s["ds"] = [d for d in s["ds"] if -.1 < d[1] < 1.1]; o = []
+        for d in s["ds"]:
+            if not 0 < d[1] < 1: continue
+            for q in (xemay(d[1], d[2], r) if d[0] == "xm" else (oto(d[1], d[2]) if r.random() > .2 else [])):
+                w = q["x2"] - q["x1"]; e = r.uniform(-.05, .05) * w; o.append({**q, "x1": q["x1"] + e, "x2": q["x2"] + e})
+        return o
+    return f
+TAT = ("nguoc_chieu", "dung_lau", "di_bo", "un_tac", "tai_nan")
+tong = {}
+for hat in range(20):
+    for x in chay(moi(*TAT), dong(hat), 300): tong[x[1]] = tong.get(x[1], 0) + 1
+kt(f"N5 (QUAN TRỌNG): 20 lượt × 5 phút đường chạy bình thường, model hụt 20–30%, bật CẢ 5 việc → không báo nhầm việc nào — {tong}", tong == {})
+
+def tron(hat):
+    f, r = dong(hat, .8), random.Random(1000 + hat)
+    return lambda t: f(t) + (xemay(.05 + .1 * (t - 10), .5, r) if 10 <= t < 19 else [])
+trung = sum(any(x[1] == "nguoc_chieu" for x in chay(moi(*TAT), tron(h), 30)) for h in range(40))
+kt(f"N6: lẫn giữa dòng xe, model hụt 30% → vẫn bắt được xe ngược chiều ≥ 90% lượt — {trung}/40", trung >= 36)
+def den_do(hat):      # 10 chu kỳ đèn: 3 xe tới rải rác, phanh gấp, chờ 45 giây rồi đi
+    r = random.Random(hat); lech = [[r.uniform(0, 4) for _ in range(3)] for _ in range(10)]; y = [.72, .79, .86]
+    def f(t):
+        c, u = int(t // 70), t % 70; o = []
+        for i in range(3):
+            q = u - lech[c % 10][i]
+            x = min(.02 + .14 * q, .45 + i * .03) if u < 45 else .45 + i * .03 + .14 * (u - 45)
+            if q > 0 and x < .97: o += xemay(x, y[i], r)
+        return o
+    return f
+tong = {}
+for h in range(8):
+    for x in chay(moi(*TAT), den_do(h), 700): tong[x[1]] = tong.get(x[1], 0) + 1
+kt(f"T0: 80 lượt dừng đèn đỏ, xe phanh gấp sát nhau → không báo nhầm — {tong}", tong == {})
+
+# ---- D: dừng lâu
+kt(f"D1: ô tô đỗ trong làn → báo đúng 1 lần ở ~120 giây — {(x := chay(moi('dung_lau'), lambda t: oto(.5, .8), 150, .5))}", len(x) == 1 and 119 <= x[0][0] <= 123 and "Ô tô" in x[0][2])
+kt(f"D2: khách chỉnh còn 30 giây → báo ở ~30 giây — {(x := chay(moi({'loai': 'dung_lau', 'giay': 30}), lambda t: oto(.5, .8), 50, .5))}", len(x) == 1 and 29 <= x[0][0] <= 33)
+kt(f"D3: ô tô đỗ trên VỈA HÈ, ngoài làn đã vẽ → không báo — {(x := chay(moi('dung_lau'), lambda t: oto(.5, .99), 150, .5))}", x == [])
+
+# ---- B: đi bộ
+kt(f"B1: người đi bộ dọc lòng đường → báo 1 lần trong 5 giây — {(x := chay(moi('di_bo'), lambda t: bo(.2 + .015 * t, .75), 20))}", len(x) == 1 and 3 <= x[0][0] <= 5)
+kt(f"B2: người đi trên vỉa hè → không báo — {(x := chay(moi('di_bo'), lambda t: bo(.2 + .015 * t, .97), 20))}", x == [])
+kt(f"B3: người ĐI XE MÁY chậm, model chỉ thấy người không thấy xe (ảnh TT 16:16 ngày 15/12) → không gọi là đi bộ — {(x := chay(moi('di_bo'), lambda t: [b('person', .2 + .04 * t, .75, .062, .13)], 15))}", x == [])
+kt(f"B4: xe máy dừng chờ, model lúc thấy xe lúc không → không gọi là đi bộ — {(x := chay(moi('di_bo'), lambda t, r=random.Random(5): xemay(.5, .75, r), 40))}", x == [])
+
+# ---- U: ùn tắc
+def un(n, v): return lambda t: [q for i in range(n) for q in xemay(.08 + i * .1 + v * t, .5 if i % 2 else .8)]
+kt(f"U1: 9 xe nhích chậm → báo ùn tắc 1 lần ở ~60 giây — {(x := chay(moi('un_tac'), un(9, 0.0003), 100, .5))}", [i[1] for i in x] == ["un_tac"] and 58 <= x[0][0] <= 66 and "9 xe" in x[0][2])
+kt(f"U2: 4 xe dừng (dưới 8) → không gọi là ùn tắc — {(x := chay(moi('un_tac'), un(4, 0), 100, .5))}", x == [])
+
+# ---- T: nghi tai nạn
+def va(t):
+    xa = min(.2 + .15 * t, .5); xb = max(.8 - .12 * t, .56) if t > 0 else .8
+    return oto(xa, .75) + xemay(xb + .03, .77)
+kt(f"T1: hai xe lao tới nhau rồi cùng khựng, nằm lại giữa làn → 'nghi tai nạn' 1 lần, ~10–16 giây — {(x := chay(moi('tai_nan'), va, 40))}", [i[1] for i in x] == ["tai_nan"] and 9 <= x[0][0] <= 17)
+kt(f"T2: một xe từ từ tấp vào đỗ → không báo tai nạn — {(x := chay(moi('tai_nan'), lambda t: oto(.2 + .3 * (1 - 2.718 ** (-t / 5)), .75), 60))}", x == [])
+kt(f"T3: cả đoàn 7 xe dừng đèn đỏ → không báo tai nạn — {(x := chay(moi('tai_nan'), lambda t: [q for i in range(7) for q in xemay(min(.02 + .12 * t, .4) + i * .075, .5 if i % 2 else .8)], 50))}", x == [])
+
+# ---- C: cấu hình + màn ngoài
+dm = V.danh_muc(); kt(f"C1: danh mục có đủ 5 việc giao thông + việc cũ, việc nào cũng có câu 'khi nào báo' — {[d['loai'] for d in dm]}", set(TAT) <= {d["loai"] for d in dm} and all(d["mo_ta"] for d in dm))
+e = V.loi_cau_hinh(V.tao("duong", [{"loai": "nguoc_chieu"}, {"loai": "di_bo"}], []))
+kt(f"C2: tick 'ngược chiều' mà chưa vẽ làn → nói rõ thiếu gì, không cho bật suông — {e}", len(e) == 2 and "mũi tên" in e[0])
+kt("C2b: vẽ làn nhưng thiếu mũi tên → vẫn nhắc mũi tên", len(V.loi_cau_hinh(V.tao("duong", [{"loai": "nguoc_chieu"}], [{"vung": LAN[0]["vung"], "huong": None}]))) == 1)
+kt("C2c: không tick việc nào → nhắc chọn ít nhất một việc", len(V.loi_cau_hinh(V.tao("duong", [], LAN))) == 1)
+c = moi("dung_lau"); k = None
+for i in range(10): k = kh(c, oto(.5, .8) + bo(.3, .75), i * .5)
+kt(f"C3: chỉ tick việc của XE → màn ngoài không khoanh người — {[d['ten'] for d in k['ds']]} · nhãn việc {k['viec']}", [d["ten"] for d in k["ds"]] == ["Ô tô"] and k["viec"] == ["Xe dừng, đỗ lâu"])
+c = moi("nguoc_chieu")
+for i in range(16): k = kh(c, xemay(.05 + .025 * i, .5) + xemay(.1 + .025 * i, .8), i * .25)
+do = [d for d in k["ds"] if d["muc"] == "do"]
+kt(f"C4: khung đỏ ghi đúng VIỆC vi phạm; xe đi đúng chỉ khoanh mờ không nhãn — {[(d['muc'], d['nhan']) for d in k['ds']]}", len(do) == 1 and "ngược chiều" in do[0]["nhan"] and all(d["nhan"] == "" for d in k["ds"] if d["muc"] == "xam"))
+kt("C5: màn ngoài nhận đủ các làn + mũi tên để vẽ", len(k["lan"]) == 2 and k["lan"][0]["huong"] == LAN[0]["huong"])
+kt("C6: cam cài kiểu cũ (chưa lưu lại) vẫn chạy động cơ cũ", (K.ai_luu("d", "1", 900, A.tao_luat("duong")), "viec" not in json.loads(K.ai_khung_ve_json("d", "1", 900, "[]", W, H, T0)))[1])
+c = moi("dung_lau", gio="dem"); import time as _t
+kt("C7: chọn 'chỉ ban đêm' thì ban ngày không canh", V.CanhViec(K.ai_doc("d", "1", c)).dang_canh(12.0) is False and V.CanhViec(K.ai_doc("d", "1", c)).dang_canh(23.0) is True)
+tin = V.soan_tin({"loai": "nguoc_chieu", "ten": "Xe đi ngược chiều", "noi_dung": "Xe máy, làn 1", "luc": 1797312441.0}, "Cam 1", "TT05", "https://maps.google.com/?q=11,107")
+kt(f"C8: tin gửi đi đủ việc · chỗ · giờ · chi tiết · bản đồ — {tin!r}", all(x in tin for x in ("XE ĐI NGƯỢC CHIỀU", "TT05", "Cam 1", "Xe máy, làn 1", "maps.google")) and "2026" in tin)
+print(f"\nKẾT QUẢ: {dat} mục đạt — thu_ai_viec · đường mô phỏng, chưa đo trên cam thật")

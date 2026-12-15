@@ -3433,6 +3433,8 @@ def ai_khung_ve(ma, stt, cam, bbox, rong, cao, luc, o=None):
         _AI_DONGCO.pop(k, None)
         _AI_BAM.pop(k, None)
         return {"bat": False, "canh_bao": [], "ds": [], "vung": None, "vach": None, "muc": "xanh", "cau": "Cam AI đang tắt"}
+    if "viec" in luat:      # 2.30.0: cài theo VIỆC; cam cài kiểu cũ giữ nguyên động cơ cũ tới khi người dùng lưu lại
+        return _ai_khung_viec(k, luat, bbox, rong, cao, luc, o)
     chu_ky = json.dumps(luat.get("luat", []), ensure_ascii=False, sort_keys=True)
     cu = _AI_DONGCO.get(k)
     if not cu or cu[0] != chu_ky:
@@ -3446,6 +3448,23 @@ def ai_khung_ve(ma, stt, cam, bbox, rong, cao, luc, o=None):
             ai_ghi_canh_bao(ma, stt, cam, cb)
             cbs.append(cb)
     return dict(A.mo_ta_khung(luat, cu[1], ds, luc), canh_bao=cbs)
+
+
+def _ai_khung_viec(k, luat, bbox, rong, cao, luc, o):
+    import camlink_viec as V
+    chu_ky = json.dumps(luat, ensure_ascii=False, sort_keys=True)
+    cu = _AI_DONGCO.get(k)
+    if not cu or cu[0] != chu_ky:
+        _AI_DONGCO[k] = cu = (chu_ky, V.CanhViec(luat))
+    kq = cu[1].khung(bbox, rong, cao, luc, o)
+    cbs = []
+    for cb in kq["canh_bao"]:
+        moc = _AI_VUA_BAO.get(k + (cb["loai"],))
+        if moc is None or not 0 <= luc - moc < 10:
+            _AI_VUA_BAO[k + (cb["loai"],)] = luc
+            ai_ghi_canh_bao(k[0], k[1], k[2], cb)
+            cbs.append(cb)
+    return dict(kq, canh_bao=cbs)
 
 
 def ai_khung_ve_json(ma, stt, cam, bbox_json, rong, cao, luc, o_json=""):
@@ -3518,7 +3537,7 @@ def ai_ghi_canh_bao(ma, stt, cam, cb, anh=""):
     with _AI_KHOA_LOG:
         log = _ai_log_het(ma)
         log.insert(0, {"stt": str(stt), "cam": int(cam), "loai": cb.get("loai"), "ten": cb.get("ten"),
-                       "doi_tuong": cb.get("doi_tuong"), "luc": cb.get("luc"), "anh": anh})
+                       "doi_tuong": cb.get("doi_tuong"), "luc": cb.get("luc"), "noi_dung": cb.get("noi_dung", ""), "anh": anh})
         for x in log[_AI_LOG_TOI_DA:]:
             if x.get("anh"):
                 try:

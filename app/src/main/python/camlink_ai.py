@@ -103,6 +103,9 @@ def o_quet(luat_cam):
     """Phần khung hình đưa vào model [trái, trên, phải, dưới] (2.29.1): có vẽ vùng thì chỉ quét ô ôm sát vùng.
     Model luôn thu ảnh về một cỡ nhỏ cố định → quét ô nhỏ thì người/xe trong vùng to và rõ hơn với nó.
     Chừa lề phía trên nhiều hơn: vùng tính theo CHÂN đối tượng, thân thì nhô lên trên vùng."""
+    if "viec" in (luat_cam or {}):
+        import camlink_viec
+        return camlink_viec.o_quet(luat_cam)
     v = vung_canh(luat_cam)
     if not v or len(v) < 3:
         return [0, 0, 1, 1]
