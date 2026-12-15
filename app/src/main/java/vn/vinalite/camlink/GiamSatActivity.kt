@@ -278,6 +278,10 @@ class GiamSatActivity : Activity() {
         duoi.removeAllViews(); duoi.visibility = View.VISIBLE
         tieuDe = chu("", 15f, true, "#E7EDF2").apply { setPadding(dp(4), 0, dp(4), dp(2)) }
         goc.addView(tieuDe)
+        goc.addView(Button(this).apply {     // 2.27.0 — nhật ký cảnh báo cam AI (kênh app miễn phí)
+            text = "🔔 Cảnh báo cam AI"; isAllCaps = false; textSize = 13f
+            setOnClickListener { startActivity(Intent(this@GiamSatActivity, CanhBaoActivity::class.java).putExtra("ma", ma)) }
+        })
         goc.addView(chu("Xanh = trả lời trong lần đo gần nhất (30 giây/lần) · video luồng phụ ở ô đang hiện · chạm ô để phóng to", 10f, false, "#9AA8B5").apply { setPadding(dp(4), 0, dp(4), dp(6)) })
         val rong = (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt() - 16
         for (p in diemList()) {

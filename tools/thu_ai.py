@@ -246,4 +246,57 @@ lc_lai = _json.loads(K.ai_doc_json("d2", "9", 1))
 kt("D5b: lưu rồi đọc lại → 'chon' còn nguyên (nạp lại form đúng ý khách)",
    lc_lai["chon"]["view"] == "cong" and lc_lai["chon"]["gio"] == "dem" and lc_lai["chon"]["doi_tuong"] == ["nguoi"])
 
+# ---------------- E: nối model → cảnh báo (2.27.0) — A1 bộ chuyển
+bbox = [
+    {"lop": "person", "do_tin": 0.9, "x1": 100, "y1": 100, "x2": 200, "y2": 300},
+    {"lop": "car", "do_tin": 0.8, "x1": 0, "y1": 0, "x2": 640, "y2": 480},
+    {"lop": "dog", "do_tin": 0.7, "x1": 300, "y1": 300, "x2": 360, "y2": 400},
+    {"lop": "chair", "do_tin": 0.95, "x1": 10, "y1": 10, "x2": 50, "y2": 50},
+]
+ds = K.ai_tu_model_py(bbox, 640, 480) if hasattr(K, "ai_tu_model_py") else __import__("camlink_ai").tu_model(bbox, 640, 480)
+kt(f"E1: model→ds chỉ giữ người/xe/động vật (bỏ ghế); tâm ĐÁY chuẩn hoá đúng — {[d['doi_tuong'] for d in ds]}",
+   [d["doi_tuong"] for d in ds] == ["nguoi", "xe", "dong_vat"]
+   and abs(ds[0]["x"] - 150/640) < 1e-6 and abs(ds[0]["y"] - 300/480) < 1e-6
+   and abs(ds[0]["w"] - 100/640) < 1e-6 and ds[0]["do_tin"] == 0.9)
+kt("E1b: xe gộp từ nhiều lớp (car/truck/bus/motorcycle/bicycle)",
+   all(__import__("camlink_ai").tu_model([{"lop": l, "do_tin": 0.8, "x1": 0, "y1": 0, "x2": 10, "y2": 10}], 100, 100)[0]["doi_tuong"] == "xe"
+       for l in ("car", "truck", "bus", "motorcycle", "bicycle")))
+
+# E: A2 — xử lý khung, giữ state per-cam, lọc + chống lặp (dùng dự án d2)
+luat1 = {"view": "test", "luat": [{"loai": "lang_vang", "ten": "Lảng vảng", "kieu": "trong_vung",
+         "doi_tuong": "nguoi", "bat": True, "vung": None, "gio": None,
+         "dai_dang_giay": 3, "chong_lap_phut": 5, "do_tin": 0.5, "so_luong": 1, "min_area": 0.0}]}
+K.ai_luu("d2", "1", 7, luat1)
+def _nguoi(x=0.5, y=0.5):
+    return [{"id": 1, "doi_tuong": "nguoi", "x": x, "y": y, "w": 0.1, "h": 0.2, "do_tin": 0.9}]
+a0 = K.ai_xu_ly_khung("d2", "1", 7, _nguoi(), 0)
+a1 = K.ai_xu_ly_khung("d2", "1", 7, _nguoi(), 2)
+a2 = K.ai_xu_ly_khung("d2", "1", 7, _nguoi(), 3)
+kt(f"E2: người đứng trong vùng đủ lâu (≥3s) mới ra 1 cảnh báo — 0s:{len(a0)} 2s:{len(a1)} 3s:{len(a2)}",
+   len(a0) == 0 and len(a1) == 0 and len(a2) == 1 and a2[0]["loai"] == "lang_vang")
+a3 = K.ai_xu_ly_khung("d2", "1", 7, _nguoi(), 4)
+a4 = K.ai_xu_ly_khung("d2", "1", 7, _nguoi(), 60)
+kt(f"E3: chống lặp — đứng tiếp không spam trong 5 phút — 4s:{len(a3)} 60s:{len(a4)}", len(a3) == 0 and len(a4) == 0)
+
+K.ai_luu("d2", "1", 8, luat1)
+b0 = K.ai_xu_ly_khung("d2", "1", 8, _nguoi(), 0)
+b1 = K.ai_xu_ly_khung("d2", "1", 8, [], 1)
+b2 = K.ai_xu_ly_khung("d2", "1", 8, _nguoi(), 2)
+b3 = K.ai_xu_ly_khung("d2", "1", 8, _nguoi(), 3)
+kt(f"E4: người chỉ lướt qua (biến mất rồi lại) → đồng hồ đứng reset, chưa đủ 3s liên tục → không báo — {len(b0)+len(b1)+len(b2)+len(b3)}",
+   b0 == [] and b1 == [] and b2 == [] and b3 == [])
+kt("E4b: cam chưa bật AI → xử lý khung trả rỗng (không báo)", K.ai_xu_ly_khung("d2", "9", 99, _nguoi(), 10) == [])
+
+# E: A3 — nhật ký cảnh báo lưu/đọc được, mới nhất lên đầu, cắt bớt
+log = K.ai_log_doc("d2")
+kt(f"E5: cảnh báo E2 đã vào nhật ký dự án (đọc lại thấy, có cam + loại + giờ) — {len(log)} mục",
+   any(x["cam"] == 7 and x["loai"] == "lang_vang" and x["luc"] == 3 for x in log))
+import json as _j2
+K.ai_luu("d2", "1", 5, luat1)
+for t in range(3, 3 + 60 * 6 * 210, 60 * 6):   # nhiều cảnh báo (cách nhau 6 phút để qua chống lặp)
+    K.ai_xu_ly_khung("d2", "1", 5, _nguoi(), t)
+kt(f"E5b: nhật ký cắt còn tối đa 200 mục (mới nhất đứng đầu) — {len(K.ai_log_doc('d2', 9999))}",
+   len(K.ai_log_doc("d2", 9999)) <= 200 and K.ai_log_doc("d2")[0]["luc"] >= K.ai_log_doc("d2")[1]["luc"])
+kt("E5c: cổng JSON của nhật ký đọc được cho Kotlin", isinstance(_j2.loads(K.ai_log_doc_json("d2")), list))
+
 print(f"\nKẾT QUẢ: {dat} mục đạt — thu_ai · model on-device + gửi thật ZNS/SMS chưa nối (phần server), chưa thử trên cam thật")

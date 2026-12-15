@@ -245,4 +245,12 @@ kt("N22m: bật/tắt xong quay về Giám sát tự vẽ lại điểm để nh
 kt("N22n: màn cấu hình có nút Tắt khi cam đang bật (hỏi xác nhận rồi mới tắt)",
    "dangBat = true" in _ai and "Tắt cam AI" in _ai and 'callAttr("ai_luu_json", ma, stt, cam, "")' in _ai and "AlertDialog" in _ai)
 
+_cb = open(os.path.join(_kdir, "CanhBaoActivity.kt"), encoding="utf-8").read()
+kt("N23a: màn Cảnh báo đọc nhật ký thật (ai_log_doc_json) + khai báo trong manifest",
+   'callAttr("ai_log_doc_json"' in _cb and ".CanhBaoActivity" in _mf)
+kt("N23b: có lối vào 'Cảnh báo cam AI' từ lưới Giám sát",
+   "CanhBaoActivity::class.java" in _gs and "Cảnh báo cam AI" in _gs)
+kt("N23c: chưa có cảnh báo thì nói rõ cách để có (bật cam AI), không để màn trống khó hiểu",
+   "Chưa có cảnh báo" in _cb and "Bật cam AI" in _cb)
+
 print(f"\n✓ đi thử như người dùng: {dat}/{dat} đạt")

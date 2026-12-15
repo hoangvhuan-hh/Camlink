@@ -81,6 +81,32 @@ def danh_sach_view():
     return [{"ma": k, "ten": v, "mo_ta": mo_ta_view(k)} for k, v in VIEW]
 
 
+# Lớp model (COCO) → nhóm đối tượng của động cơ luật
+_LOP_MODEL = {
+    "person": "nguoi",
+    "car": "xe", "truck": "xe", "bus": "xe", "motorcycle": "xe", "motorbike": "xe", "bicycle": "xe",
+    "cat": "dong_vat", "dog": "dong_vat", "bird": "dong_vat", "horse": "dong_vat", "cow": "dong_vat",
+}
+
+
+def tu_model(bbox, rong, cao):
+    """Kết quả model (list {lop, do_tin, x1,y1,x2,y2 pixel}) → ds cho động cơ luật.
+    (x,y) = tâm ĐÁY đối tượng, chuẩn hoá 0..1. Bỏ lớp không phải người/xe/động vật."""
+    rong = rong or 1
+    cao = cao or 1
+    ds = []
+    for i, b in enumerate(bbox or []):
+        dt = _LOP_MODEL.get(b.get("lop"))
+        if not dt:
+            continue
+        x1, y1, x2, y2 = b.get("x1", 0), b.get("y1", 0), b.get("x2", 0), b.get("y2", 0)
+        ds.append({"id": i, "doi_tuong": dt,
+                   "x": (x1 + x2) / 2.0 / rong, "y": y2 / float(cao),
+                   "w": (x2 - x1) / float(rong), "h": (y2 - y1) / float(cao),
+                   "do_tin": b.get("do_tin", 0.0)})
+    return ds
+
+
 def loc_doi_tuong(luat_cam, chon):
     """Giữ luật khi đối tượng của nó không nằm trong nhóm gạt được, hoặc được khách chọn."""
     if chon is None:

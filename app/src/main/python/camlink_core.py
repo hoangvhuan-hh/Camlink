@@ -3364,6 +3364,33 @@ def _ai_khoa(stt, cam):
     return f"{stt}:{cam}"
 
 
+_AI_DONGCO = {}   # (ma,stt,cam) -> (chu_ky_luat, DongCo) — giữ state giữa các khung
+
+
+def ai_xu_ly_khung(ma, stt, cam, ds, luc):
+    """Một khung từ model → cảnh báo (list). Giữ động cơ per-cam để đo dai dẳng/chống lặp.
+    ds: list {id, doi_tuong, x, y, w, h, do_tin} (đã qua ai_tu_model). Cam chưa bật AI → []."""
+    import camlink_ai as A
+    luat = ai_doc(ma, stt, cam)
+    k = (str(ma), str(stt), int(cam))
+    if not luat:
+        _AI_DONGCO.pop(k, None)
+        return []
+    chu_ky = json.dumps(luat.get("luat", []), ensure_ascii=False, sort_keys=True)
+    cu = _AI_DONGCO.get(k)
+    if not cu or cu[0] != chu_ky:
+        _AI_DONGCO[k] = (chu_ky, A.DongCo(luat))
+    dc = _AI_DONGCO[k][1]
+    cbs = dc.nhan({"luc": luc, "ds": ds})
+    for cb in cbs:
+        ai_ghi_canh_bao(ma, stt, cam, cb)
+    return cbs
+
+
+def ai_xu_ly_khung_json(ma, stt, cam, ds_json, luc):
+    return json.dumps(ai_xu_ly_khung(ma, stt, cam, json.loads(ds_json) if ds_json else [], float(luc)), ensure_ascii=False)
+
+
 def ai_doc(ma, stt, cam):
     """Luật AI của một cam (None nếu chưa bật)."""
     try:
@@ -3384,6 +3411,36 @@ def ai_luu(ma, stt, cam, luat_cam):
         m[k] = luat_cam
     _ghi_du_an(ma, da)
     return True
+
+
+_AI_LOG_TOI_DA = 200   # giữ tối đa 200 cảnh báo gần nhất mỗi dự án
+
+
+def ai_ghi_canh_bao(ma, stt, cam, cb, anh=""):
+    """Ghi 1 cảnh báo vào nhật ký dự án (mới nhất lên đầu, cắt bớt cái cũ)."""
+    try:
+        da = _doc_du_an(ma)
+    except (OSError, ValueError):
+        return False
+    log = da.setdefault("canh_bao_log", [])
+    log.insert(0, {"stt": str(stt), "cam": int(cam), "loai": cb.get("loai"), "ten": cb.get("ten"),
+                   "doi_tuong": cb.get("doi_tuong"), "luc": cb.get("luc"), "anh": anh})
+    del log[_AI_LOG_TOI_DA:]
+    _ghi_du_an(ma, da)
+    return True
+
+
+def ai_log_doc(ma, gioi_han=50):
+    """Danh sách cảnh báo gần nhất của dự án (mới nhất trước)."""
+    try:
+        da = _doc_du_an(ma)
+    except (OSError, ValueError):
+        return []
+    return (da.get("canh_bao_log") or [])[:gioi_han]
+
+
+def ai_log_doc_json(ma, gioi_han=50):
+    return json.dumps(ai_log_doc(ma, int(gioi_han)), ensure_ascii=False)
 
 
 def ai_bat_nhieu(ma, ds_cam, view):
