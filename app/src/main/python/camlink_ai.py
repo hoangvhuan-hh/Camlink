@@ -123,7 +123,7 @@ class BamVet:
     CHO_HUT = 6.0
     TY_LE = 0.5
     NEO = 0.35
-    TIN_DEU = 0.5      # độ tin trung bình đủ để công nhận một đối tượng thấy đều (một khung lẻ vẫn cần 0,6 theo luật)
+    TIN_DEU = 0.45    # độ tin trung bình đủ để công nhận một đối tượng thấy đều (một khung lẻ vẫn cần 0,6 theo luật)
 
     def __init__(self):
         self.vet = []

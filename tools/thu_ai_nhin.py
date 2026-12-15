@@ -79,6 +79,10 @@ def bao_tin(tin, lop="person", co=(0.05, 0.25)):
     for i in range(45): b += [x["loai"] for x in khung(c, [hop(0.75, 0.8, *co, lop, tin)], i)["canh_bao"]]
     return b
 kt(f"T6: người đứng lì, model chỉ chắc 52% nhưng thấy ĐỀU (điện thoại ảo 15/12: có khung mà không bao giờ báo) → vẫn báo — {bao_tin(0.52)}", bao_tin(0.52) == ["lang_vang"])
+_do = [0.457, 0.457, 0.477, 0.477, 0.5, 0.523]      # số model THẬT chấm cho một người đứng rõ trong hình (điện thoại ảo 15/12)
+c = moi(); bao = []
+for i in range(45): bao += [x["loai"] for x in khung(c, [hop(0.75, 0.8, 0.12, 0.44, "person", _do[i % 6])], i)["canh_bao"]]
+kt(f"T6b: người đứng lì, độ tin đo thật 46–52% → báo đúng 1 lần — {bao}", bao == ["lang_vang"])
 kt(f"T7: model chỉ ngờ ngợ 42% (dễ là vật giống người) → không báo — {bao_tin(0.42)}", bao_tin(0.42) == [])
 
 # ---- V: dữ liệu vẽ

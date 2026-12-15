@@ -47,5 +47,5 @@ log = sh(f"cat {F}/canhbao_ai/{ma}.json"); open(f"{KQ}/canhbao.json", "w").write
 open(f"{KQ}/logcat.txt", "w").write(sh("logcat -d -v time *:W")[-200000:]); open(f"{KQ}/loi_cuoi.txt", "w").write(sh(f"cat {F}/loi_cuoi.txt"))
 ds = json.loads(log) if log.strip().startswith("[") else []
 loai = [x["loai"] for x in ds]; print("cảnh báo:", [(x["loai"], bool(x["anh"])) for x in ds])
-if loai.count("do_xe_lau") != 1 or not all(x["anh"] for x in ds): sys.exit("✖ TRƯỢT: xe buýt đỗ trong vùng phải được báo đúng 1 lần, có ảnh")
+if loai.count("do_xe_lau") != 1 or loai.count("lang_vang") != 1 or not all(x["anh"] for x in ds): sys.exit("✖ TRƯỢT: xe buýt đỗ + người đứng trong vùng phải được báo mỗi thứ đúng 1 lần, có ảnh")
 print("KẾT QUẢ: đạt — Cam AI đi trọn đường trên điện thoại ảo")
