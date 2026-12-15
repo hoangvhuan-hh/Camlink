@@ -51,8 +51,8 @@ sh("screenrecord --time-limit 14 --bit-rate 12000000 /data/local/tmp/q.mp4"); ad
 open(f"{KQ}/model_chay.txt", "w").write("\n".join(sh("logcat -d -s CamAI:I").splitlines()))
 subprocess.run([sys.executable, os.path.join(GOC, "tools/mayao/do_truot.py"), f"{KQ}/xe_chay.mp4", KQ])
 # cam mất hình THẬT: tạm dừng máy phát luồng (kết nối còn, hình không tới) → app phải báo rớt
-subprocess.run("pkill -STOP -f 'rtsp://127.0.0.1:8554/cam2'", shell=True); time.sleep(32); chup("8_mat_hinh_that")
-subprocess.run("pkill -CONT -f 'rtsp://127.0.0.1:8554/cam2'", shell=True)
+subprocess.run("pkill -STOP -f '[r]tsp://127.0.0.1:8554/cam2'", shell=True); time.sleep(32); chup("8_mat_hinh_that")
+subprocess.run("pkill -CONT -f '[r]tsp://127.0.0.1:8554/cam2'", shell=True)
 sh(f"am force-stop {PK}")
 sh(f"am start -n {PK}/.CanhBaoActivity --es ma {ma}"); time.sleep(4); chup("5_canhbao")
 adb("pull", f"{F}/canhbao_ai", "/tmp/cb")
