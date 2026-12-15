@@ -95,11 +95,6 @@ class GiamSatActivity : Activity() {
     @Volatile private var dangDo = false
     private var pMo: JSONObject? = null       // điểm đang mở, để vẽ lại khi quay về (vd sau khi bật/tắt cam AI)
     private var daRoiMan = false
-    override fun onPause() { super.onPause(); daRoiMan = true }
-    override fun onResume() {
-        super.onResume()
-        if (daRoiMan) { daRoiMan = false; val p = pMo; if (p != null && dangMo != null) moDiem(p) }
-    }
     private var dangMoMan = false
     private fun khoa(p: JSONObject, c: JSONObject) = "${p.optString("stt")}:${c.optInt("http")}"
     private val nhipDo = object : Runnable { override fun run() { doTatCa(); ui.postDelayed(this, 30_000) } }
@@ -676,11 +671,12 @@ class GiamSatActivity : Activity() {
     }
 
     override fun onBackPressed() { if (dangMo != null) veLuoi() else super.onBackPressed() }
-    override fun onPause() { dangMoMan = false; ui.removeCallbacks(nhipDo); ui.removeCallbacks(dongHo); boPhat.tamDung(); super.onPause() }
+    override fun onPause() { dangMoMan = false; daRoiMan = true; ui.removeCallbacks(nhipDo); ui.removeCallbacks(dongHo); boPhat.tamDung(); super.onPause() }
     override fun onResume() {
         TheoDoi.damBaoChay(this)
         super.onResume(); dangMoMan = true; boPhat.tiepTuc()
         ui.removeCallbacks(nhipDo); ui.post(nhipDo); ui.removeCallbacks(dongHo); ui.postDelayed(dongHo, 5_000)
+        if (daRoiMan) { daRoiMan = false; val p = pMo; if (p != null && dangMo != null) moDiem(p) }   // quay về sau bật/tắt cam AI → vẽ lại nhãn
     }
     override fun onDestroy() { ui.removeCallbacksAndMessages(null); boPhat.dungHet(); super.onDestroy() }
 }

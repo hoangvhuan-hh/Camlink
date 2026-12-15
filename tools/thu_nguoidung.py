@@ -253,4 +253,16 @@ kt("N23b: có lối vào 'Cảnh báo cam AI' từ lưới Giám sát",
 kt("N23c: chưa có cảnh báo thì nói rõ cách để có (bật cam AI), không để màn trống khó hiểu",
    "Chưa có cảnh báo" in _cb and "Bật cam AI" in _cb)
 
+# N24 (2.27.0): chặn trùng hàm vòng đời Kotlin (CI nhánh không biên dịch Kotlin — lỗi 2.26.2 đụng onPause/onResume lọt tới main)
+import glob as _glob, re as _re
+_voi_doi = ("onCreate", "onResume", "onPause", "onStop", "onStart", "onDestroy", "onRestart", "onBackPressed")
+_trung = []
+for _f in _glob.glob(os.path.join(_kdir, "*.kt")):
+    _src = open(_f, encoding="utf-8").read()
+    _ten = _re.findall(r"override fun (\w+)\(", _src)
+    for _n in set(_ten):
+        if _n in _voi_doi and _ten.count(_n) > 1:
+            _trung.append(os.path.basename(_f) + ":" + _n)
+kt(f"N24: không có Activity nào khai báo trùng một hàm vòng đời (đụng = không biên dịch) — {_trung}", not _trung)
+
 print(f"\n✓ đi thử như người dùng: {dat}/{dat} đạt")
