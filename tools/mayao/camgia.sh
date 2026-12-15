@@ -5,7 +5,7 @@
 set -e
 mkdir -p /tmp/cam && cd /tmp/cam
 curl -sSL -o bus.jpg https://raw.githubusercontent.com/ultralytics/ultralytics/main/ultralytics/assets/bus.jpg
-curl -sSL https://github.com/bluenviron/mediamtx/releases/download/v1.9.3/mediamtx_v1.9.3_linux_amd64.tar.gz | tar xz
+A=$(uname -m | sed "s/x86_64/amd64/;s/aarch64/arm64v8/"); curl -sSL https://github.com/bluenviron/mediamtx/releases/download/v1.9.3/mediamtx_v1.9.3_linux_$A.tar.gz | tar xz
 ffmpeg -v error -y -f lavfi -i "color=c=0x707478:s=1280x720:r=15" -loop 1 -framerate 15 -i bus.jpg -f lavfi -i "testsrc=s=120x120:r=15" \
   -filter_complex "[1]scale=540:720[b];[0][b]overlay=720:0[v];[v][2]overlay=x='mod(t*60,560)':y=300" \
   -t 56 -c:v libx264 -preset veryfast -bf 0 -g 15 -pix_fmt yuv420p cam.mp4

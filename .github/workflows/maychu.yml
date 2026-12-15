@@ -1,0 +1,21 @@
+name: Thu server canh cam
+# 2.30.0 — cài THẬT bằng caidat.sh lên máy Ubuntu Intel và ARM (cùng loại chip với Oracle miễn phí), cho canh cam RTSP giả bằng model thật.
+on:
+  push:
+    paths: ['maychu_cam/**', 'app/src/main/python/camlink_viec.py', 'app/src/main/python/camlink_server.py', '.github/workflows/maychu.yml']
+permissions: {contents: read}
+jobs:
+  cai:
+    strategy: {fail-fast: false, matrix: {may: [ubuntu-24.04, ubuntu-24.04-arm, ubuntu-22.04]}}
+    runs-on: ${{ matrix.may }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cai
+        run: sudo CAMLINK_KHOA=khoa-bi-mat-32-ky-tu-cho-bai-thu CAMLINK_NGUON=$PWD bash maychu_cam/caidat.sh
+      - name: Cam gia
+        run: bash tools/mayao/camgia.sh
+      - name: Canh that
+        run: python3 tools/mayao/canh_server.py
+      - if: always()
+        run: sudo journalctl -u camlink-cam -n 60 --no-pager

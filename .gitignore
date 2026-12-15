@@ -6,3 +6,5 @@ app/build/
 __pycache__/
 kenh/
 app/src/main/assets/camlink_nhandang.tflite
+maychu_cam/model.tflite
+maychu_cam/du_lieu/
