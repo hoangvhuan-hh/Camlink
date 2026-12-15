@@ -15,8 +15,8 @@ def tim_nut(im, maus):
     W, H = im.size; px = im.load()
     for y in range(int(H * .1), int(H * .85), 4):
         n = sum(1 for x in range(0, W, 8) if any(max(abs(a - b) for a, b in zip(px[x, y], m)) < 6 for m in maus))
-        co = lambda y2: sum(1 for x in range(0, W, 8) if any(max(abs(a - b) for a, b in zip(px[x, y2], m)) < 6 for m in maus)) * 8 > W * .6
-        if n * 8 > W * .6 and co(y + H // 150): return W // 2, y + H // 60
+        co = lambda y2: sum(1 for x in range(0, W, 8) if any(max(abs(a - b) for a, b in zip(px[x, y2], m)) < 6 for m in maus)) * 8 > W * .38
+        if n * 8 > W * .38 and co(y + H // 150): return W // 4, y + H // 40
 def cham(x, y): sh(f"input tap {x} {y}")
 sys.path.insert(0, GOC)
 import camlink_core as K, camlink_viec as V, camlink_server as S
@@ -78,6 +78,13 @@ print("✓ phóng to, thoát, phóng to lại: video phát liền, không tải 
 for moc in (12, 45, 100, 150, 200):
     time.sleep(max(0, moc - (time.time() - t0))); im = chup(f"2_diem_{moc}s")
 n = tim_nut(im, [(29, 122, 70), (245, 185, 66)]); print("nút AI:", n)
+if not n: sys.exit("✖ TRƯỢT: không thấy nút AI")
+def cai_ai(k="cam_ai"): return json.loads(sh(f"cat {F}/duan/{ma}.json")).get(k, {})
+cu = cai_ai(); cham(W * 3 // 4, n[1]); doi(lambda: not cai_ai() and cai_ai("cam_ai_cat") == cu, "chạm Cam thường ở ngoài → hết AI, việc + làn được giữ"); time.sleep(6); im2 = chup("2b_cam_thuong")
+m = tim_nut(im2, [(214, 222, 229)]); print("nút Cam thường đang sáng:", m)
+if not m: sys.exit("✖ TRƯỢT: về cam thường mà nút Cam thường không sáng")
+cham(W // 4, m[1]); doi(lambda: cai_ai() == cu, "chạm Chuyển cam sang AI → chạy lại đúng việc + làn cũ, không hỏi lại"); time.sleep(12); im3 = chup("2c_ve_ai")
+n = tim_nut(im3, [(29, 122, 70), (245, 185, 66)])
 if n:
     cham(*n); time.sleep(8); chup("3_caidat_1")
     for i in (2, 3, 4): sh("input swipe 60 950 60 250 500"); time.sleep(2); chup(f"3_caidat_{i}"); sh("input keyevent 4"); time.sleep(5); chup("4_quay_lai")

@@ -54,7 +54,7 @@ class CamAiDuAnActivity : Activity() {
         oPhep = phep; u.them(goc, phep, 14)
         nutBat = u.nut("", true) { bat() }; u.them(goc, nutBat)
         u.them(goc, u.nut("🖥 Server canh cam và Telegram") { startActivity(android.content.Intent(this, ServerAiActivity::class.java)) })
-        u.them(goc, u.nutNguy("Tắt cam AI các cam đã chọn") { AlertDialog.Builder(this).setMessage("Tắt cam AI cho ${chon().size} cam đã chọn? Làn, vùng đã vẽ sẽ mất.").setNegativeButton("Không", null).setPositiveButton("Tắt") { _, _ -> tat() }.show() }, 18)
+        u.them(goc, u.nutNguy("📷 Đưa các cam đã chọn về cam thường") { AlertDialog.Builder(this).setMessage("Đưa ${chon().size} cam đã chọn về cam thường? AI và server thôi canh; việc và làn đã cài vẫn giữ.").setNegativeButton("Không", null).setPositiveButton("Về cam thường") { _, _ -> tat() }.show() }, 18)
         capNhat()
     }
 
@@ -90,5 +90,5 @@ class CamAiDuAnActivity : Activity() {
         u.goi("camlink_aiserver", "bat_du_an_json", ma, ds(), view, oPhep?.isChecked == true) { r -> capNhat(); if (r.optBoolean("ok")) u.bao("Xong", r.optString("cau")) { finish() } else u.bao("Chưa chuyển cam nào", r.optString("loi")) }
     }
 
-    private fun tat() = u.goi("camlink_aiserver", "tat_du_an_json", ma, ds()) { r -> if (r.optBoolean("ok")) u.bao("Xong", "Đã tắt cam AI các cam đã chọn.") { finish() } else u.bao("Chưa tắt được", r.optString("loi")) }
+    private fun tat() = u.goi("camlink_aiserver", "tat_du_an_json", ma, ds()) { r -> if (r.optBoolean("ok")) u.bao("Xong", "Các cam đã chọn về cam thường.") { finish() } else u.bao("Chưa về cam thường được", r.optString("loi")) }
 }

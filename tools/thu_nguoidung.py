@@ -216,8 +216,8 @@ _vv = open(os.path.join(_kdir, "VungView.kt"), encoding="utf-8").read()
 _gs = open(os.path.join(_kdir, "GiamSatActivity.kt"), encoding="utf-8").read()
 _pyai = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/python/camlink_ai.py"), encoding="utf-8").read()
 _mf = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/AndroidManifest.xml"), encoding="utf-8").read()
-kt("N22a: nút 'Bật cam AI' ở ô cam Giám sát, mở CamAiActivity kèm định danh cam (ma/stt/cam) + url",
-   'Bật cam AI' in _gs and "CamAiActivity::class.java" in _gs and 'putExtra("stt"' in _gs and 'putExtra("cam"' in _gs and 'putExtra("url"' in _gs)
+kt("N22a: nút 'Chuyển cam sang AI' ở ô cam Giám sát, mở CamAiActivity kèm định danh cam (ma/stt/cam) + url",
+   '🤖 Chuyển cam sang AI' in _gs and 'Bật cam AI' not in _gs and "CamAiActivity::class.java" in _gs and 'putExtra("stt"' in _gs and 'putExtra("cam"' in _gs and 'putExtra("url"' in _gs)
 kt("N22b: CamAiActivity khai báo trong AndroidManifest (không thì bấm là văng)", ".CamAiActivity" in _mf)
 _sv, _da = (open(os.path.join(_kdir, f), encoding="utf-8").read() for f in ("ServerAiActivity.kt", "CamAiDuAnActivity.kt"))
 # 2.30.0 (anh Huan duyệt 15/12): màn cài đặt theo VIỆC thay cho lọc người/xe + độ nhạy + ô số điện thoại Zalo chưa gửi được
@@ -236,8 +236,8 @@ kt("N22l: nút cam AI nói theo SỰ THẬT (2.29.0): 'AI đang nhìn' chỉ khi
    'callAttr("ai_doc_json"' in _gs and "AI đang nhìn · sửa" in _gs and "AI chưa có hình · sửa" in _gs and "ĐANG BẬT" not in _gs and "🤖 AI" in _gs)
 kt("N22m: bật/tắt xong quay về Giám sát tự vẽ lại điểm để nhãn cập nhật ngay (không phải thoát vào lại)",
    "override fun onResume" in _gs and "daRoiMan" in _gs and "moDiem(p)" in _gs)
-kt("N22n: màn cấu hình có nút Tắt khi cam đang bật (hỏi xác nhận rồi mới tắt)",
-   "dangBat = true" in _ai and "Tắt cam AI" in _ai and 'callAttr("ai_luu_json", ma, stt, cam, "")' in _ai and "AlertDialog" in _ai)
+kt("N22n (anh Huan 16/12: 'bật thì ở ngoài mà tắt phải vào trong'): nút về cam thường nằm ngoài, màn trong không còn nút tắt",
+   "📷 Cam thường" in _gs and '"tat_du_an_json"' in _gs and '"ve_ai_json"' in _gs and "Tắt cam AI" not in _ai)
 
 _cb = open(os.path.join(_kdir, "CanhBaoActivity.kt"), encoding="utf-8").read()
 kt("N23a: màn Cảnh báo đọc nhật ký thật (ai_log_doc_json) + khai báo trong manifest",
@@ -245,7 +245,7 @@ kt("N23a: màn Cảnh báo đọc nhật ký thật (ai_log_doc_json) + khai bá
 kt("N23b: có lối vào 'Cảnh báo cam AI' từ lưới Giám sát",
    "CanhBaoActivity::class.java" in _gs and "Cảnh báo cam AI" in _gs)
 kt("N23c: chưa có cảnh báo thì nói rõ cách để có (bật cam AI), không để màn trống khó hiểu",
-   "Chưa có cảnh báo" in _cb and "Bật cam AI" in _cb)
+   "Chưa có cảnh báo" in _cb and "Chuyển một cam sang AI" in _cb)
 
 # N24 (2.27.0): chặn trùng hàm vòng đời Kotlin (CI nhánh không biên dịch Kotlin — lỗi 2.26.2 đụng onPause/onResume lọt tới main)
 import glob as _glob, re as _re
@@ -316,7 +316,8 @@ kt("N28 (LỖI rớt giả — đo 15/12: video chạy mà bộ đếm giờ c�
 # N29 (2.30.0): màn ngoài khớp màn trong
 kt("N29a: dải đen hai bên không vào model, vùng vẽ không lấn ra dải đen (ảnh 16:16 ngày 15/12)", "OAnh.tinh(" in _bp and "Bitmap.createBitmap(ca" in _bp)
 kt("N29b: màn xem cam vẽ từng làn + mũi tên; đối tượng đúng luật không dán chữ che hình", 'optJSONArray("lan")' in _lv and "muiTen(" in _lv and 'optString("nhan").isEmpty()' in _lv)
-kt("N29c: tắt cam AI mà server chưa trả lời → KHÔNG báo đã tắt", "chưa biết nó còn canh cam này không" in _ai)
+kt("N29c: cam đang trên server thì hỏi trước khi về cam thường; không rút được thì báo lỗi, không báo đã tắt", "Server sẽ thôi canh cam này" in _gs and "Chưa về cam thường được" in _gs)
+kt("N34 (anh Huan 16/12): hai nút cùng hàng, rộng bằng nhau, nút đang dùng sáng lên; hết câu doạ mất làn đã vẽ", "hangNut.addView(nutCamAi" in _gs and "hangNut.addView(nutThuong" in _gs and "đã vẽ sẽ mất" not in _ai and "đã vẽ sẽ mất" not in _da)
 kt("N29e (đo điện thoại ảo 15/12: cắt 2 mảnh mất 2–5 giây/lần): máy yếu thì tự về 1 mảnh và NÓI ra", "a.cham >= 5" in _gs and "máy yếu nên quét gọn" in _gs)
 kt("N29f: bấm thông báo của dự án nào mở đúng dự án đó, kể cả khi đang mở màn Cảnh báo của dự án khác", 'setAction("canhbao.$ma")' in open(os.path.join(_kdir, "ThongBaoAI.kt"), encoding="utf-8").read())
 kt("N29d: ngắt máy khỏi server thì nói rõ server vẫn canh tiếp", "Server vẫn canh các cam đang có" in _sv)

@@ -3510,16 +3510,25 @@ def ai_doc(ma, stt, cam):
 
 
 def ai_luu(ma, stt, cam, luat_cam):
-    """Lưu = áp dụng ngay. luat_cam None = tắt AI cho cam đó."""
+    """Lưu = áp dụng ngay. luat_cam None = về cam thường; việc + làn đã cài được cất lại để chuyển sang AI lần sau dùng tiếp (2.31.1)."""
     da = _doc_du_an(ma)
     m = da.setdefault("cam_ai", {})
     k = _ai_khoa(stt, cam)
     if luat_cam is None:
-        m.pop(k, None)
+        cu = m.pop(k, None)
+        if cu:
+            da.setdefault("cam_ai_cat", {})[k] = cu
     else:
         m[k] = luat_cam
     _ghi_du_an(ma, da)
     return True
+
+
+def ai_da_cat(ma, stt, cam):
+    """Cài đặt AI lần trước của một cam đang để cam thường. None = chưa từng cài, hoặc còn thiếu thứ để chạy."""
+    import camlink_viec as V
+    cu = (_doc_du_an(ma).get("cam_ai_cat") or {}).get(_ai_khoa(stt, cam))
+    return cu if cu and cu.get("viec") and not V.loi_cau_hinh(cu) else None
 
 
 _AI_LOG_TOI_DA = 200   # giữ tối đa 200 cảnh báo gần nhất mỗi dự án

@@ -38,7 +38,7 @@ class CanhBaoActivity : Activity() {
         val ds = try { JSONArray(core().callAttr("ai_log_doc_json", ma).toString()) } catch (_: Exception) { JSONArray() }
         if (ds.length() == 0) {
             goc.addView(TextView(this).apply {
-                text = "Chưa có cảnh báo nào.\n\nBật cam AI cho một cam trong Giám sát; khi có đúng việc đã tick, cảnh báo sẽ hiện ở đây."
+                text = "Chưa có cảnh báo nào.\n\nChuyển một cam sang AI trong Giám sát; khi có đúng việc đã tick, cảnh báo sẽ hiện ở đây."
                 textSize = 14f; setTextColor(Color.parseColor("#9AA8B5")); setPadding(0, dp(16), 0, 0)
             })
             return

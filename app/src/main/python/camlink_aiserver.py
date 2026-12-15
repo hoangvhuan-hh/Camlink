@@ -119,7 +119,7 @@ def _bat_du_an(ma, ds_json, view, cho_phep):
     if not ds:
         raise S.LoiServer("Chưa chọn cam nào.")
     for x in ds:
-        cu = K.ai_doc(ma, x["stt"], x["cam"])
+        cu = K.ai_doc(ma, x["stt"], x["cam"]) or K.ai_da_cat(ma, x["stt"], x["cam"])
         if not (cu and cu.get("viec") and not V.loi_cau_hinh(cu)):      # chưa cài / cài kiểu cũ → việc mặc định chạy được ngay
             vung = ((cu or {}).get("chon") or {}).get("vung")
             cu = V.tao(view, [{"loai": l} for l in V.MAC_DINH.get(view, V.MAC_DINH["duong"]) if not V.mau(l).get("can_lan")], [], vung)
@@ -151,14 +151,25 @@ def _tat(ma, ds_json):
 
 
 def _tat_du_an(ma, ds_json):
-    """Tắt cam AI hàng loạt: rút khỏi server trước, rút được rồi mới tắt trên máy."""
+    """Về cam thường (một hay nhiều cam): rút khỏi server trước, rút được rồi mới đổi trên máy. Việc, làn đã cài được cất lại."""
     ds, d = json.loads(ds_json), _doc()
     if d.get("ma"):
-        _tat(ma, ds_json)
-    da = K._doc_du_an(ma)
+        try:
+            _tat(ma, ds_json)
+        except S.LoiServer:
+            if {_id(ma, x["stt"], x["cam"]) for x in ds} & set(d.get("tren") or []):
+                raise      # server có thể vẫn đang canh cam này: không được nói là đã về cam thường
     for x in ds:
-        (da.get("cam_ai") or {}).pop(K._ai_khoa(x["stt"], x["cam"]), None)
-    K._ghi_du_an(ma, da)
+        K.ai_luu(ma, x["stt"], x["cam"], None)
+
+
+def _ve_ai(ma, stt, cam):
+    """Chuyển cam sang AI bằng cài đặt lần trước. co = False: chưa từng cài → app mở màn cài đặt."""
+    cu = K.ai_doc(ma, stt, cam) or K.ai_da_cat(ma, stt, cam)
+    if cu and cu.get("viec"):
+        K.ai_luu(ma, stt, cam, cu)
+        return {"co": True, "server": co_server()}
+    return {"co": False}
 
 
 def _tele(token):
@@ -212,5 +223,5 @@ def co_server():
     return bool(_doc().get("ma"))
 
 
-noi_json, trang_thai_json, bat_du_an_json, day_lai_json, tat_json, tat_du_an_json = _ra(_noi), _ra(_trang_thai), _ra(_bat_du_an), _ra(_day_lai), _ra(_tat), _ra(_tat_du_an)
+noi_json, trang_thai_json, bat_du_an_json, day_lai_json, tat_json, tat_du_an_json, ve_ai_json = _ra(_noi), _ra(_trang_thai), _ra(_bat_du_an), _ra(_day_lai), _ra(_tat), _ra(_tat_du_an), _ra(_ve_ai)
 tele_json, tele_thu_json, bo_json, keo_json = _ra(_tele), _ra(_tele_thu), _ra(_bo), _ra(_keo)

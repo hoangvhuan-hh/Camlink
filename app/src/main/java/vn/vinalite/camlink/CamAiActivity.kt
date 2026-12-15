@@ -77,10 +77,7 @@ class CamAiActivity : Activity() {
         oServer = u.hop(); u.them(goc, oServer!!)
         dungServer(null)
 
-        u.them(goc, u.nut(if (dangBat) "Lưu thay đổi" else "Lưu và bật cam AI", true) { luu() }, 20)
-        if (dangBat) u.them(goc, u.nutNguy("Tắt cam AI cho cam này") {
-            AlertDialog.Builder(this).setMessage("Tắt cam AI cho $ten? Làn, vùng đã vẽ sẽ mất.").setNegativeButton("Không", null).setPositiveButton("Tắt") { _, _ -> tat() }.show()
-        })
+        u.them(goc, u.nut(if (dangBat) "Lưu thay đổi" else "Lưu và chuyển sang AI", true) { luu() }, 20)
     }
 
     private var oServer: LinearLayout? = null
@@ -199,7 +196,7 @@ class CamAiActivity : Activity() {
         } }, 500)
     }
 
-    // ---- lưu / tắt ----
+    // ---- lưu ----
     private fun luu() {
         if (vung.dangDo()) { u.bao("Làn chưa vẽ xong", vung.goiY()); return }
         val ds = JSONArray(); chon.forEach { (k, g) -> ds.put(JSONObject().put("loai", k).put("giay", g)) }
@@ -215,7 +212,7 @@ class CamAiActivity : Activity() {
                 else u.bao("Đã lưu trên máy, server chưa đổi theo", q.optString("loi")) { finish() }
             }
             else if (tt?.optJSONObject("suc") != null && url.isNotEmpty()) hoiServer()
-            else { Toast.makeText(this, "Đã bật cam AI. AI canh khi đang mở xem cam.", Toast.LENGTH_LONG).show(); finish() }
+            else { Toast.makeText(this, "Đã chuyển sang AI. AI canh khi đang mở xem cam.", Toast.LENGTH_LONG).show(); finish() }
         }
     }
 
@@ -232,16 +229,6 @@ class CamAiActivity : Activity() {
                     else u.bao("Chưa đưa lên server được", q.optString("loi")) { finish() }
                 }
             }.show()
-    }
-
-    private fun tat() {
-        fun xong() = try { core().callAttr("ai_luu_json", ma, stt, cam, ""); Toast.makeText(this, "Đã tắt cam AI cho $ten", Toast.LENGTH_LONG).show(); finish() } catch (e: Exception) { u.bao("Chưa tắt được", e.message ?: "") }
-        u.goi("camlink_aiserver", "trang_thai_json") { t ->
-            tt = t
-            if (t.optBoolean("noi") && t.optJSONObject("suc") == null) { u.bao("Chưa tắt được", "Server chưa trả lời nên chưa biết nó còn canh cam này không. ${t.optString("loi")}"); return@goi }
-            if (!tren()) { xong(); return@goi }
-            u.goi("camlink_aiserver", "tat_json", ma, JSONArray().put(JSONObject().put("stt", stt).put("cam", cam)).toString()) { q -> if (q.optBoolean("ok")) xong() else u.bao("Chưa tắt được", q.optString("loi")) }
-        }
     }
 
     override fun onDestroy() { ui.removeCallbacksAndMessages(null); boPhat.dungHet(); super.onDestroy() }

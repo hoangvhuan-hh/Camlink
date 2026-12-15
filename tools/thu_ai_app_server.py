@@ -59,10 +59,22 @@ K.ai_luu("tt", "2", 1, V.tao("duong", [{"loai": "dung_lau", "giay": 45}])); r = 
 kt("D1: sửa việc trong app → server đổi theo", r["ok"] and s.cam["tt|2|1"].dong_co.viec[0]["giay"] == 45)
 r = J(R.tat_json, "tt", [{"stt": "2", "cam": 1}]); kt("D2: rút cam khỏi server", r["ok"] and "tt|2|1" not in s.cam)
 r = J(R.tat_du_an_json, "tt", [{"stt": "1", "cam": 1}]); kt("D3: tắt hàng loạt → rút khỏi server lẫn tắt trên máy", r["ok"] and "tt|1|1" not in s.cam and K.ai_doc("tt", "1", 1) is None)
+# ---- 2.31.1 (anh Huan 16/12 06:43): nút "Cam thường" ở ngoài, một chạm
+K.ai_luu("tt", "5", 1, V.tao("duong", [{"loai": "nguoc_chieu"}, {"loai": "dung_lau", "giay": 45}], LAN)); truoc = K.ai_doc("tt", "5", 1)
+x5 = [{"stt": "5", "cam": 1}]
+r = J(R.tat_du_an_json, "tt", x5); kt("F1: chạm 'Cam thường' → hết AI", r["ok"] and K.ai_doc("tt", "5", 1) is None)
+r = J(R.ve_ai_json, "tt", "5", 1); kt("F2: chạm 'Chuyển cam sang AI' lại → chạy ngay, việc + làn + số giây y nguyên, không phải vẽ lại", r["co"] is True and K.ai_doc("tt", "5", 1) == truoc)
+r = J(R.ve_ai_json, "tt", "6", 1); kt("F3: cam chưa từng cài → app mở màn cài đặt, không tự bật khống", r["ok"] and r["co"] is False and K.ai_doc("tt", "6", 1) is None)
+K.ai_luu("tt", "6", 1, A.tao_luat("duong")); J(R.tat_du_an_json, "tt", [{"stt": "6", "cam": 1}]); kt("F4: cam cài kiểu cũ (chưa có việc) → cũng mở màn cài đặt", J(R.ve_ai_json, "tt", "6", 1)["co"] is False)
+J(R.tat_du_an_json, "tt", x5); r = J(R.bat_du_an_json, "tt", [ds[4]], "duong", True); kt("F5: chuyển cả dự án → cam từng cài riêng lấy lại đúng việc cũ", r["ok"] and K.ai_doc("tt", "5", 1) == truoc and "tt|5|1" in s.cam)
+r = J(R.tat_du_an_json, "tt", x5); kt("F6: cam đang trên server mà chạm 'Cam thường' → server cũng thôi canh", r["ok"] and "tt|5|1" not in s.cam)
+J(R.bat_du_an_json, "tt", [ds[4]], "duong", True); K.ai_luu("tt", "4", 1, truoc)
 # ---- server mất
 s.tat(); r = [J(R.keo_json) for _ in range(3)]
 kt(f"E1: server mất → lần 2 liên tiếp mới báo, báo một lần — {[x.get('bao_mat') for x in r]}", [bool(x.get("bao_mat")) for x in r] == [False, True, False] and "không canh" in r[1]["bao_mat"])
 kt("E1b: server mất → điện thoại đang mở xem thì tự báo thay", nhin("3", 1) == 1)
+r = J(R.tat_du_an_json, "tt", x5); kt(f"E1c: server mất, cam đang giao server canh → KHÔNG báo đã về cam thường — {r.get('loi')}", not r["ok"] and K.ai_doc("tt", "5", 1) is not None)
+r = J(R.tat_du_an_json, "tt", [{"stt": "4", "cam": 1}]); kt("E1d: server mất, cam chỉ chạy trên điện thoại → vẫn về cam thường được", r["ok"] and K.ai_doc("tt", "4", 1) is None)
 t = J(R.trang_thai_json); kt(f"E2: màn server nói rõ không tới được — {t['loi']}", t["noi"] and "Không tới được" in t["loi"])
 kt("E3: ngắt server → quên mã nối", J(R.bo_json)["ok"] and not J(R.trang_thai_json)["noi"])
 print(f"\nKẾT QUẢ: {dat} mục đạt — thu_ai_app_server · nguồn hình + mắt giả"); os._exit(0)
