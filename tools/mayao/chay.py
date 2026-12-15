@@ -78,5 +78,6 @@ ds = json.loads(log) if log.strip().startswith("[") else []
 loai = [x["loai"] for x in ds]; print("cảnh báo:", [(x["loai"], bool(x["anh"])) for x in ds])
 srv = json.loads(sh(f"cat {F}/canhbao_ai/thuchay.json") or "[]"); print("cảnh báo kéo từ server:", [(x["loai"], bool(x["anh"])) for x in srv][:5])
 if loai.count("dung_lau") != 1 or not 1 <= loai.count("di_bo") <= 8 or set(loai) != {"dung_lau", "di_bo"} or not all(x["anh"] for x in ds): sys.exit("✖ TRƯỢT: xe buýt đỗ phải báo đúng 1 lần, người dưới lòng đường phải báo, không báo việc khác, có ảnh")
+if "QUET lan luot" not in open(f"{KQ}/model.txt").read() + open(f"{KQ}/model_chay.txt").read(): sys.exit("✖ TRƯỢT: app chưa lần nào đo xong quét lần lượt / song song")
 if not any(x["loai"] == "nguoc_chieu" and x["anh"] for x in srv): sys.exit("✖ TRƯỢT: server bắt xe ngược chiều → app phải kéo về được kèm ảnh")
 print("KẾT QUẢ: đạt — Cam AI đi trọn đường trên điện thoại ảo")

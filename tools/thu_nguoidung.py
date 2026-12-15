@@ -324,4 +324,6 @@ kt("N29d: ngắt máy khỏi server thì nói rõ server vẫn canh tiếp", "Se
 kt("N30 (ảnh TT24 15/12: quét tụt còn 3–4 lần/giây): lần quét tới 250 mili giây thì quét tiếp ngay, không nghỉ thêm nửa thời gian", "if (mat <= 250) (nhip - mat).coerceAtLeast(5)" in _gs)
 kt("N31: hai mảnh ảnh quét SONG SONG khi máy đo thấy nhanh hơn; không nhanh hơn thì quét lần lượt", "fun chonCach(" in _nd and "invokeAll" in _nd and "availableProcessors()" in _nd)
 
+kt("N32: đang đo xem quét kiểu nào nhanh hơn thì chưa được kết luận 'máy yếu'", "NhanDang.dangDo()" in _gs and "fun dangDo()" in _nd)
+
 print(f"\n✓ đi thử như người dùng: {dat}/{dat} đạt")

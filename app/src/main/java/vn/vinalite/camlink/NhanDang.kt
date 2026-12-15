@@ -20,7 +20,10 @@ object NhanDang {
     @Volatile private var phu: ObjectDetector? = null      // bản thứ hai để quét hai mảnh cùng lúc; null = máy ít nhân
     private val hai = java.util.concurrent.Executors.newFixedThreadPool(2)
     private val doLan = ArrayList<Long>(); private val doSong = ArrayList<Long>()      // mili giây đo thử từng cách
-    private var songSong: Boolean? = null      // null = đang đo
+    @Volatile private var songSong: Boolean? = null      // null = đang đo
+
+    /** Còn đang đo thử, chưa chọn được cách quét nhanh nhất. */
+    fun dangDo() = phu != null && songSong == null
 
     /** Quét lần lượt hay song song: đo 6 lượt mỗi cách trên chính máy này rồi lấy cách nhanh hơn (nhiều luồng hơn chưa chắc nhanh hơn). */
     private fun chonCach(): Boolean {
