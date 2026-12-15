@@ -1,0 +1,11 @@
+name: do model
+on: {push: {branches: ['do-model']}}
+permissions: {contents: write}
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          B=https://storage.googleapis.com/download.tensorflow.org/models/tflite/task_library/object_detection
+          for u in $B/android/lite-model_efficientdet_lite{1,2}_detection_metadata_1.tflite $B/rpi/lite-model_efficientdet_lite{1,2}_detection_metadata_1.tflite https://storage.googleapis.com/tfhub-lite-models/tensorflow/lite-model/efficientdet/lite{1,2}/detection/metadata/1.tflite https://storage.googleapis.com/tfhub-lite-models/tensorflow/lite-model/efficientdet/lite2/detection/default/1.tflite https://raw.githubusercontent.com/google-coral/test_data/master/efficientdet_lite{1_384,2_448}_ptq.tflite https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite2/int8/1/efficientdet_lite2.tflite; do
+            c=$(curl -sSL -o m -w '%{http_code}' $u); echo "KQ $c $(stat -c%s m) $(sha256sum m|cut -c1-64) $(unzip -l m 2>/dev/null | grep -c txt) $u"; done
