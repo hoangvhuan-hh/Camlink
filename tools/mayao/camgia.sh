@@ -16,4 +16,4 @@ nohup ./mediamtx > mediamtx.log 2>&1 &
 sleep 2
 for c in cam cam2; do nohup ffmpeg -nostdin -re -stream_loop -1 -i $c.mp4 -c copy -f rtsp -rtsp_transport tcp rtsp://127.0.0.1:8554/$c > $c.log 2>&1 & done
 nohup python3 -m http.server 8080 > /dev/null 2>&1 &
-sleep 5; tail -1 cam.log cam2.log
+sleep 5; for c in cam cam2; do tail -n 1 $c.log; done
