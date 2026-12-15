@@ -26,7 +26,7 @@ object ThongBaoAI {
     fun bao(ctx: Context, ma: String, tieuDe: String, noiDung: String, id: Int) {
         tao(ctx)
         val mo = PendingIntent.getActivity(ctx, id,
-            Intent(ctx, CanhBaoActivity::class.java).putExtra("ma", ma).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            Intent(ctx, if (ma.isEmpty()) ServerAiActivity::class.java else CanhBaoActivity::class.java).putExtra("ma", ma).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = androidx.core.app.NotificationCompat.Builder(ctx, KENH)
             .setSmallIcon(android.R.drawable.ic_menu_report_image)

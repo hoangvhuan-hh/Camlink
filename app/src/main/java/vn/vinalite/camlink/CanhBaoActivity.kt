@@ -20,6 +20,14 @@ class CanhBaoActivity : Activity() {
 
     override fun onCreate(s: Bundle?) {
         super.onCreate(s)
+        ve()
+        Thread {      // 2.30.0: có server canh cam thì kéo cảnh báo mới của nó về rồi vẽ lại
+            val moi = try { CanhServerJob.keo(this, false) } catch (_: Throwable) { 0 }
+            if (moi > 0) runOnUiThread { if (!isFinishing) ve() }
+        }.start()
+    }
+
+    private fun ve() {
         val ma = intent.getStringExtra("ma") ?: ""
         val sv = ScrollView(this)
         val goc = LinearLayout(this); goc.orientation = LinearLayout.VERTICAL
@@ -30,7 +38,7 @@ class CanhBaoActivity : Activity() {
         val ds = try { JSONArray(core().callAttr("ai_log_doc_json", ma).toString()) } catch (_: Exception) { JSONArray() }
         if (ds.length() == 0) {
             goc.addView(TextView(this).apply {
-                text = "Chưa có cảnh báo nào.\n\nBật cam AI cho một cam trong Giám sát; khi có người/xe vào vùng đã khoanh, cảnh báo sẽ hiện ở đây."
+                text = "Chưa có cảnh báo nào.\n\nBật cam AI cho một cam trong Giám sát; khi có đúng việc đã tick, cảnh báo sẽ hiện ở đây."
                 textSize = 14f; setTextColor(Color.parseColor("#9AA8B5")); setPadding(0, dp(16), 0, 0)
             })
             return
@@ -41,6 +49,7 @@ class CanhBaoActivity : Activity() {
             o.background = GradientDrawable().apply { setColor(Color.parseColor("#172029")); cornerRadius = dp(8).toFloat() }
             o.setPadding(dp(12), dp(10), dp(12), dp(10))
             o.addView(TextView(this).apply { text = "⚠ ${c.optString("ten")}"; textSize = 15f; setTextColor(Color.parseColor("#FFD27A")); setTypeface(typeface, Typeface.BOLD) })
+            if (c.optString("noi_dung").isNotEmpty()) o.addView(TextView(this).apply { text = c.optString("noi_dung"); textSize = 14f; setTextColor(Color.parseColor("#E7EDF2")) })
             o.addView(TextView(this).apply {
                 text = "Cam ${c.optInt("cam")} · điểm ${c.optString("stt")} · ${gio(c.optDouble("luc", 0.0))}"
                 textSize = 13f; setTextColor(Color.parseColor("#9AA8B5"))
@@ -55,6 +64,6 @@ class CanhBaoActivity : Activity() {
     }
 
     private fun gio(luc: Double): String = try {
-        java.text.SimpleDateFormat("HH:mm dd/MM", java.util.Locale.getDefault()).format(java.util.Date((luc * 1000).toLong()))
+        java.text.SimpleDateFormat("HH:mm:ss dd/MM", java.util.Locale.getDefault()).format(java.util.Date((luc * 1000).toLong()))
     } catch (_: Exception) { "" }
 }

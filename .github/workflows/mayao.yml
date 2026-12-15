@@ -34,6 +34,7 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
           pip install -q numpy requests openpyxl rsa pillow reportlab==4.2.5 cryptography
           bash tools/mayao/camgia.sh
+          sudo CAMLINK_KHOA=khoa-bi-mat-32-ky-tu-cho-bai-thu CAMLINK_NGUON=$PWD bash maychu_cam/caidat.sh
       - name: KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

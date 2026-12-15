@@ -106,6 +106,7 @@ class GiamSatActivity : Activity() {
         var chuLuc = 0L                           // lần cuối đổi dòng chữ (2 lần/giây là đủ đọc)
     }
     private val aiCam = ArrayList<AiO>()
+    private val tenViec by lazy { try { JSONObject(core().callAttr("ai_viec_json").toString()).getJSONArray("viec").let { a -> (0 until a.length()).associate { a.getJSONObject(it).let { o -> o.getString("loai") to o.getString("ten") } } } } catch (_: Exception) { emptyMap() } }
     private val aiTT = HashMap<String, TextView>()                  // dòng trạng thái AI theo "stt:so"
     private var aiIdx = 0
     @Volatile private var aiBan = false                              // đang xử lý một khung — không dồn việc
@@ -170,7 +171,7 @@ class GiamSatActivity : Activity() {
                     if (cbs.length() > 0) {
                         luuAnhCanhBao(a, bmp, k, luc)
                         for (i in 0 until cbs.length())
-                            ThongBaoAI.bao(this, ma, "Cảnh báo cam AI", "⚠ ${cbs.getJSONObject(i).optString("ten")} — Cam ${a.so} · điểm ${a.stt}", (a.stt + a.so).hashCode())
+                            ThongBaoAI.bao(this, ma, "Cảnh báo cam AI", "⚠ ${cbs.getJSONObject(i).let { it.optString("ten") + it.optString("noi_dung").let { n -> if (n.isEmpty()) "" else " ($n)" } }} · Cam ${a.so} · ${pMo?.optString("ten") ?: a.stt}", (a.stt + a.so).hashCode())
                     }
                     runOnUiThread {
                         val t = System.currentTimeMillis(); a.luc = t
@@ -391,6 +392,11 @@ class GiamSatActivity : Activity() {
         duoi.removeAllViews(); duoi.visibility = View.VISIBLE
         tieuDe = chu("", 15f, true, "#E7EDF2").apply { setPadding(dp(4), 0, dp(4), dp(2)) }
         goc.addView(tieuDe)
+        val hangAi = LinearLayout(this)      // 2.30.0
+        for ((ten, bam) in listOf<Pair<String, () -> Unit>>("🤖 Cam AI cả dự án" to { startActivity(Intent(this, CamAiDuAnActivity::class.java).putExtra("ma", ma).putExtra("file", intent.getStringExtra("file"))) },
+            "🖥 Server canh cam" to { startActivity(Intent(this, ServerAiActivity::class.java)) }))
+            hangAi.addView(Button(this).apply { text = ten; isAllCaps = false; textSize = 13f; setOnClickListener { bam() } }, LinearLayout.LayoutParams(0, -2, 1f))
+        goc.addView(hangAi)
         goc.addView(Button(this).apply {     // 2.27.0 — nhật ký cảnh báo cam AI (kênh app miễn phí)
             text = "🔔 Cảnh báo cam AI"; isAllCaps = false; textSize = 13f
             setOnClickListener { startActivity(Intent(this@GiamSatActivity, CanhBaoActivity::class.java).putExtra("ma", ma)) }
@@ -509,7 +515,7 @@ class GiamSatActivity : Activity() {
             if (aiBat) {      // video + lớp vẽ AI chồng lên nhau trong một ô
                 boPhat.choAI(khung)
                 val lop = LopVeAI(this) { boPhat.oHinh(khung) }
-                aiLuat?.optJSONObject("chon")?.let { lop.datVung(it.optJSONArray("vung"), it.optJSONObject("vach")) }
+                aiLuat?.optJSONObject("chon")?.let { lop.datVung(it.optJSONArray("vung"), it.optJSONObject("vach"), aiLuat.optJSONArray("lan")) }
                 val boc = FrameLayout(this)
                 boc.addView(khung, FrameLayout.LayoutParams(-1, -1)); boc.addView(lop, FrameLayout.LayoutParams(-1, -1))
                 oCam.addView(boc, LinearLayout.LayoutParams(-1, dp(cao)))
@@ -517,6 +523,12 @@ class GiamSatActivity : Activity() {
             } else oCam.addView(khung, LinearLayout.LayoutParams(-1, dp(cao)))
             val tt = chu("", 11f, false, "#9AA8B5")
             oCam.addView(tt)
+            val viecAi = aiLuat?.optJSONArray("viec")
+            if (viecAi != null) {      // 2.30.0: màn ngoài ghi đúng những việc đã tick bên trong
+                val tenViec = (0 until viecAi.length()).mapNotNull { tenViec[viecAi.getJSONObject(it).optString("loai")] }
+                val tren = try { core().let { com.chaquo.python.Python.getInstance().getModule("camlink_aiserver").callAttr("tren_server", ma, p.optString("stt"), c.optInt("so")).toBoolean() } } catch (_: Exception) { false }
+                oCam.addView(chu((if (tren) "🖥 Server canh 24/7: " else "📱 Chỉ canh khi mở xem: ") + tenViec.joinToString(" · "), 12f, false, if (tren) "#7ED6A0" else "#FFD27A"))
+            }
             if (aiBat) oCam.addView(chu("AI chưa nhìn được: cam chưa lên hình", 12f, false, "#36D399").apply { aiTT["${p.optString("stt")}:${c.optInt("so")}"] = this })
             val nutCamAi = Button(this).apply {     // 2.26.0 bật/sửa cam AI · 2.29.0 chữ trên nút theo việc AI có đang nhìn được hình hay không
                 text = "🤖 Bật cam AI"; isAllCaps = false; textSize = 12f
@@ -526,10 +538,11 @@ class GiamSatActivity : Activity() {
                     } catch (_: Exception) { null }
                     startActivity(Intent(this@GiamSatActivity, CamAiActivity::class.java)
                         .putExtra("ma", ma).putExtra("stt", p.optString("stt")).putExtra("cam", c.optInt("so"))
-                        .putExtra("ten", "Cam ${c.optInt("so")} · ${p.optString("ten")}").putExtra("url", c.optString("live")).putExtra("anh", anh))
+                        .putExtra("ten", "Cam ${c.optInt("so")} · ${p.optString("ten")}").putExtra("diem", p.optString("ten").ifEmpty { "Điểm ${soHien(p)}" }).putExtra("ban_do", p.optString("map")).putExtra("url", c.optString("live")).putExtra("anh", anh))
                 }
             }
             if (aiBat) nutAi(nutCamAi, false)
+            if (aiBat && viecAi == null) oCam.addView(chu("Bật AI từ bản trước: bấm nút dưới để chọn việc cần canh", 12f, true, "#FFD27A"))
             oCam.addView(nutCamAi)
             if (aiBat && c.optString("live").isNotEmpty()) aiCam.add(AiO(p.optString("stt"), c.optInt("so"), khung, lopAi!!, nutCamAi).apply {
                 try {      // chỉ dồn sức quét vùng cần canh

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Cài server canh cam lên Ubuntu 22.04+/Debian 12+ (Oracle, máy thuê, máy riêng). Chạy lại = cập nhật, giữ nguyên dữ liệu.
+# Cài server canh cam lên Ubuntu 24.04+ (Oracle, máy thuê, máy riêng). Chạy lại = cập nhật, giữ nguyên dữ liệu.
 #   CAMLINK_KHOA=<khoá app tạo ra> bash caidat.sh
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "Chạy bằng quyền root (sudo)"; exit 1; }
@@ -10,6 +10,7 @@ if [ -z "${CAMLINK_KHOA:-}" ] && [ -f $CH ]; then CAMLINK_KHOA=$(sed -n 's/^CAML
 [[ "${CAMLINK_KHOA:-}" =~ ^[A-Za-z0-9_-]{20,100}$ ]] || { echo "Thiếu CAMLINK_KHOA (app CamLink tạo ra)"; exit 1; }
 export DEBIAN_FRONTEND=noninteractive
 for i in 1 2 3 4 5; do apt-get -o DPkg::Lock::Timeout=300 update -qq && apt-get -o DPkg::Lock::Timeout=300 install -y -qq ffmpeg python3-venv curl ca-certificates && break; [ $i = 5 ] && exit 1; sleep 20; done
+python3 -c "import sys; sys.exit(sys.version_info < (3, 12))" || { echo "Cần Ubuntu 24.04 trở lên"; exit 1; }
 TAM=$(mktemp -d); trap 'rm -rf "$TAM"' EXIT
 if [ -n "${CAMLINK_NGUON:-}" ]; then cp -r "$CAMLINK_NGUON/." "$TAM/"; else curl -fsSL "https://codeload.github.com/hoangvhuan-hh/camlink/tar.gz/refs/heads/${CAMLINK_NHANH:-main}" | tar xz --strip 1 -C "$TAM"; fi
 mkdir -p $DICH/app/src/main/python $DICH/maychu_cam

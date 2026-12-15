@@ -219,25 +219,19 @@ _mf = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/
 kt("N22a: nút 'Bật cam AI' ở ô cam Giám sát, mở CamAiActivity kèm định danh cam (ma/stt/cam) + url",
    'Bật cam AI' in _gs and "CamAiActivity::class.java" in _gs and 'putExtra("stt"' in _gs and 'putExtra("cam"' in _gs and 'putExtra("url"' in _gs)
 kt("N22b: CamAiActivity khai báo trong AndroidManifest (không thì bấm là văng)", ".CamAiActivity" in _mf)
-kt("N22c: màn đủ 6 bước — view, đối tượng, giờ, độ nhạy, vẽ vùng, kênh",
-   all(x in _ai for x in ("1. Cam này nhìn gì?", "2. Báo khi thấy gì?", "3. Khi nào báo?", "4. Độ nhạy", "5. Vẽ vùng", "6. Nhận cảnh báo ở đâu?")))
-kt("N22d (LỖI radio cũ): radio tự vẽ, chọn 1 cái thì các cái khác về '◯' — không còn bug chọn 2 view",
-   '"◯  "' in _ai and '"◉  "' in _ai and "RadioGroup" not in _ai)
-kt("N22e: chọn view hiện dòng 'sẽ báo gì' (preset mô tả); lõi trả mo_ta cho từng view",
-   "capNhatMoTa" in _ai and "mo_ta" in _ai and "def mo_ta_view" in _pyai and 'MO_TA_VIEW = {' in _pyai)
-kt("N22f: lọc đối tượng + khung giờ + độ nhạy đều gửi xuống lõi khi lưu",
-   all(x in _ai for x in ('put("doi_tuong"', 'put("gio"', 'put("do_nhay"')) and 'callAttr("ai_tao_luat"' in _ai)
-kt("N22g: kênh app mặc định bật+khoá; nhãn miễn phí/trả phí; ô SĐT chỉ hiện khi chọn kênh ngoài app",
-   'if (k.optString("ma") == "app") { isChecked = true; isEnabled = false }' in _ai and "trả phí" in _ai
-   and 'visibility = View.GONE' in _ai and 'filterKeys { it != "app" }' in _ai)
-kt("N22h: mở lại màn NẠP đúng cấu hình đã lưu (luật + kênh của cam đó)",
-   "napCuaHienCo" in _ai and 'callAttr("ai_doc_json"' in _ai and 'callAttr("ai_kenh_doc_json"' in _ai and "napVung" in _ai)
-kt("N22i: 'Đổi hướng' chỉ hiện khi đang vẽ vạch (vẽ vùng thì ẩn) — bớt rối",
-   'nutHuong.visibility = if (vung.cheDo == "vach") View.VISIBLE else View.GONE' in _ai)
-kt("N22j: lấy ảnh cam hỏng KHÔNG chặn — vẫn vẽ / để trống = cả khung; và không lặp lại y nguyên câu báo",
-   "chupAnh" in _ai and "Chưa lấy được ảnh cam" in _ai and _ai.count("Không lấy được ảnh cam") == 0)
-kt("N22k: nạp lại vùng/vạch đã lưu để khách mở ra thấy đúng (VungView có hàm nạp)",
-   "fun napVung" in _vv and "fun napVach" in _vv)
+_sv, _da = (open(os.path.join(_kdir, f), encoding="utf-8").read() for f in ("ServerAiActivity.kt", "CamAiDuAnActivity.kt"))
+# 2.30.0 (anh Huan duyệt 15/12): màn cài đặt theo VIỆC thay cho lọc người/xe + độ nhạy + ô số điện thoại Zalo chưa gửi được
+kt("N22c: màn đủ 5 bước — cam nhìn gì, việc cần canh, vẽ lên hình, giờ canh, ai canh + báo tới đâu",
+   all(x in _ai for x in ("1. Cam này nhìn gì?", "2. Việc cần canh", "3. Vẽ lên hình cam", "4. Canh lúc nào?", "5. Ai canh, báo tới đâu?")))
+kt("N22d: danh mục việc lấy từ lõi (một nguồn duy nhất cho màn trong, màn ngoài, server)", 'callAttr("ai_viec_json")' in _ai and 'callAttr("ai_viec_json")' in _gs)
+kt("N22e: thiếu làn / mũi tên → báo còn thiếu gì, KHÔNG lưu", 'optJSONArray("thieu")' in _ai and _ai.index('"Còn thiếu"') < _ai.index('callAttr("ai_luu_json", ma, stt, cam, r'))
+kt("N22f: không hứa thứ chưa có — hết ô chọn Động vật, hết ô số điện thoại Zalo/SMS; Zalo ghi rõ chưa có", "dong_vat" not in _ai and "Số điện thoại" not in _ai and "Zalo, SMS: chưa có" in _sv)
+kt("N22g: chưa nối server thì nói thẳng 'chỉ canh khi đang mở xem', ở cả màn cài lẫn màn xem cam", "chỉ canh khi đang mở xem" in _ai and "Chỉ canh khi mở xem" in _gs and "Server canh 24/7" in _gs)
+kt("N22h: mở lại màn NẠP đúng việc + làn + vùng + vạch đã lưu", 'callAttr("ai_doc_json"' in _ai and "vung.nap(" in _ai and "fun nap(" in _vv)
+kt("N22i: nút đổi chiều vạch chỉ hiện khi vẽ vạch; nút xong làn chỉ hiện khi đang vẽ làn", 'if (vung.cheDo == "vach") View.VISIBLE else View.GONE' in _ai and "vung.dangDo()" in _ai)
+kt("N22j: đưa cam lên server phải xác nhận chủ cam cho phép — cả từng cam lẫn cả dự án, không tick sẵn", "Chủ cam đã cho phép" in _ai and "Chủ cam đã cho phép" in _da and 'lên server", false)' in _da)
+kt("N22k: cả dự án — tick sẵn mọi cam, thiếu chỗ thì khoá nút và nói bỏ bớt cam hoặc nâng server", 'Cam ${c.optInt("so")}", true)' in _da and "bỏ bớt cam hoặc nâng server" in _da and "t == 0" in _da)
+kt("N22o: 3 màn / dịch vụ mới khai báo trong manifest; có lối vào từ lưới Giám sát", all(x in _mf for x in (".CamAiDuAnActivity", ".ServerAiActivity", ".CanhServerJob")) and "CamAiDuAnActivity::class.java" in _gs and "ServerAiActivity::class.java" in _gs)
 kt("N22l: nút cam AI nói theo SỰ THẬT (2.29.0): 'AI đang nhìn' chỉ khi vừa có khung hình qua model, không thì 'AI chưa có hình' — hết chữ 'ĐANG BẬT' (chỉ là đã lưu cài đặt)",
    'callAttr("ai_doc_json"' in _gs and "AI đang nhìn · sửa" in _gs and "AI chưa có hình · sửa" in _gs and "ĐANG BẬT" not in _gs and "🤖 AI" in _gs)
 kt("N22m: bật/tắt xong quay về Giám sát tự vẽ lại điểm để nhãn cập nhật ngay (không phải thoát vào lại)",
@@ -295,10 +289,9 @@ kt("N26b: lớp vẽ nằm TRÊN video, không chắn chạm (chạm đổi HD/n
 kt("N26c: hình cũ quá 3 giây thì bỏ khung đối tượng (không vẽ hộp xe đã đi lên hình mới)", "CU_QUA_MS = 3000L" in _lv)
 kt("N26d: model lỗi thì NÓI là lỗi, không giả thành 'không thấy ai'", "var loi" in _nd and "NhanDang.loi" in _gs)
 kt("N26e: một lúc chỉ một khung đang xử lý (không dồn việc làm nóng máy)", "aiBan" in _gs)
-_i_ten = _ai.index('tenView = chu("", 12f'); _i_radio = _ai.index('oView.addView(radio(')
-kt("N26f (LỖI ảnh anh Huan 15/12: mục 1 trống, không chọn được kiểu cam): dòng mô tả phải có TRƯỚC khi dựng các lựa chọn", _i_ten < _i_radio)
-kt("N26g: mở lại màn thì nút Người/Xe, giờ, độ nhạy phải SÁNG đúng cái đã lưu → đọc cấu hình trước khi dựng nút",
-   "docDaLuu()" in _ai and _ai.index("docDaLuu()") < _ai.index("hangChonNhieu(listOf("))
+kt("N26f (LỖI ảnh anh Huan 15/12: mục 1 trống, không chọn được kiểu cam): danh mục mở không được thì NÓI ra, không nuốt lỗi", "Chưa mở được danh mục việc" in _ai and "catch (_: Exception) {}" not in _ai)
+kt("N26g: mở lại màn thì việc đã tick, giờ phải SÁNG đúng cái đã lưu → đọc cấu hình trước khi dựng nút",
+   _ai.index("; docDaLuu()") < _ai.index("1. Cam này nhìn gì?"))
 kt("N26h: màn cài đặt nhận ảnh vừa lấy từ video đang xem; không hứa lửa/khói",
    'putExtra("anh"' in _gs and 'getStringExtra("anh")' in _ai and "Lửa/khói" not in _ai)
 kt("N26i: cảnh báo kèm ảnh (có khung vẽ) và màn Cảnh báo hiện ảnh đó", 'callAttr("ai_gan_anh"' in _gs and 'optString("anh")' in _cb)
@@ -310,7 +303,7 @@ kt("N27b: lớp vẽ trượt khung theo từng khung màn hình bằng TruotKhu
 kt("N27c: rời điểm / rời màn thì vòng quét nhanh cũng dừng", _gs.count("ui.removeCallbacks(aiTick)") == _gs.count("ui.removeCallbacks(aiTick); ui.removeCallbacks(aiNhanh)") >= 4 and "if (!dangMoMan" in _gs)
 
 kt("N27d: app cắt đúng ô quét của vùng canh trước khi đưa vào model; ảnh lưu kèm cảnh báo vẫn là cả khung hình",
-   'callAttr("ai_o_quet_json"' in _gs and "Bitmap.createBitmap(bmp" in _gs and "NhanDang.nhan(this, anhQuet)" in _gs and "luuAnhCanhBao(a, bmp" in _gs)
+   'callAttr("ai_o_quet_json"' in _gs and "Bitmap.createBitmap(bmp" in _gs and "NhanDang.nhanManh(this, anhQuet" in _gs and "luuAnhCanhBao(a, bmp" in _gs)
 
 kt("N27e: máy yếu (quét một lần lâu hơn 150 mili giây) thì nghỉ giữa hai lần quét, không để AI chiếm hết máy làm giật video", "fun nghi(" in _gs and "nghi(cho, System.currentTimeMillis() - chup)" in _gs)
 
@@ -319,5 +312,11 @@ kt("N27f: nhiều đối tượng sát nhau thì nhãn không đè lên nhau (d�
 
 kt("N28 (LỖI rớt giả — đo 15/12: video chạy mà bộ đếm giờ của trình phát đứng ở 0 → app tự ngắt ở giây 15): chỉ coi là đứng hình khi SỐ KHUNG ĐÃ CHIẾU cũng không tăng",
    "displayedPictures" in _bp and "hinh != hinhCu" in _bp and "Hình đứng im" in _bp)
+
+# N29 (2.30.0): màn ngoài khớp màn trong
+kt("N29a: dải đen hai bên không vào model, vùng vẽ không lấn ra dải đen (ảnh 16:16 ngày 15/12)", "OAnh.tinh(" in _bp and "Bitmap.createBitmap(ca" in _bp)
+kt("N29b: màn xem cam vẽ từng làn + mũi tên; đối tượng đúng luật không dán chữ che hình", 'optJSONArray("lan")' in _lv and "muiTen(" in _lv and 'optString("nhan").isEmpty()' in _lv)
+kt("N29c: tắt cam AI mà server chưa trả lời → KHÔNG báo đã tắt", "chưa biết nó còn canh cam này không" in _ai)
+kt("N29d: ngắt máy khỏi server thì nói rõ server vẫn canh tiếp", "Server vẫn canh các cam đang có" in _sv)
 
 print(f"\n✓ đi thử như người dùng: {dat}/{dat} đạt")

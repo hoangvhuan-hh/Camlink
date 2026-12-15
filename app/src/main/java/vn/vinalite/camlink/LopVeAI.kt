@@ -37,8 +37,8 @@ class LopVeAI(ctx: Context, private val oHinh: () -> RectF?) : View(ctx) {
     }
 
     /** Vùng đã lưu, hiện ngay khi có hình, chưa cần chờ model quét xong khung đầu. */
-    fun datVung(vung: JSONArray?, vach: JSONObject?) {
-        k = JSONObject().put("vung", vung ?: JSONObject.NULL).put("vach", vach ?: JSONObject.NULL).put("muc", "xanh").put("ds", JSONArray())
+    fun datVung(vung: JSONArray?, vach: JSONObject?, lan: JSONArray? = null) {
+        k = JSONObject().put("vung", vung ?: JSONObject.NULL).put("lan", lan ?: JSONObject.NULL).put("vach", vach ?: JSONObject.NULL).put("muc", "xanh").put("ds", JSONArray())
         invalidate()
     }
 
@@ -55,6 +55,20 @@ class LopVeAI(ctx: Context, private val oHinh: () -> RectF?) : View(ctx) {
         const val CU_QUA_MS = 3000L      // hình quét cũ hơn mức này thì bỏ khung đối tượng, chỉ giữ viền vùng
 
         private fun mau(muc: String) = Color.parseColor(when (muc) { "do" -> "#E24B4A"; "vang" -> "#F5B942"; "xanh" -> "#36D399"; else -> "#C4CCD3" })
+
+        /** Đường có đầu mũi tên; nét lấy theo [b]. */
+        fun muiTen(c: Canvas, x0: Float, y0: Float, x1: Float, y1: Float, b: Paint) {
+            val g = Math.atan2((y1 - y0).toDouble(), (x1 - x0).toDouble()); val r = b.strokeWidth * 4f
+            c.drawLine(x0, y0, x1, y1, b)
+            for (s in doubleArrayOf(-2.6, 2.6)) c.drawLine(x1, y1, x1 + (r * Math.cos(g + s)).toFloat(), y1 + (r * Math.sin(g + s)).toFloat(), b)
+        }
+
+        /** Vạch một chiều: vạch + mũi tên ngắn chỉ chiều vượt sẽ báo. [ab] = đi từ bên trái sang bên phải của hướng a→b (khớp dấu trong camlink_ai._canh). */
+        fun muiTenNgang(c: Canvas, x0: Float, y0: Float, x1: Float, y1: Float, ab: Boolean, b: Paint) {
+            c.drawLine(x0, y0, x1, y1, b)
+            val mx = (x0 + x1) / 2; val my = (y0 + y1) / 2; val d = Math.hypot((x1 - x0).toDouble(), (y1 - y0).toDouble()).toFloat().coerceAtLeast(1f); val s = (if (ab) 1 else -1) * b.strokeWidth * 9f / d
+            muiTen(c, mx, my, mx + (y1 - y0) * s, my - (x1 - x0) * s, b)
+        }
 
         /** Vẽ một khung; dùng chung cho lớp trên video và ảnh lưu kèm cảnh báo. */
         fun ve(c: Canvas, o: RectF, d: JSONObject, dp: Float, coDoiTuong: Boolean, conMoi: ((Int) -> Boolean)? = null, hopLuc: ((Int) -> FloatArray?)? = null) {
@@ -78,7 +92,15 @@ class LopVeAI(ctx: Context, private val oHinh: () -> RectF?) : View(ctx) {
             // 1) vùng canh (không vẽ vùng = cả khung hình)
             val m = mau(d.optString("muc", "xanh"))
             net.color = m; net.strokeWidth = 2.5f * dp
-            val v = d.optJSONArray("vung")
+            val v = d.optJSONArray("vung"); val lan = d.optJSONArray("lan")
+            if (lan != null) for (i in 0 until lan.length()) {      // làn xe + mũi tên chiều chạy
+                val l = lan.getJSONObject(i).getJSONArray("vung"); val p = Path()
+                for (j in 0 until l.length()) { val q = l.getJSONArray(j); if (j == 0) p.moveTo(x(q.getDouble(0)), y(q.getDouble(1))) else p.lineTo(x(q.getDouble(0)), y(q.getDouble(1))) }
+                p.close(); to.color = m; to.alpha = 28; c.drawPath(p, to); to.alpha = 255; net.strokeWidth = 1.8f * dp; c.drawPath(p, net)
+                lan.getJSONObject(i).optJSONArray("huong")?.let { h -> val a = h.getJSONArray(0); val b = h.getJSONArray(1)
+                    muiTen(c, x(a.getDouble(0)), y(a.getDouble(1)), x(b.getDouble(0)), y(b.getDouble(1)), Paint(net).apply { color = Color.WHITE; alpha = 190; strokeWidth = 2.5f * dp }) }
+            }
+            net.strokeWidth = 2.5f * dp
             if (v != null && v.length() >= 3) {
                 val p = Path(); var minX = 1.0; var minY = 1.0
                 for (i in 0 until v.length()) {
@@ -90,7 +112,7 @@ class LopVeAI(ctx: Context, private val oHinh: () -> RectF?) : View(ctx) {
                 to.color = m; to.alpha = if (d.optString("muc") == "do") 80 else 38
                 c.drawPath(p, to); to.alpha = 255; c.drawPath(p, net)
                 nhan("Vùng canh", x(minX) + 3f * dp, y(minY) + 3f * dp, Color.parseColor("#CC0F161D"), Color.WHITE)
-            } else {
+            } else if (lan == null || lan.length() == 0) {
                 val le = 2f * dp
                 c.drawRect(o.left + le, o.top + le, o.right - le, o.bottom - le, net)
             }
@@ -110,6 +132,7 @@ class LopVeAI(ctx: Context, private val oHinh: () -> RectF?) : View(ctx) {
                 net.color = mt; net.strokeWidth = (if (muc == "xam") 1.2f else 2.5f) * dp
                 val l = x(h[0].toDouble()); val tr = y(h[1].toDouble())
                 c.drawRect(l, tr, x(h[2].toDouble()), y(h[3].toDouble()), net)
+                if (t.optString("nhan").isEmpty()) continue      // đúng luật: chỉ khoanh mờ, không dán chữ che hình
                 if (muc == "xam") nhan(t.optString("nhan"), l, tr - 16f * dp, Color.parseColor("#990F161D"), Color.WHITE)
                 else nhan(t.optString("nhan"), l, tr - 16f * dp, mt, if (muc == "do") Color.WHITE else Color.parseColor("#2A1C00"))
             }

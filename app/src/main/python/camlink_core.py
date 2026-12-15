@@ -3459,7 +3459,8 @@ def _ai_khung_viec(k, luat, bbox, rong, cao, luc, o):
         _AI_DONGCO[k] = cu = (chu_ky, V.CanhViec(luat))
     kq = cu[1].khung(bbox, rong, cao, luc, o)
     cbs = []
-    for cb in kq["canh_bao"]:
+    import camlink_aiserver
+    for cb in kq["canh_bao"] if not camlink_aiserver.tren_server(*k) else []:
         moc = _AI_VUA_BAO.get(k + (cb["loai"],))
         if moc is None or not 0 <= luc - moc < 10:
             _AI_VUA_BAO[k + (cb["loai"],)] = luc
@@ -3472,6 +3473,21 @@ def ai_khung_ve_json(ma, stt, cam, bbox_json, rong, cao, luc, o_json=""):
     """rong, cao = cỡ ảnh đưa vào model; o_json = ô đã cắt (ai_o_quet_json), rỗng = cả khung."""
     return json.dumps(ai_khung_ve(ma, stt, cam, json.loads(bbox_json) if bbox_json else [], float(rong), float(cao), float(luc),
                                   json.loads(o_json) if o_json else None), ensure_ascii=False)
+
+
+def ai_viec_json():
+    """Danh mục việc cho màn cài đặt + việc tick sẵn theo từng kiểu cam."""
+    import camlink_ai as A
+    import camlink_viec as V
+    return json.dumps({"viec": V.danh_muc(), "mac_dinh": V.MAC_DINH, "view": [{"ma": k, "ten": t} for k, t in A.VIEW]}, ensure_ascii=False)
+
+
+def ai_tao_viec_json(view, viec_json, lan_json="", vung_json="", vach_json="", gio=""):
+    """Gom lựa chọn trên màn thành cấu hình cam + danh sách thứ còn thiếu (rỗng = lưu được)."""
+    import camlink_viec as V
+    d = lambda s: json.loads(s) if s else None
+    ch = V.tao(view, d(viec_json), d(lan_json), d(vung_json), d(vach_json), gio)
+    return json.dumps({"ok": True, "ch": ch, "thieu": V.loi_cau_hinh(ch)}, ensure_ascii=False)
 
 
 def ai_manh_json(rong, cao, o_json=""):

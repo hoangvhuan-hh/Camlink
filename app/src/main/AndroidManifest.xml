@@ -43,6 +43,9 @@
         <activity android:name=".GiamSatActivity" android:exported="false" android:configChanges="orientation|screenSize" />
         <activity android:name=".CamAiActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".CanhBaoActivity" android:exported="false" />
+        <activity android:name=".CamAiDuAnActivity" android:exported="false" />
+        <activity android:name=".ServerAiActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <service android:name=".CanhServerJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <activity android:name=".XacMinhActivity" android:exported="false" android:configChanges="orientation|screenSize" />
         <!-- 2.14.0: quét mã QR trong hồ sơ → trang xem → camlink://xem?d=<mã cam> → vào thẳng hình live (không cần thiết lập gì trong app) -->
         <activity android:name=".XemLiveActivity" android:exported="true"

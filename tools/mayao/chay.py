@@ -19,15 +19,20 @@ def tim_nut(im, maus):
         if n * 8 > W * .6 and co(y + H // 150): return W // 2, y + H // 60
 def cham(x, y): sh(f"input tap {x} {y}")
 sys.path.insert(0, GOC)
-import camlink_core as K, camlink_ai as A
+import camlink_core as K, camlink_viec as V, camlink_server as S
 g = tempfile.mkdtemp(); K.khoi_tao(g)
 ma = "thuai"; os.makedirs(K._thu_muc_du_an(), exist_ok=True)
 K._ghi_du_an(ma, {"ten": "Thu AI", "diem": {"1": {"ten": "TT05", "domain": "10.0.2.2", "so": 1}}})
-K.ai_luu(ma, "1", 1, A.tao_luat("duong", [[0.5, 0.02], [0.98, 0.02], [0.98, 0.98], [0.5, 0.98]], None, {"doi_tuong": ["nguoi", "xe"]}))
+NUA = [[0.5, 0.02], [0.98, 0.02], [0.98, 0.98], [0.5, 0.98]]
+K.ai_luu(ma, "1", 1, V.tao("duong", [{"loai": "dung_lau", "giay": 60}, {"loai": "di_bo"}], [{"vung": NUA, "huong": [[.6, .9], [.9, .9]]}]))
 open(os.path.join(g, "kq.json"), "w").write(json.dumps({"diem": [{"stt": "1", "ten": "TT05", "domain": "10.0.2.2", "muc": "xanh", "tong": "ĐẠT",
     "cam": [{"so": 1, "http": 8080, "rtsp": 8554, "muc": "xanh", "nhan": "Đạt", "live": "rtsp://10.0.2.2:8554/cam"}]}]}))
 K._ghi_du_an("thuchay", {"ten": "Thu xe chay", "diem": {"1": {"ten": "Xe chay", "domain": "10.0.2.2", "so": 1}}})
-K.ai_luu("thuchay", "1", 1, A.tao_luat("duong", None, None, {"doi_tuong": ["nguoi", "xe"]}))
+K.ai_luu("thuchay", "1", 1, V.tao("duong", [{"loai": "nguoc_chieu"}, {"loai": "dung_lau"}], [{"vung": [[0, .2], [1, .2], [1, 1], [0, 1]], "huong": [[.8, .6], [.2, .6]]}]))      # xe chạy sang phải, làn chỉ sang trái
+KHOA = "khoa-bi-mat-32-ky-tu-cho-bai-thu"      # server canh cam thật chạy trên máy CI (mayao.yml), điện thoại ảo thấy nó ở 10.0.2.2
+MS = S.ma_noi("127.0.0.1", 8443, KHOA)
+print("server:", S.goi(MS, "POST", "/cam", {"cho_phep": True, "cam": [{"ma": "thuchay|1|1", "ten": "Cam 1", "diem": "Xe chay", "rtsp": "rtsp://127.0.0.1:8554/cam2", "luat": K.ai_doc("thuchay", "1", 1)}]}))
+open(os.path.join(g, "ai_server.json"), "w").write(json.dumps({"ma": S.ma_noi("10.0.2.2", 8443, KHOA), "khoa": KHOA, "keo_tu": time.time()}))
 open(os.path.join(g, "kq2.json"), "w").write(json.dumps({"diem": [{"stt": "1", "ten": "Xe chay", "domain": "10.0.2.2", "muc": "xanh", "tong": "ĐẠT",
     "cam": [{"so": 1, "http": 8080, "rtsp": 8554, "muc": "xanh", "nhan": "Đạt", "live": "rtsp://10.0.2.2:8554/cam2"}]}]}))
 adb("root"); time.sleep(3); adb("wait-for-device")
@@ -43,7 +48,9 @@ cham(W // 2, int(H * .3)); t0 = time.time()
 for moc in (12, 45, 100, 150, 200):
     time.sleep(max(0, moc - (time.time() - t0))); im = chup(f"2_diem_{moc}s")
 n = tim_nut(im, [(29, 122, 70), (245, 185, 66)]); print("nút AI:", n)
-if n: cham(*n); time.sleep(6); chup("3_caidat"); sh("input swipe 250 900 250 350 400"); time.sleep(2); chup("3_caidat_cuon"); sh("input keyevent 4"); time.sleep(5); chup("4_quay_lai")
+if n:
+    cham(*n); time.sleep(8); chup("3_caidat_1")
+    for i in (2, 3, 4): sh("input swipe 60 950 60 250 500"); time.sleep(2); chup(f"3_caidat_{i}"); sh("input keyevent 4"); time.sleep(5); chup("4_quay_lai")
 # ---- xe CHẠY: quay màn hình, đo khung trắng so với vạch hồng giữa xe
 sh(f"am force-stop {PK}; logcat -c"); sh(f"am start -n {PK}/.GiamSatActivity --es file {F}/kq2.json --es ma thuchay"); time.sleep(20)
 cham(W // 2, int(H * .3)); time.sleep(20)
@@ -58,10 +65,16 @@ sh(f"am start -n {PK}/.CanhBaoActivity --es ma {ma}"); time.sleep(4); chup("5_ca
 adb("pull", f"{F}/canhbao_ai", "/tmp/cb")
 for f in os.listdir("/tmp/cb") if os.path.isdir("/tmp/cb") else []:
     if f.endswith(".jpg"): os.replace(f"/tmp/cb/{f}", f"{KQ}/anh_{f}")
+sh(f"am start -n {PK}/.CanhBaoActivity --es ma thuchay"); time.sleep(12); chup("5_canhbao_server")
+sh(f"am start -n {PK}/.ServerAiActivity"); time.sleep(8); chup("7_server"); sh("input swipe 60 950 60 250 500"); time.sleep(2); chup("7_server_2")
+sh(f"am start -n {PK}/.CamAiDuAnActivity --es file {F}/kq.json --es ma {ma}"); time.sleep(8); chup("7_ca_du_an")
+sh(f"mv {F}/ai_server.json {F}/x.json; am force-stop {PK}; am start -n {PK}/.ServerAiActivity"); time.sleep(15); chup("7_server_chua_noi")
 open(f"{KQ}/model.txt", "w").write("\n".join(sh("logcat -d -s CamAI:I").splitlines()))
 log = sh(f"cat {F}/canhbao_ai/{ma}.json"); open(f"{KQ}/canhbao.json", "w").write(log)
 open(f"{KQ}/logcat.txt", "w").write(sh("logcat -d -v time *:W")[-200000:]); open(f"{KQ}/loi_cuoi.txt", "w").write(sh(f"cat {F}/loi_cuoi.txt"))
 ds = json.loads(log) if log.strip().startswith("[") else []
 loai = [x["loai"] for x in ds]; print("cảnh báo:", [(x["loai"], bool(x["anh"])) for x in ds])
-if loai.count("do_xe_lau") != 1 or not 1 <= loai.count("lang_vang") <= 2 or not all(x["anh"] for x in ds): sys.exit("✖ TRƯỢT: xe buýt đỗ + người đứng trong vùng phải được báo mỗi thứ đúng 1 lần, có ảnh")
+srv = json.loads(sh(f"cat {F}/canhbao_ai/thuchay.json") or "[]"); print("cảnh báo kéo từ server:", [(x["loai"], bool(x["anh"])) for x in srv][:5])
+if loai.count("dung_lau") != 1 or not 1 <= loai.count("di_bo") <= 8 or set(loai) != {"dung_lau", "di_bo"} or not all(x["anh"] for x in ds): sys.exit("✖ TRƯỢT: xe buýt đỗ phải báo đúng 1 lần, người dưới lòng đường phải báo, không báo việc khác, có ảnh")
+if not any(x["loai"] == "nguoc_chieu" and x["anh"] for x in srv): sys.exit("✖ TRƯỢT: server bắt xe ngược chiều → app phải kéo về được kèm ảnh")
 print("KẾT QUẢ: đạt — Cam AI đi trọn đường trên điện thoại ảo")
