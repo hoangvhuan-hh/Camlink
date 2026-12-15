@@ -16,11 +16,11 @@ public class TruotKhung {
     private static class Vet {
         long chup, den;
         final float[] goc = new float[4], lech = new float[4];
-        float vx, vy;
+        final float[] v = new float[4];      // vận tốc từng cạnh: xe lao về phía cam thì hộp vừa đi vừa NỞ
 
         void dich(long luc, float[] ra) {
             float dt = Math.max(0, Math.min(luc - chup, DOAN_TOI_DA)) / 1000f;
-            ra[0] = goc[0] + vx * dt; ra[1] = goc[1] + vy * dt; ra[2] = goc[2] + vx * dt; ra[3] = goc[3] + vy * dt;
+            for (int i = 0; i < 4; i++) ra[i] = goc[i] + v[i] * dt;
         }
 
         float[] hien(long luc) {
@@ -38,14 +38,19 @@ public class TruotKhung {
 
     /** Một đối tượng trong kết quả quét: lucChup = lúc khung hình có nó được chụp, den = lúc kết quả tới màn hình. */
     public void dat(int id, long lucChup, float trai, float tren, float phai, float duoi, float vx, float vy, long den) {
+        dat(id, lucChup, new float[]{trai, tren, phai, duoi}, new float[]{vx, vy, vx, vy}, den);
+    }
+
+    /** Như trên, mỗi cạnh một vận tốc [trái, trên, phải, dưới]. */
+    public void dat(int id, long lucChup, float[] hop, float[] vt, long den) {
         con.add(id);
         Vet v = vet.get(id);
         float[] dang = v == null ? null : v.hien(den);
         if (v == null) { v = new Vet(); vet.put(id, v); }
-        v.chup = lucChup; v.den = den; v.vx = vx; v.vy = vy;
-        v.goc[0] = trai; v.goc[1] = tren; v.goc[2] = phai; v.goc[3] = duoi;
+        v.chup = lucChup; v.den = den; 
+        System.arraycopy(vt, 0, v.v, 0, 4); System.arraycopy(hop, 0, v.goc, 0, 4);
         float[] moi = new float[4]; v.dich(den, moi);
-        boolean xa = dang != null && Math.abs(dang[0] + dang[2] - moi[0] - moi[2]) / 2 > 1.5f * (phai - trai);      // lệch quá xa: nhảy hẳn, đừng kéo lê
+        boolean xa = dang != null && Math.abs(dang[0] + dang[2] - moi[0] - moi[2]) / 2 > 1.5f * (hop[2] - hop[0]);      // lệch quá xa: nhảy hẳn, đừng kéo lê
         for (int i = 0; i < 4; i++) v.lech[i] = dang == null || xa ? 0 : dang[i] - moi[i];
     }
 

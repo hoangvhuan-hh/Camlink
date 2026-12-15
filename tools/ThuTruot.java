@@ -10,6 +10,10 @@ public class ThuTruot {
                 long den = s.nextLong(); int n = s.nextInt(); k.batDau();
                 for (int i = 0; i < n; i++) k.dat(s.nextInt(), s.nextLong(), s.nextFloat(), s.nextFloat(), s.nextFloat(), s.nextFloat(), s.nextFloat(), s.nextFloat(), den);
                 k.ketThuc();
+            } else if (l.equals("C")) {      // như N nhưng mỗi cạnh hộp một vận tốc [trái trên phải dưới]
+                long den = s.nextLong(); int n = s.nextInt(); k.batDau();
+                for (int i = 0; i < n; i++) { int id = s.nextInt(); long c = s.nextLong(); float[] h = new float[4], v = new float[4]; for (int j = 0; j < 4; j++) h[j] = s.nextFloat(); for (int j = 0; j < 4; j++) v[j] = s.nextFloat(); k.dat(id, c, h, v, den); }
+                k.ketThuc();
             } else if (l.equals("T")) {      // T id giờ → tuổi (mili giây từ lúc còn thấy)
                 o.append(k.tuoi(s.nextInt(), s.nextLong())).append("\n");
             } else {      // V giờ id

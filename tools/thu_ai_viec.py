@@ -106,6 +106,24 @@ kt(f"D1: ô tô đỗ trong làn → báo đúng 1 lần ở ~120 giây — {(x 
 kt(f"D2: khách chỉnh còn 30 giây → báo ở ~30 giây — {(x := chay(moi({'loai': 'dung_lau', 'giay': 30}), lambda t: oto(.5, .8), 50, .5))}", len(x) == 1 and 29 <= x[0][0] <= 33)
 kt(f"D3: ô tô đỗ trên VỈA HÈ, ngoài làn đã vẽ → không báo — {(x := chay(moi('dung_lau'), lambda t: oto(.5, .99), 150, .5))}", x == [])
 
+# ---- V: vật lạ bị nhận nhầm là xe (ảnh TT05 19:04 ngày 15/12: thau xanh dưới cây dù thành "Ô tô · 20/120 giây"; đo lại trên ảnh: độ chắc 0,41–0,52)
+def thau(t, r=random.Random(9)): return [b("car", .76, .8, .07, .09, r.uniform(.41, .52))] if r.random() > .1 else []
+import camlink_ai as _A
+def cu_ds(c, f, giay):
+    k = None
+    for i in range(int(giay / .25)): k = kh(c, f(i * .25), i * .25)
+    return k
+kt(f"V1: cái thau đứng yên, mờ mờ giống ô tô → không báo đỗ lâu — {(x := chay(moi('dung_lau'), thau, 200))}", x == [])
+k = cu_ds(moi("dung_lau"), thau, 30); kt(f"V2: và không khoanh, không đếm nó là ô tô — {k['cau']}", k["ds"] == [])
+so[0] += 1; K.ai_luu("d", "1", so[0], A.tao_luat("duong")); n0 = so[0]
+kt("V3: cam còn cài kiểu cũ cũng vậy", chay(n0, thau, 200) == [] and cu_ds(n0, thau, 30)["ds"] == [])
+kt(f"V4: ô tô thật ban đêm, cũng mờ 0,41–0,52, nhưng CHẠY TỚI rồi đỗ → vẫn báo — {(x := chay(moi('dung_lau'), lambda t, r=random.Random(4): [b('car', min(.1 + .12 * t, .6), .8, .12, .11, r.uniform(.41, .52))], 150))}", len(x) == 1 and x[0][1] == "dung_lau")
+kt("V5: ô tô đỗ sẵn từ trước, thấy rõ (0,6 trở lên) → vẫn báo", len(chay(moi("dung_lau"), lambda t, r=random.Random(5): [b("car", .5, .8, .13, .12, r.uniform(.58, .75))], 150)) == 1)
+
+for ten, n1 in (("cài theo việc", moi(*TAT)), ("cài kiểu cũ", n0)):
+    for i in range(12): kh(n1, xemay(.5 + .04 * i, .8) + oto(.9 - .05 * i, .5), i * .16)
+    k = kh(n1, [], 12 * .16 + .55); kt(f"V6 ({ten}; ảnh TT26 19:06 đường trống mà ghi '6 xe máy, 6 người, 1 ô tô'): xe đi khỏi nửa giây là hết đếm, hết khung — {k['cau']}", "Thấy" not in k["cau"] and not any(d["hien"] for d in k["ds"]))
+
 # ---- B: đi bộ
 kt(f"B1: người đi bộ dọc lòng đường → báo 1 lần trong 5 giây — {(x := chay(moi('di_bo'), lambda t: bo(.2 + .015 * t, .75), 20))}", len(x) == 1 and 3 <= x[0][0] <= 5)
 kt(f"B2: người đi trên vỉa hè → không báo — {(x := chay(moi('di_bo'), lambda t: bo(.2 + .015 * t, .97), 20))}", x == [])

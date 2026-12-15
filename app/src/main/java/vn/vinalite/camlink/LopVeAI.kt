@@ -29,8 +29,7 @@ class LopVeAI(ctx: Context, private val oHinh: () -> RectF?) : View(ctx) {
         val ds = moi.optJSONArray("ds")
         if (ds != null) for (i in 0 until ds.length()) {
             val t = ds.getJSONObject(i); val h = t.getJSONArray("hop"); val v = t.getJSONArray("v")
-            truot.dat(t.getInt("id"), chup - (t.optDouble("cu") * 1000).toLong(), h.getDouble(0).toFloat(), h.getDouble(1).toFloat(), h.getDouble(2).toFloat(), h.getDouble(3).toFloat(),
-                v.getDouble(0).toFloat(), v.getDouble(1).toFloat(), nay)
+            truot.dat(t.getInt("id"), chup - (t.optDouble("cu") * 1000).toLong(), FloatArray(4) { q -> h.getDouble(q).toFloat() }, FloatArray(4) { q -> v.getDouble(q).toFloat() }, nay)
         }
         truot.ketThuc()
         k = moi; luc = nay; postInvalidateOnAnimation()

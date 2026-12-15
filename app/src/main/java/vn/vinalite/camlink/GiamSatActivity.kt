@@ -130,7 +130,7 @@ class GiamSatActivity : Activity() {
     }
 
     /** Nghỉ bao lâu trước lần quét kế: máy khoẻ thì giữ đúng nhịp; máy yếu thì nghỉ bằng nửa thời gian vừa quét, chừa sức cho video. */
-    private fun nghi(nhip: Long, mat: Long) = if (mat <= 150) (nhip - mat).coerceAtLeast(5) else maxOf(nhip - mat, mat / 2)
+    private fun nghi(nhip: Long, mat: Long) = if (mat <= 250) (nhip - mat).coerceAtLeast(5) else maxOf(nhip - mat, mat / 2)
 
     private fun aiCanh() {
         val now = System.currentTimeMillis()
@@ -161,7 +161,7 @@ class GiamSatActivity : Activity() {
                     a.manh = JSONArray(core().callAttr("ai_manh_json", bmp.width, bmp.height, a.oJson).toString()); a.manhCo = bmp.width * 10000 + bmp.height }
                 val bbox = NhanDang.nhanManh(this, anhQuet, a.manh!!)
                 val quet = System.currentTimeMillis() - chup
-                if (a.manh!!.length() > 1) { a.cham = if (quet > 450) a.cham + 1 else 0      // máy không kham nổi 2 mảnh: thà quét dày mà gọn còn hơn khung chạy sau xe
+                if (a.manh!!.length() > 1) { a.cham = if (quet > 350) a.cham + 1 else 0      // máy không kham nổi 2 mảnh: thà quét dày mà gọn còn hơn khung chạy sau xe
                     if (a.cham >= 5) a.manh = JSONArray("[[0,0,1,1]]") }
                 if (NhanDang.loi.isEmpty()) {
                     val luc = chup / 1000.0

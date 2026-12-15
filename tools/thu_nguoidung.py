@@ -321,4 +321,7 @@ kt("N29e (đo điện thoại ảo 15/12: cắt 2 mảnh mất 2–5 giây/lần
 kt("N29f: bấm thông báo của dự án nào mở đúng dự án đó, kể cả khi đang mở màn Cảnh báo của dự án khác", 'setAction("canhbao.$ma")' in open(os.path.join(_kdir, "ThongBaoAI.kt"), encoding="utf-8").read())
 kt("N29d: ngắt máy khỏi server thì nói rõ server vẫn canh tiếp", "Server vẫn canh các cam đang có" in _sv)
 
+kt("N30 (ảnh TT24 15/12: quét tụt còn 3–4 lần/giây): lần quét tới 250 mili giây thì quét tiếp ngay, không nghỉ thêm nửa thời gian", "if (mat <= 250) (nhip - mat).coerceAtLeast(5)" in _gs)
+kt("N31: hai mảnh ảnh quét SONG SONG khi máy đo thấy nhanh hơn; không nhanh hơn thì quét lần lượt", "fun chonCach(" in _nd and "invokeAll" in _nd and "availableProcessors()" in _nd)
+
 print(f"\n✓ đi thử như người dùng: {dat}/{dat} đạt")

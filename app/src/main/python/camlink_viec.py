@@ -159,17 +159,36 @@ def gop(ds, vet=(), luc=0.0):
         x, h = xe2[chon[1]], _hop(xe2[chon[1]])
         u = (min(h[0], pb[0]), min(h[1], pb[1]), max(h[2], pb[2]), max(h[3], pb[3]))
         x.update(x=(u[0] + u[2]) / 2, y=u[3], w=u[2] - u[0], h=u[3] - u[1], do_tin=max(x["do_tin"], p["do_tin"]))
+    goc2 = [_hop(x) for x in xe2]
+    for x, g, h in zip(xe2, goc, goc2):      # chỉ thấy chiếc xe, hụt người lái: vết đang ôm cả hai thì giữ nguyên chiều cao, đừng để hộp co giật
+        if g != h:
+            continue
+        for v in vet:
+            if v.get("ten") in _HAI_BANH:
+                q = A.doan_hop(v, luc)
+                if 2 * x["h"] > q[3] - q[1] > 1.2 * x["h"] and abs(x["x"] - (q[0] + q[2]) / 2) < A.noi(v) * x["w"] and abs(x["y"] - q[3]) < 0.35 * (q[3] - q[1]):
+                    x["h"] = q[3] - q[1]
+                    break
     for p in le:      # chỉ thấy người: nếu đúng chỗ một xe máy đang bám thì đó là người lái, không phải người đi bộ
         for v in vet:
             if v.get("ten") not in _HAI_BANH or p.get("dang", 0) >= _DANG_DUNG or any(_chong(x, p)[0] > 0.3 for x in xe2):
                 continue
-            dt = min(luc - v["thay"], 1.0)
-            vx, vy = v["x"] + v["vx"] * dt, v["y"] + v["vy"] * dt
-            if abs(p["x"] - vx) < 0.6 * v["w"] and abs((p["y"] - p["h"]) - (vy - v["h"])) < 0.4 * v["h"]:
+            q = A.doan_hop(v, luc)
+            vw, vh = q[2] - q[0], min(q[3] - q[1], 1.6 * p["h"])      # chặn theo người đang THẤY: không thì lấy số đoán để đoán tiếp, hộp phình mãi
+            if abs(p["x"] - (q[0] + q[2]) / 2) < A.noi(v) * vw and abs((p["y"] - p["h"]) - q[1]) < 0.4 * vh:
                 # vết đang ôm cả người lẫn xe → đầu người = đỉnh hộp; vết mới thấy mỗi chiếc xe → giữ chân theo đà của vết
-                p.update(doi_tuong="xe", ten=v["ten"], w=v["w"], y=p["y"] - p["h"] + v["h"] if v["h"] > 1.2 * p["h"] else vy, h=v["h"])
+                p.update(doi_tuong="xe", ten=v["ten"], w=vw, y=p["y"] - p["h"] + vh if vh > 1.2 * p["h"] else q[3], h=vh)
+                break
+            if abs(p["x"] - (q[0] + q[2]) / 2) < A.noi(v) * vw and p["y"] - p["h"] < q[1] < p["y"] < q[3] + 0.1 * vh:      # vết mới chỉ là chiếc xe, nay thấy người ngồi gối lên nó
+                p.update(doi_tuong="xe", ten=v["ten"], w=vw, h=q[3] - p["y"] + p["h"], y=q[3])
                 break
     return ra + xe2 + le
+
+
+def _di_deu(cho):
+    """Đi thật thì quãng đường rải ra nhiều bước; một bước nhảy chiếm quá nửa là nhận lộn sang xe đứng cạnh."""
+    tong = math.dist(cho[0][1:], cho[-1][1:])
+    return max((math.dist(a[1:], b[1:]) for a, b in zip(cho, cho[1:])), default=tong) <= 0.55 * tong
 
 
 class _Bam(A.BamVet):
@@ -214,7 +233,7 @@ class CanhViec:
         tho = A.tu_model(bbox, rong, cao, o)
         for d in tho:
             d["dang"] = d["h"] / ((d["w"] * ti) or 1e-9)
-        ds = self.bam.nhan(gop(tho, self.bam.vet, luc), luc)
+        ds = [d for d in self.bam.nhan(gop(tho, self.bam.vet, luc), luc) if not d["ngo"]]
         self._cap_nhat(ds, luc, ti)
         g = A._gio_hien({"luc": luc, "gio": gio})
         cb = []
@@ -243,7 +262,7 @@ class CanhViec:
             if d["cham"] < 0.15:
                 # hướng lao tới = quãng đường THẬT trong 2,5 giây trước đó, phải dài hơn cỡ hộp: hộp co giãn (lúc thấy cả người, lúc chỉ thấy xe) không được tính là "đang chạy"
                 dx, dy = d["x"] - n["cho"][0][1], d["y"] - n["cho"][0][2]
-                if n["khung"] is None and max(t[1] for t in n["toc"]) >= 0.8 and max(abs(dx) / d["w"], abs(dy) / d["h"]) >= 1:
+                if n["khung"] is None and max(t[1] for t in n["toc"]) >= 0.8 and max(abs(dx) / d["w"], abs(dy) / d["h"]) >= 1 and _di_deu(n["cho"]):
                     n["khung"] = (luc, dx, dy)
             else:
                 n["khung"] = None
@@ -255,8 +274,9 @@ class CanhViec:
                 nguoc = (hx * ux + hy * vy) < -0.5 * math.hypot(hx, hy) * math.hypot(ux, vy)
             if nguoc:
                 if not n["nguoc"] or n["nguoc"]["lan"] != d["lan"]:
-                    n["nguoc"] = {"lan": d["lan"], "tu": luc, "x": d["x"], "y": d["y"]}
+                    n["nguoc"] = {"lan": d["lan"], "tu": luc, "x": d["x"], "y": d["y"], "duong": []}
                 n["nguoc"]["cuoi"] = luc
+                n["nguoc"]["duong"].append((luc, d["x"], d["y"]))
             elif n["nguoc"] and luc - n["nguoc"]["cuoi"] > 0.6:
                 n["nguoc"] = None
 
@@ -292,7 +312,7 @@ class CanhViec:
             if d["hut"] or not n or (d["doi_tuong"] == "nguoi" and self._di_chan(d)) or d["doi_tuong"] not in ("xe", "nguoi"):
                 continue
             di = max(abs(d["x"] - n["x"]) / d["w"], abs(d["y"] - n["y"]) / d["h"])
-            if luc - n["tu"] >= v["giay"] and di >= 1 and self._moi(v, d["id"], luc):
+            if luc - n["tu"] >= v["giay"] and di >= 1 and _di_deu(n["duong"]) and self._moi(v, d["id"], luc):
                 ra.append(self._tin(v, luc, [d], ("Xe máy" if d["doi_tuong"] == "nguoi" else d["ten"]) + self._cho(d)))
         return ra
 
@@ -403,9 +423,9 @@ class CanhViec:
                     if giay >= min(5, v["giay"] / 3):
                         muc, nhan = "vang", f"{ten} · {v['ngan']} {int(giay)}/{int(v['giay'])} giây"
                         vang.append((giay / (v["giay"] or 1), nhan))
-            ve.append({"id": d["id"], "ten": ten, "muc": muc, "nhan": nhan, "v": [round(x, 4) for x in d["v"]], "cu": round(luc - d["thay"], 3),
-                       "hien": muc != "xam" or luc - d["thay"] <= 0.7, "hop": [round(x, 4) for x in _hop(d)]})
-            if luc - d["thay"] <= 2:
+            ve.append({"id": d["id"], "ten": ten, "muc": muc, "nhan": nhan, "v": [round(x, 4) for x in d["vc"]], "cu": round(luc - d["thay"], 3),
+                       "hien": muc != "xam" or A.con_hien(d, luc), "hop": [round(x, 4) for x in _hop(d)]})
+            if A.con_hien(d, luc):      # số đếm = số khung đang thấy trên hình
                 dem[ten.lower()] = dem.get(ten.lower(), 0) + 1
         if not canh:
             cau = "Ngoài giờ canh đã chọn"

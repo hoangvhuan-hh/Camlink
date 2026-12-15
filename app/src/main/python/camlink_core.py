@@ -3442,7 +3442,7 @@ def ai_khung_ve(ma, stt, cam, bbox, rong, cao, luc, o=None):
         _AI_DONGCO[k] = cu = (chu_ky, A.DongCo(luat))
     ds = _AI_BAM.setdefault(k, A.BamVet()).nhan(V.gop(A.tu_model(bbox, rong, cao, o), _AI_BAM[k].vet if k in _AI_BAM else (), luc), luc)      # 2.30.0: bỏ hộp trùng giữa hai mảnh, người ngồi xe máy = xe
     cbs = []
-    for cb in cu[1].nhan({"luc": luc, "ds": ds}):      # nhiều người / xe cùng phạm một luật gần như cùng lúc → MỘT tin (ảnh kèm đã thấy đủ)
+    for cb in cu[1].nhan({"luc": luc, "ds": [d for d in ds if not d["ngo"]]}):      # nhiều người / xe cùng phạm một luật gần như cùng lúc → MỘT tin (ảnh kèm đã thấy đủ)
         moc = _AI_VUA_BAO.get(k + (cb["loai"],))
         if moc is None or not 0 <= luc - moc < 10:
             _AI_VUA_BAO[k + (cb["loai"],)] = luc

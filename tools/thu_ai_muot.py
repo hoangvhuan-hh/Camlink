@@ -70,6 +70,45 @@ o = subprocess.run(["java", "-cp", tam, "ThuTruot"], input="N 1000 1 1 1000 0.1 
 kt(f"M7: mất dấu thì khung chỉ đoán tiếp tối đa 0,7 giây rồi đứng; hết trong danh sách thì bỏ — {o[:4]}", abs(float(o[1].split()[0]) - .31) < .01 and o[2] == o[1] and o[3] == "-")
 o = subprocess.run(["java", "-cp", tam, "ThuTruot"], input="N 1120 1 1 1000 0.1 0.1 0.2 0.2 0.3 0\nT 1 1500\nT 1 2300\nT 2 2300", capture_output=True, text=True).stdout.split("\n")
 kt(f"M7b: biết khung đã bao lâu chưa thấy lại (tính từ lúc CHỤP) để tắt khung xám cũ khi máy quét chậm — {o[:3]}", o[:3] == ["500", "1300", str(2**63 - 1)])
+
+# ---- M9–M12 (2.30.1): ảnh TT24 19:00 ngày 15/12 — xe LAO VỀ PHÍA CAM (to dần, nhanh dần), model lúc thấy cả người lẫn xe, lúc chỉ thấy một. Đi đúng đường app: gop → BamVet → TruotKhung.
+import camlink_viec as V
+def canh(goc, u):      # u 0..1 → x, chân, rộng, cao
+    if goc == "ngang": return .05 + .9 * u, .6, .08, .2
+    k = (1 / (4 - 3 * u) - .25) / .75; return .42 + .1 * k, .15 + .95 * k, .04 + .10 * k, .12 + .36 * k
+def ca_that(goc, T, nhip, tre, hat, lan_lon=True):
+    """→ (độ trùng hộp với xe, tỉ lệ thời gian khung ôm đúng xe, số khung thừa, số mã một xe)"""
+    r = random.Random(hat); b = V._Bam(); lenh = []; su = []; ids = set(); t = 0.0; j = lambda: r.uniform(-.04, .04)
+    while t < T:
+        x, y, w, h = canh(goc, t / T); ds = []
+        o = lambda lop, x, y, w, h: {"lop": lop, "do_tin": .7, "x1": (x - w / 2 + j() * w) * 960, "x2": (x + w / 2 + j() * w) * 960, "y1": (y - h + j() * h) * 540, "y2": (y + j() * h) * 540}
+        if r.random() > .25: ds.append(o("person", x, y - .25 * h, w * .75, h * .75))
+        if r.random() > (.35 if lan_lon else 1): ds.append(o("motorcycle", x, y, w, h * .6))
+        tho = A.tu_model(ds, 960, 540)
+        for d in tho: d["dang"] = 1.4      # dáng ngồi xe
+        k = b.nhan(V.gop(tho, b.vet, t), t); ids |= {d["id"] for d in k}; su.append((t + tre, 0, t, k)); t += nhip
+    su += [(i / 60, 1, 0, 0) for i in range(int(T * 60))]; cur = []; xd = []
+    for den, loai, t, k in sorted(su, key=lambda q: (q[0], q[1])):
+        if loai == 0:
+            lenh.append(f"C {round(den * 1000)} {len(k)} " + " ".join(f"{d['id']} {round(d['thay'] * 1000)} {d['x'] - d['w'] / 2:.5f} {d['y'] - d['h']:.5f} {d['x'] + d['w'] / 2:.5f} {d['y']:.5f} " + " ".join(f"{q:.5f}" for q in d["vc"]) for d in k))
+            cur = [(d["id"], d["thay"]) for d in k if A.con_hien(d, t)]
+        else:
+            for i in [i for i, th in cur if den - th <= 1.2]: lenh.append(f"V {i} {round(den * 1000)}"); xd.append(den)
+    ra = subprocess.run(["java", "-cp", tam, "ThuTruot"], input="\n".join(lenh), capture_output=True, text=True).stdout.split("\n"); G = {}
+    for den, s in zip(xd, ra):
+        if s in ("", "-"): continue
+        a = [float(q) for q in s.split()]; x, y, w, h = canh(goc, den / T); q = (x - w / 2, y - h, x + w / 2, y)
+        g = max(0, min(a[2], q[2]) - max(a[0], q[0])) * max(0, min(a[3], q[3]) - max(a[1], q[1])); G.setdefault(den, []).append(g / ((a[2] - a[0]) * (a[3] - a[1]) + w * h - g))
+    n = sum(1 for i in range(int(T * 60)) if i / 60 > .6); G = {k: v for k, v in G.items() if k > .6}
+    return sum(max(v) for v in G.values()) / n, sum(max(v) >= .5 for v in G.values()) / n, sum(len(v) - 1 for v in G.values()) / n, len(ids)
+def do(goc, T, nhip, tre): q = [ca_that(goc, T, nhip, tre, h) for h in range(15)]; return [sum(z) / len(q) for z in zip(*q)]
+BANG = {(g, T, n): do(g, T, *n) for g in ("ngang", "toi") for T in (4, 2.5) for n in ((.1, .1), (.167, .167), (.25, .17))}
+for (g, T, n), m in BANG.items(): print(f"   {'chạy ngang' if g == 'ngang' else 'lao về cam'} · qua khung {T} giây · quét {1 / n[0]:.0f} lần/giây: trùng {m[0]:.0%} · ôm đúng xe {m[1]:.0%} thời gian · khung thừa {m[2]:.2f} · {m[3]:.1f} mã/xe")
+kt("M9: từ 6 lần quét/giây, khung ôm đúng xe ≥ 90% thời gian, kể cả xe lao về phía cam qua khung 2,5 giây", all(m[1] >= .9 for (g, T, n), m in BANG.items() if n[0] < .2))
+# Giới hạn thật: 4 lần/giây mà xe lao qua khung trong 2,5 giây thì hụt một nhịp là xe đã đi hơn một thân xe, đoán không nổi (~62%) → app phải giữ ≥ 6 lần/giây (N30, N31)
+kt("M10: quét chậm 4 lần/giây: xe qua khung trong 4 giây vẫn ôm đúng ≥ 90%; xe rất nhanh thì ít nhất hơn bản 2.30.0 (48%)", all(m[1] >= (.9 if T == 4 else .6) for (g, T, n), m in BANG.items() if n[0] == .25))
+kt("M11: không còn khung ma chạy phía sau — trung bình ≤ 0,08 khung thừa mỗi lúc", all(m[2] <= .08 for m in BANG.values()))
+kt("M12: lúc thấy người lúc thấy xe vẫn là MỘT đối tượng — ≤ 1,4 mã/xe", all(m[3] <= 1.4 for m in BANG.values()))
 shutil.rmtree(tam, True)
 
 # ---- M8: khung xám không chớp tắt khi model hụt một nhịp
