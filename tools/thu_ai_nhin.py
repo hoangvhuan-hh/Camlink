@@ -74,6 +74,13 @@ c = moi(); bao = []
 for i in range(60): bao += [(i, x["loai"]) for x in khung(c, [hop(0.6 + 0.25 * abs((i % 20) / 10 - 1), 0.8, 0.05, 0.25, "person")], i)["canh_bao"]]
 kt(f"T5: một người đi đi lại lại trong vùng → vẫn là MỘT người, báo lảng vảng 1 lần ở ~30 giây — {bao}", len(bao) == 1 and bao[0][1] == "lang_vang" and 29 <= bao[0][0] <= 33)
 
+def bao_tin(tin, lop="person", co=(0.05, 0.25)):
+    c = moi(); b = []
+    for i in range(45): b += [x["loai"] for x in khung(c, [hop(0.75, 0.8, *co, lop, tin)], i)["canh_bao"]]
+    return b
+kt(f"T6: người đứng lì, model chỉ chắc 52% nhưng thấy ĐỀU (điện thoại ảo 15/12: có khung mà không bao giờ báo) → vẫn báo — {bao_tin(0.52)}", bao_tin(0.52) == ["lang_vang"])
+kt(f"T7: model chỉ ngờ ngợ 42% (dễ là vật giống người) → không báo — {bao_tin(0.42)}", bao_tin(0.42) == [])
+
 # ---- V: dữ liệu vẽ
 c = moi(); k = khung(c, [], 0)
 kt(f"V1: chưa có ai vẫn trả vùng đã vẽ + màu xanh + câu nói đúng thực tế — {k['cau']}", k["vung"] == VUNG and k["muc"] == "xanh" and "Chưa thấy" in k["cau"])

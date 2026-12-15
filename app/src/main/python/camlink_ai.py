@@ -123,6 +123,7 @@ class BamVet:
     CHO_HUT = 6.0
     TY_LE = 0.5
     NEO = 0.35
+    TIN_DEU = 0.5      # độ tin trung bình đủ để công nhận một đối tượng thấy đều (một khung lẻ vẫn cần 0,6 theo luật)
 
     def __init__(self):
         self.vet = []
@@ -165,7 +166,10 @@ class BamVet:
             dt = max(luc - v["thay"], 0.1)
             v["vx"], v["vy"] = 0.5 * v["vx"] + 0.5 * (d["x"] - v["x"]) / dt, 0.5 * v["vy"] + 0.5 * (d["y"] - v["y"]) / dt
             v.update({k: d[k] for k in ("x", "y", "w", "h")})
+            v["tb_tin"] = 0.8 * v["tb_tin"] + 0.2 * d["do_tin"]
             v["do_tin"] = max(v["do_tin"], d["do_tin"])
+            if v["n_thay"] >= 4 and v["tb_tin"] >= self.TIN_DEU:      # thấy đều nhiều khung thì chắc hơn một khung lẻ
+                v["do_tin"] = max(v["do_tin"], 0.6)
             v["thay"] = luc
             v["n_thay"] += 1
             if yen:
@@ -181,7 +185,7 @@ class BamVet:
         for j, d in enumerate(ds):
             if j not in co_d:
                 v = dict(d)
-                v.update(vx=0.0, vy=0.0)
+                v.update(vx=0.0, vy=0.0, tb_tin=d["do_tin"])
                 v.update(neo=(d["x"], d["y"]), dung_tu=luc, yen_cuoi=luc, n_neo=1, n_yen=1)
                 self._moi_ma(v, luc)
                 v["thay"] = luc

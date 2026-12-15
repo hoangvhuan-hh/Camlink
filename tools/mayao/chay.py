@@ -34,11 +34,14 @@ sh(f"mkdir -p {F}"); adb("push", g + "/.", F); sh(f"chown -R {uid}:{uid} {F}; re
 print(sh(f"am start -n {PK}/.GiamSatActivity --es file {F}/kq.json --es ma {ma}")); time.sleep(25)
 im = chup("1_luoi"); W, H = im.size
 cham(W // 2, int(H * .3)); t0 = time.time()
-for moc in (12, 25, 45, 100, 150):
+for moc in (12, 45, 100, 150, 200):
     time.sleep(max(0, moc - (time.time() - t0))); im = chup(f"2_diem_{moc}s")
 n = tim_nut(im, [(29, 122, 70), (245, 185, 66)]); print("nút AI:", n)
 if n: cham(*n); time.sleep(6); chup("3_caidat"); sh("input swipe 500 1800 500 700 400"); time.sleep(2); chup("3_caidat_cuon"); sh("input keyevent 4"); time.sleep(5); chup("4_quay_lai")
 sh(f"am start -n {PK}/.CanhBaoActivity --es ma {ma}"); time.sleep(4); chup("5_canhbao")
+adb("pull", f"{F}/canhbao_ai", "/tmp/cb")
+for f in os.listdir("/tmp/cb") if os.path.isdir("/tmp/cb") else []:
+    if f.endswith(".jpg"): os.replace(f"/tmp/cb/{f}", f"{KQ}/anh_{f}")
 log = sh(f"cat {F}/canhbao_ai/{ma}.json"); open(f"{KQ}/canhbao.json", "w").write(log)
 open(f"{KQ}/logcat.txt", "w").write(sh("logcat -d -v time *:W")[-200000:]); open(f"{KQ}/loi_cuoi.txt", "w").write(sh(f"cat {F}/loi_cuoi.txt"))
 ds = json.loads(log) if log.strip().startswith("[") else []
