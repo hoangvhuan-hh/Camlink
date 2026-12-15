@@ -68,6 +68,8 @@ kt("M6: không nhảy bước — giữa 2 khung màn hình liền nhau khung đ
 # ---- M7: xe đi mất / model hụt lâu thì khung không chạy tiếp mãi một mình
 o = subprocess.run(["java", "-cp", tam, "ThuTruot"], input="N 1000 1 1 1000 0.1 0.1 0.2 0.2 0.3 0\nV 1 1300\nV 1 1700\nV 1 3000\nN 3100 0\nV 1 3101", capture_output=True, text=True).stdout.split("\n")
 kt(f"M7: mất dấu thì khung chỉ đoán tiếp tối đa 0,7 giây rồi đứng; hết trong danh sách thì bỏ — {o[:4]}", abs(float(o[1].split()[0]) - .31) < .01 and o[2] == o[1] and o[3] == "-")
+o = subprocess.run(["java", "-cp", tam, "ThuTruot"], input="N 1120 1 1 1000 0.1 0.1 0.2 0.2 0.3 0\nT 1 1500\nT 1 2300\nT 2 2300", capture_output=True, text=True).stdout.split("\n")
+kt(f"M7b: biết khung đã bao lâu chưa thấy lại (tính từ lúc CHỤP) để tắt khung xám cũ khi máy quét chậm — {o[:3]}", o[:3] == ["500", "1300", str(2**63 - 1)])
 shutil.rmtree(tam, True)
 
 # ---- M8: khung xám không chớp tắt khi model hụt một nhịp

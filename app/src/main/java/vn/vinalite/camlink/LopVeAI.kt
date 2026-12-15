@@ -46,17 +46,18 @@ class LopVeAI(ctx: Context, private val oHinh: () -> RectF?) : View(ctx) {
         val o = oHinh() ?: return
         val d = k ?: return
         val nay = System.currentTimeMillis(); val con = nay - luc < CU_QUA_MS
-        ve(c, o, d, resources.displayMetrics.density, con) { id -> truot.hop(id, nay) }
+        ve(c, o, d, resources.displayMetrics.density, con, { id -> truot.tuoi(id, nay) <= XAM_CU_MS }) { id -> truot.hop(id, nay) }
         if (con && (d.optJSONArray("ds")?.length() ?: 0) > 0) postInvalidateOnAnimation()      // còn đối tượng thì vẽ tiếp theo nhịp màn hình
     }
 
     companion object {
+        const val XAM_CU_MS = 1200L      // khung xám (không có gì phải đếm) quá chừng này chưa quét lại thì tắt
         const val CU_QUA_MS = 3000L      // hình quét cũ hơn mức này thì bỏ khung đối tượng, chỉ giữ viền vùng
 
         private fun mau(muc: String) = Color.parseColor(when (muc) { "do" -> "#E24B4A"; "vang" -> "#F5B942"; "xanh" -> "#36D399"; else -> "#C4CCD3" })
 
         /** Vẽ một khung; dùng chung cho lớp trên video và ảnh lưu kèm cảnh báo. */
-        fun ve(c: Canvas, o: RectF, d: JSONObject, dp: Float, coDoiTuong: Boolean, hopLuc: ((Int) -> FloatArray?)? = null) {
+        fun ve(c: Canvas, o: RectF, d: JSONObject, dp: Float, coDoiTuong: Boolean, conMoi: ((Int) -> Boolean)? = null, hopLuc: ((Int) -> FloatArray?)? = null) {
             fun x(v: Double) = o.left + v.toFloat() * o.width()
             fun y(v: Double) = o.top + v.toFloat() * o.height()
             val net = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
@@ -102,7 +103,7 @@ class LopVeAI(ctx: Context, private val oHinh: () -> RectF?) : View(ctx) {
             if (coDoiTuong && ds != null) for (luot in 0..1) for (i in 0 until ds.length()) {
                 val t = ds.getJSONObject(i); val muc = t.optString("muc")
                 if ((muc == "xam") != (luot == 1)) continue
-                if (!t.optBoolean("hien", true)) continue
+                if (!t.optBoolean("hien", true) || muc == "xam" && conMoi?.invoke(t.optInt("id")) == false) continue
                 val hj = t.getJSONArray("hop")
                 val h = hopLuc?.invoke(t.optInt("id")) ?: FloatArray(4) { q -> hj.getDouble(q).toFloat() }
                 val mt = mau(muc)

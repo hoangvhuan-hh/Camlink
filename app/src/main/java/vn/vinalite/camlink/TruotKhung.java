@@ -55,6 +55,9 @@ public class TruotKhung {
         while (i.hasNext()) if (!con.contains(i.next())) i.remove();
     }
 
+    /** Bao nhiêu mili giây rồi chưa thấy lại đối tượng (tính từ lúc chụp khung cuối có nó). */
+    public long tuoi(int id, long luc) { Vet v = vet.get(id); return v == null ? Long.MAX_VALUE : luc - v.chup; }
+
     /** Hộp cần vẽ lúc này [trái, trên, phải, dưới]; null = không có. */
     public float[] hop(int id, long luc) { Vet v = vet.get(id); return v == null ? null : v.hien(luc); }
 }
