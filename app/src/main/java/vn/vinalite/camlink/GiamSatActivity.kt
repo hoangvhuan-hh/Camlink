@@ -101,6 +101,7 @@ class GiamSatActivity : Activity() {
         val nhip = java.util.ArrayDeque<Long>()      // mốc các khung gần đây, để đo số lần quét/giây thật
         var oQuet = floatArrayOf(0f, 0f, 1f, 1f); var oJson = ""      // ô quét = vùng cần canh + lề; không vẽ vùng = cả khung hình
         var bmp: android.graphics.Bitmap? = null      // dùng lại một ảnh cho mọi lần quét
+        var manh: JSONArray? = null; var manhCo = 0      // các mảnh đưa vào model, tính lại khi cỡ hình đổi
         var nhin = false
         var chuLuc = 0L                           // lần cuối đổi dòng chữ (2 lần/giây là đủ đọc)
     }
@@ -145,8 +146,8 @@ class GiamSatActivity : Activity() {
         val a = aiCam[aiIdx % aiCam.size]; aiIdx++
         if (dangMo != a.stt) return
         val chup = System.currentTimeMillis()      // giờ CHỤP: lớp vẽ dựa vào đây để bù phần xe đã đi trong lúc quét
-        // lấy hình đủ nét để ô quét còn ≥ ~400 điểm ngang (model nhận ảnh 320×320)
-        val bmp = boPhat.khungHinh(a.khung, (420 / (a.oQuet[2] - a.oQuet[0])).toInt().coerceIn(640, 1280), a.bmp) ?: return
+        // lấy hình đủ nét để ô quét còn ≥ ~700 điểm ngang (2 mảnh × 384)
+        val bmp = boPhat.khungHinh(a.khung, (700 / (a.oQuet[2] - a.oQuet[0])).toInt().coerceIn(640, 1280), a.bmp) ?: return
         a.bmp = bmp
         aiBan = true
         aiLuong.execute {
@@ -155,7 +156,9 @@ class GiamSatActivity : Activity() {
                 val cat = a.oJson.isNotEmpty()
                 val cx = (a.oQuet[0] * bmp.width).toInt(); val cy = (a.oQuet[1] * bmp.height).toInt()
                 val anhQuet = if (cat) android.graphics.Bitmap.createBitmap(bmp, cx, cy, ((a.oQuet[2] - a.oQuet[0]) * bmp.width).toInt().coerceIn(1, bmp.width - cx), ((a.oQuet[3] - a.oQuet[1]) * bmp.height).toInt().coerceIn(1, bmp.height - cy)) else bmp
-                val bbox = NhanDang.nhan(this, anhQuet)
+                if (a.manh == null || a.manhCo != bmp.width * 10000 + bmp.height) {
+                    a.manh = JSONArray(core().callAttr("ai_manh_json", bmp.width, bmp.height, a.oJson).toString()); a.manhCo = bmp.width * 10000 + bmp.height }
+                val bbox = NhanDang.nhanManh(this, anhQuet, a.manh!!)
                 val quet = System.currentTimeMillis() - chup
                 if (NhanDang.loi.isEmpty()) {
                     val luc = chup / 1000.0

@@ -219,8 +219,14 @@ class BoPhat(private val act: Activity) {
     fun khungHinh(khung: FrameLayout, rong: Int = 640, dungLai: Bitmap? = null): Bitmap? {
         val t = timHinh(khung) ?: return null
         if (!t.isAvailable || t.width <= 0 || t.height <= 0 || !dangPhat(khung)) return null
-        val cao = (rong.toLong() * t.height / t.width).toInt().coerceAtLeast(2)
-        val b = try { if (dungLai != null && dungLai.width == rong && dungLai.height == cao) t.getBitmap(dungLai) else t.getBitmap(rong, cao) } catch (_: Throwable) { null } ?: return null
+        // 2.30.0: khung phát thừa dải đen hai bên → cắt đúng ô hình, để model không phí chỗ nhìn dải đen và vùng vẽ không lấn ra ngoài hình
+        doCoHinh(khung)
+        val o = oAnh(khung, t.width.toFloat(), t.height.toFloat())
+        val ti = rong / (o[2] - o[0]).coerceAtLeast(1f)
+        val w = (t.width * ti).toInt().coerceAtLeast(2); val h = (t.height * ti).toInt().coerceAtLeast(2)
+        val ca = try { if (dungLai != null && dungLai.width == w && dungLai.height == h) t.getBitmap(dungLai) else t.getBitmap(w, h) } catch (_: Throwable) { null } ?: return null
+        val l = (o[0] * ti).toInt().coerceIn(0, w - 2); val tr = (o[1] * ti).toInt().coerceIn(0, h - 2)
+        val b = if (o[0] < 1f && o[1] < 1f) ca else Bitmap.createBitmap(ca, l, tr, rong.coerceAtMost(w - l), ((o[3] - o[1]) * ti).toInt().coerceIn(2, h - tr))
         for (i in 1..8) for (j in 1..8) {
             val p = b.getPixel(b.width * i / 9, b.height * j / 9)
             if (Color.red(p) + Color.green(p) + Color.blue(p) > 24) return b
@@ -235,7 +241,26 @@ class BoPhat(private val act: Activity) {
         val a = IntArray(2); val b = IntArray(2)
         t.getLocationInWindow(a); khung.getLocationInWindow(b)
         val l = (a[0] - b[0]).toFloat(); val tr = (a[1] - b[1]).toFloat()
-        return RectF(l, tr, l + t.width, tr + t.height)
+        val o = oAnh(khung, t.width.toFloat(), t.height.toFloat())
+        return RectF(l + o[0], tr + o[1], l + o[2], tr + o[3])
+    }
+
+    private val coVideo = HashMap<String, IntArray>()      // url → [rộng, cao, sar tử, sar mẫu]
+    private val doCoLuc = HashMap<String, Long>()
+
+    /** Hỏi libVLC cỡ video thật, 2 giây một lần (đổi luồng phụ ↔ HD thì cỡ đổi theo). */
+    private fun doCoHinh(khung: FrameLayout) {
+        val url = oKhung[khung] ?: return
+        val now = System.currentTimeMillis()
+        if (now - (doCoLuc[url] ?: 0L) < 2000) return
+        doCoLuc[url] = now
+        try { dang[url]?.currentVideoTrack?.let { if (it.width > 0 && it.height > 0) coVideo[url] = intArrayOf(it.width, it.height, it.sarNum, it.sarDen) } }
+        catch (e: Throwable) { android.util.Log.w("CamAI", "chưa đọc được cỡ video: ${e.message}") }
+    }
+
+    private fun oAnh(khung: FrameLayout, kr: Float, kc: Float): FloatArray {
+        val v = oKhung[khung]?.let { coVideo[it] } ?: intArrayOf(0, 0, 1, 1)
+        return OAnh.tinh(v[0], v[1], v[2], v[3], kr, kc)
     }
 
     fun tamDung() { tamNghi = System.currentTimeMillis(); dang.values.forEach { try { it.pause() } catch (_: Exception) {} } }

@@ -55,7 +55,7 @@ jobs:
         run: |
           mkdir -p app/src/main/assets
           curl -sSL -o app/src/main/assets/camlink_nhandang.tflite \
-            "https://storage.googleapis.com/download.tensorflow.org/models/tflite/task_library/object_detection/android/lite-model_efficientdet_lite0_detection_metadata_1.tflite"
+            "https://storage.googleapis.com/download.tensorflow.org/models/tflite/task_library/object_detection/android/lite-model_efficientdet_lite1_detection_metadata_1.tflite"
           sz=$(stat -c%s app/src/main/assets/camlink_nhandang.tflite 2>/dev/null || echo 0)
           echo "model: $sz bytes"
           [ "$sz" -gt 1000000 ] || { echo "Model tải hỏng ($sz bytes)"; exit 1; }

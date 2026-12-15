@@ -42,6 +42,21 @@ kt(f"G3: người ĐỨNG cạnh xe máy đang dựng → người vẫn là ng�
 ds = V.gop(A.tu_model(oto(.5, .5) + [b("truck", .502, .5, .128, .125, .5)] + [b("car", .48, .5, .07, .115, .45)], W, H))
 kt(f"G4: hai mảnh ảnh cùng thấy một xe / xe bị cắt đôi → còn một — {[d['ten'] for d in ds]}", [d["ten"] for d in ds] == ["Ô tô"])
 
+# ---- M: mắt — bỏ dải đen, cắt mảnh
+kt(f"M1: khung 16:9 → quét 2 mảnh chồng nhau, phủ kín — {(m := V.manh(1280, 720))}", len(m) == 2 and m[0][0] == 0 and abs(m[1][0] + m[1][2] - 1) < 1e-6 and m[0][0] + m[0][2] > m[1][0] and all(q[3] == 1 for q in m))
+kt(f"M2: luồng phụ 704×576 (hình 16:9 bị bóp) → vẫn 2 mảnh; ô vùng canh gần vuông → 1 mảnh — {V.manh(704, 576)}", len(V.manh(704, 576)) == 2 and V.manh(1280, 720, [0.2, 0.1, 0.6, 0.8]) == [[0, 0, 1, 1]])
+kt("M3: ô vùng canh cao hẹp → cắt theo chiều đứng", (lambda m: len(m) == 2 and m[1][1] > 0 and m[0][2] == 1)(V.manh(1280, 720, [0.4, 0, 0.6, 1])))
+nguoi_bop = lambda t: [{"lop": "person", "do_tin": .7, "x1": 340 + t, "x2": 340 + 23 + t, "y1": 300, "y2": 375}]      # 704×576: trải lại đúng tỉ lệ thì dáng = 75/(23×1,455) = 2,2
+dc = V.CanhViec(V.tao("duong", [{"loai": "di_bo"}], LAN)); dc.khung(nguoi_bop(0), 704, 576, T0)
+kt("M4: hình bị bóp ngang thì trả về đúng tỉ lệ trước khi xét dáng người", 2.1 < list(dc.nho.values())[0]["dang"] < 2.4)
+import shutil, subprocess
+if shutil.which("javac"):
+    d = tempfile.mkdtemp(); goc = os.path.dirname(os.path.abspath(__file__))
+    open(os.path.join(d, "T.java"), "w").write("import vn.vinalite.camlink.OAnh; public class T { public static void main(String[] a) { for (float[] q : new float[][]{{704,576,1,1,998,412},{1920,1080,1,1,998,412},{0,0,1,1,998,412},{704,576,16,11,998,412},{1920,1080,1,1,400,900}}) { float[] o = OAnh.tinh((int)q[0],(int)q[1],(int)q[2],(int)q[3],q[4],q[5]); System.out.println(o[0]+\" \"+o[1]+\" \"+o[2]+\" \"+o[3]); } } }")
+    subprocess.run(["javac", "-encoding", "UTF-8", "-d", d, os.path.join(goc, "../app/src/main/java/vn/vinalite/camlink/OAnh.java"), os.path.join(d, "T.java")], check=True)
+    o = [[float(x) for x in l.split()] for l in subprocess.run(["java", "-cp", d, "T"], capture_output=True, text=True).stdout.splitlines()]
+    kt(f"M5: ô hình thật trong khung phát, đối chiếu ảnh 16:16 ngày 15/12 (cam 1 rộng 504, cam 2 rộng 734) — {[round(q[2] - q[0]) for q in o]}", abs(o[0][2] - o[0][0] - 504) < 3 and abs(o[1][2] - o[1][0] - 734) < 3 and o[2] == [0, 0, 998, 412] and abs(o[3][2] - o[3][0] - 732) < 4 and o[4][0] == 0 and abs(o[4][3] - o[4][1] - 225) < 1)
+
 # ---- N: ngược chiều
 kt(f"N1: xe máy đi sang phải ở làn 1 (làn sang trái) → báo 1 lần, trong 4 giây — {(x := chay(moi('nguoc_chieu'), lambda t: xemay(.05 + .1 * t, .5), 9))}", len(x) == 1 and x[0][1] == "nguoc_chieu" and x[0][0] <= 4 and "Xe máy" in x[0][2] and "làn 1" in x[0][2])
 kt(f"N2: cùng xe đó đi đúng làn 2 → không báo — {(x := chay(moi('nguoc_chieu'), lambda t: xemay(.05 + .1 * t, .8), 9))}", x == [])

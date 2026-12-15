@@ -22,7 +22,7 @@ jobs:
       - name: Model
         run: |
           mkdir -p app/src/main/assets
-          curl -sSL -o app/src/main/assets/camlink_nhandang.tflite "https://storage.googleapis.com/download.tensorflow.org/models/tflite/task_library/object_detection/android/lite-model_efficientdet_lite0_detection_metadata_1.tflite"
+          curl -sSL -o app/src/main/assets/camlink_nhandang.tflite "https://storage.googleapis.com/download.tensorflow.org/models/tflite/task_library/object_detection/android/lite-model_efficientdet_lite1_detection_metadata_1.tflite"
           [ "$(stat -c%s app/src/main/assets/camlink_nhandang.tflite)" -gt 1000000 ]
       - name: Build x86_64
         run: |

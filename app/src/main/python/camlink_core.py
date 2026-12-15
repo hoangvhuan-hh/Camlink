@@ -3427,6 +3427,7 @@ def _ai_luat_nhanh(ma, stt, cam):
 def ai_khung_ve(ma, stt, cam, bbox, rong, cao, luc, o=None):
     """2.29.0 — một khung từ model → bám từng đối tượng → động cơ luật → cảnh báo + dữ liệu để vẽ lên video."""
     import camlink_ai as A
+    import camlink_viec as V
     k = (str(ma), str(stt), int(cam))
     luat = _ai_luat_nhanh(ma, stt, cam)
     if not luat:
@@ -3439,7 +3440,7 @@ def ai_khung_ve(ma, stt, cam, bbox, rong, cao, luc, o=None):
     cu = _AI_DONGCO.get(k)
     if not cu or cu[0] != chu_ky:
         _AI_DONGCO[k] = cu = (chu_ky, A.DongCo(luat))
-    ds = _AI_BAM.setdefault(k, A.BamVet()).nhan(A.tu_model(bbox, rong, cao, o), luc)
+    ds = _AI_BAM.setdefault(k, A.BamVet()).nhan(V.gop(A.tu_model(bbox, rong, cao, o), _AI_BAM[k].vet if k in _AI_BAM else (), luc), luc)      # 2.30.0: bỏ hộp trùng giữa hai mảnh, người ngồi xe máy = xe
     cbs = []
     for cb in cu[1].nhan({"luc": luc, "ds": ds}):      # nhiều người / xe cùng phạm một luật gần như cùng lúc → MỘT tin (ảnh kèm đã thấy đủ)
         moc = _AI_VUA_BAO.get(k + (cb["loai"],))
@@ -3471,6 +3472,11 @@ def ai_khung_ve_json(ma, stt, cam, bbox_json, rong, cao, luc, o_json=""):
     """rong, cao = cỡ ảnh đưa vào model; o_json = ô đã cắt (ai_o_quet_json), rỗng = cả khung."""
     return json.dumps(ai_khung_ve(ma, stt, cam, json.loads(bbox_json) if bbox_json else [], float(rong), float(cao), float(luc),
                                   json.loads(o_json) if o_json else None), ensure_ascii=False)
+
+
+def ai_manh_json(rong, cao, o_json=""):
+    import camlink_viec as V
+    return json.dumps(V.manh(float(rong), float(cao), json.loads(o_json) if o_json else None))
 
 
 def ai_o_quet_json(ma, stt, cam):

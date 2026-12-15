@@ -87,6 +87,24 @@ def o_quet(ch):
     return A.o_quet({"luat": [], "chon": {"vung": [p for d in da_giac for p in d]}}) if da_giac else [0, 0, 1, 1]
 
 
+def ti_that(rong, cao):
+    """Rộng / cao thật của cảnh. Luồng phụ 704×576, 352×288 của cam an ninh là hình 16:9 bị bóp ngang."""
+    a = rong / (cao or 1)
+    return 16 / 9 if 1.2 <= a <= 1.25 else a
+
+
+def manh(rong, cao, o=None):
+    """Các mảnh [x, y, rộng, cao] (phần của ô quét) đưa vào model. Model thu mọi ảnh về ô vuông nhỏ: ô quét dài thì cắt đôi, chồng 20% để xe nằm giữa không bị xẻ."""
+    o = o or [0, 0, 1, 1]
+    r = ti_that(rong, cao) * (o[2] - o[0]) / ((o[3] - o[1]) or 1)
+    n = 0.5556
+    if r >= 1.25:
+        return [[0, 0, n, 1], [1 - n, 0, n, 1]]
+    if r <= 0.8:
+        return [[0, 0, 1, n], [0, 1 - n, 1, n]]
+    return [[0, 0, 1, 1]]
+
+
 def _huong(lan):
     h = lan.get("huong")
     return h if h and len(h) == 2 and math.dist(h[0], h[1]) > 0.01 else None
@@ -192,7 +210,7 @@ class CanhViec:
     # ---- một khung ----
     def khung(self, bbox, rong, cao, luc, o=None, gio=None):
         o = o or [0, 0, 1, 1]
-        ti = (rong / ((o[2] - o[0]) or 1)) / ((cao / ((o[3] - o[1]) or 1)) or 1)      # rộng / cao của khung hình đầy đủ
+        ti = ti_that(rong / ((o[2] - o[0]) or 1), cao / ((o[3] - o[1]) or 1))
         tho = A.tu_model(bbox, rong, cao, o)
         for d in tho:
             d["dang"] = d["h"] / ((d["w"] * ti) or 1e-9)
