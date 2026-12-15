@@ -133,6 +133,7 @@ class GiamSatActivity : Activity() {
         Thread {
             try {
                 val bbox = NhanDang.nhan(this, bmp)
+                android.util.Log.i("CamAI", "${bmp.width}x${bmp.height} $bbox")
                 if (NhanDang.loi.isEmpty()) {
                     val luc = System.currentTimeMillis() / 1000.0
                     val k = JSONObject(core().callAttr("ai_khung_ve_json", ma, a.stt, a.so, bbox, bmp.width, bmp.height, luc).toString())

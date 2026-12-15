@@ -42,6 +42,7 @@ sh(f"am start -n {PK}/.CanhBaoActivity --es ma {ma}"); time.sleep(4); chup("5_ca
 adb("pull", f"{F}/canhbao_ai", "/tmp/cb")
 for f in os.listdir("/tmp/cb") if os.path.isdir("/tmp/cb") else []:
     if f.endswith(".jpg"): os.replace(f"/tmp/cb/{f}", f"{KQ}/anh_{f}")
+open(f"{KQ}/model.txt", "w").write("\n".join(sh("logcat -d -s CamAI:I").splitlines()[-40:]))
 log = sh(f"cat {F}/canhbao_ai/{ma}.json"); open(f"{KQ}/canhbao.json", "w").write(log)
 open(f"{KQ}/logcat.txt", "w").write(sh("logcat -d -v time *:W")[-200000:]); open(f"{KQ}/loi_cuoi.txt", "w").write(sh(f"cat {F}/loi_cuoi.txt"))
 ds = json.loads(log) if log.strip().startswith("[") else []
