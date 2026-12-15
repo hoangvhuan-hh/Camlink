@@ -101,7 +101,7 @@ class GiamSatActivity : Activity() {
         val nhip = java.util.ArrayDeque<Long>()      // mốc các khung gần đây, để đo số lần quét/giây thật
         var oQuet = floatArrayOf(0f, 0f, 1f, 1f); var oJson = ""      // ô quét = vùng cần canh + lề; không vẽ vùng = cả khung hình
         var bmp: android.graphics.Bitmap? = null      // dùng lại một ảnh cho mọi lần quét
-        var manh: JSONArray? = null; var manhCo = 0      // các mảnh đưa vào model, tính lại khi cỡ hình đổi
+        var manh: JSONArray? = null; var manhCo = 0; var cham = 0      // các mảnh đưa vào model, tính lại khi cỡ hình đổi
         var nhin = false
         var chuLuc = 0L                           // lần cuối đổi dòng chữ (2 lần/giây là đủ đọc)
     }
@@ -161,6 +161,8 @@ class GiamSatActivity : Activity() {
                     a.manh = JSONArray(core().callAttr("ai_manh_json", bmp.width, bmp.height, a.oJson).toString()); a.manhCo = bmp.width * 10000 + bmp.height }
                 val bbox = NhanDang.nhanManh(this, anhQuet, a.manh!!)
                 val quet = System.currentTimeMillis() - chup
+                if (a.manh!!.length() > 1) { a.cham = if (quet > 450) a.cham + 1 else 0      // máy không kham nổi 2 mảnh: thà quét dày mà gọn còn hơn khung chạy sau xe
+                    if (a.cham >= 5) a.manh = JSONArray("[[0,0,1,1]]") }
                 if (NhanDang.loi.isEmpty()) {
                     val luc = chup / 1000.0
                     val k = JSONObject(core().callAttr("ai_khung_ve_json", ma, a.stt, a.so, bbox, anhQuet.width, anhQuet.height, luc, a.oJson).toString())
@@ -182,7 +184,7 @@ class GiamSatActivity : Activity() {
                             a.chuLuc = t
                             val giay = (t - a.nhip.peekFirst()!!) / 1000.0
                             val toc = if (a.nhip.size >= 3 && giay > 0) " · quét ${String.format(java.util.Locale.GERMANY, "%.1f", (a.nhip.size - 1) / giay)} lần/giây" else ""
-                            aiTT["${a.stt}:${a.so}"]?.text = k.optString("cau") + toc
+                            aiTT["${a.stt}:${a.so}"]?.text = k.optString("cau") + toc + (if (a.cham >= 5) " · máy yếu nên quét gọn, dễ sót xe nhỏ" else "")
                         }
                     }
                 }
@@ -199,7 +201,7 @@ class GiamSatActivity : Activity() {
     private fun luuAnhCanhBao(a: AiO, bmp: android.graphics.Bitmap, k: JSONObject, luc: Double) {
         try {
             val b = bmp.copy(android.graphics.Bitmap.Config.ARGB_8888, true)
-            LopVeAI.ve(android.graphics.Canvas(b), android.graphics.RectF(0f, 0f, b.width.toFloat(), b.height.toFloat()), k, 1.3f, true)
+            LopVeAI.ve(android.graphics.Canvas(b), android.graphics.RectF(0f, 0f, b.width.toFloat(), b.height.toFloat()), k, b.width / 480f, true)
             val d = File(filesDir, "canhbao_ai"); d.mkdirs()
             val f = File(d, "${ma}_${a.stt}_${a.so}_${(luc * 1000).toLong()}.jpg")
             f.outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, it) }

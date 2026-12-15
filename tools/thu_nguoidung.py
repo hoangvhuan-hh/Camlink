@@ -317,6 +317,8 @@ kt("N28 (LỖI rớt giả — đo 15/12: video chạy mà bộ đếm giờ c�
 kt("N29a: dải đen hai bên không vào model, vùng vẽ không lấn ra dải đen (ảnh 16:16 ngày 15/12)", "OAnh.tinh(" in _bp and "Bitmap.createBitmap(ca" in _bp)
 kt("N29b: màn xem cam vẽ từng làn + mũi tên; đối tượng đúng luật không dán chữ che hình", 'optJSONArray("lan")' in _lv and "muiTen(" in _lv and 'optString("nhan").isEmpty()' in _lv)
 kt("N29c: tắt cam AI mà server chưa trả lời → KHÔNG báo đã tắt", "chưa biết nó còn canh cam này không" in _ai)
+kt("N29e (đo điện thoại ảo 15/12: cắt 2 mảnh mất 2–5 giây/lần): máy yếu thì tự về 1 mảnh và NÓI ra", "a.cham >= 5" in _gs and "máy yếu nên quét gọn" in _gs)
+kt("N29f: bấm thông báo của dự án nào mở đúng dự án đó, kể cả khi đang mở màn Cảnh báo của dự án khác", 'setAction("canhbao.$ma")' in open(os.path.join(_kdir, "ThongBaoAI.kt"), encoding="utf-8").read())
 kt("N29d: ngắt máy khỏi server thì nói rõ server vẫn canh tiếp", "Server vẫn canh các cam đang có" in _sv)
 
 print(f"\n✓ đi thử như người dùng: {dat}/{dat} đạt")

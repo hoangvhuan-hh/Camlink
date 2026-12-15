@@ -35,6 +35,7 @@ print("server:", S.goi(MS, "POST", "/cam", {"cho_phep": True, "cam": [{"ma": "th
 open(os.path.join(g, "ai_server.json"), "w").write(json.dumps({"ma": S.ma_noi("10.0.2.2", 8443, KHOA), "khoa": KHOA, "keo_tu": time.time()}))
 open(os.path.join(g, "kq2.json"), "w").write(json.dumps({"diem": [{"stt": "1", "ten": "Xe chay", "domain": "10.0.2.2", "muc": "xanh", "tong": "ĐẠT",
     "cam": [{"so": 1, "http": 8080, "rtsp": 8554, "muc": "xanh", "nhan": "Đạt", "live": "rtsp://10.0.2.2:8554/cam2"}]}]}))
+subprocess.run("sudo systemctl stop camlink-cam", shell=True)      # server và điện thoại ảo chung 4 nhân: đo điện thoại thì cho server nghỉ
 adb("root"); time.sleep(3); adb("wait-for-device")
 sh("wm size 540x1170; wm density 220")      # màn nhỏ: điện thoại ảo vẽ bằng CPU, màn lớn thì video tự đứng hình
 sh("settings put global hide_error_dialogs 1; settings put secure anr_show_background 0"); time.sleep(30)      # hộp "Launcher isn't responding" của điện thoại ảo che màn hình app
@@ -57,6 +58,7 @@ cham(W // 2, int(H * .3)); time.sleep(20)
 sh("screenrecord --time-limit 14 --bit-rate 12000000 /data/local/tmp/q.mp4"); adb("pull", "/data/local/tmp/q.mp4", f"{KQ}/xe_chay.mp4"); chup("6_xe_chay")
 open(f"{KQ}/model_chay.txt", "w").write("\n".join(sh("logcat -d -s CamAI:I").splitlines()))
 subprocess.run([sys.executable, os.path.join(GOC, "tools/mayao/do_truot.py"), f"{KQ}/xe_chay.mp4", KQ])
+subprocess.run("sudo systemctl start camlink-cam", shell=True); time.sleep(60)      # tự canh tiếp cam cũ, không cần app bật lại
 # cam mất hình THẬT: tạm dừng máy phát luồng (kết nối còn, hình không tới) → app phải báo rớt
 subprocess.run("pkill -STOP -f '[r]tsp://127.0.0.1:8554/cam2'", shell=True); time.sleep(32); chup("8_mat_hinh_that")
 subprocess.run("pkill -CONT -f '[r]tsp://127.0.0.1:8554/cam2'", shell=True)
@@ -65,7 +67,7 @@ sh(f"am start -n {PK}/.CanhBaoActivity --es ma {ma}"); time.sleep(4); chup("5_ca
 adb("pull", f"{F}/canhbao_ai", "/tmp/cb")
 for f in os.listdir("/tmp/cb") if os.path.isdir("/tmp/cb") else []:
     if f.endswith(".jpg"): os.replace(f"/tmp/cb/{f}", f"{KQ}/anh_{f}")
-sh(f"am start -n {PK}/.CanhBaoActivity --es ma thuchay"); time.sleep(12); chup("5_canhbao_server")
+sh(f"am start -n {PK}/.CanhBaoActivity -a canhbao.thuchay --es ma thuchay"); time.sleep(12); chup("5_canhbao_server")
 sh(f"am start -n {PK}/.ServerAiActivity"); time.sleep(8); chup("7_server"); sh("input swipe 60 950 60 250 500"); time.sleep(2); chup("7_server_2")
 sh(f"am start -n {PK}/.CamAiDuAnActivity --es file {F}/kq.json --es ma {ma}"); time.sleep(8); chup("7_ca_du_an")
 sh(f"mv {F}/ai_server.json {F}/x.json; am force-stop {PK}; am start -n {PK}/.ServerAiActivity"); time.sleep(15); chup("7_server_chua_noi")
