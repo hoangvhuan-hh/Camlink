@@ -3423,7 +3423,7 @@ def _ai_luat_nhanh(ma, stt, cam):
     return luat
 
 
-def ai_khung_ve(ma, stt, cam, bbox, rong, cao, luc):
+def ai_khung_ve(ma, stt, cam, bbox, rong, cao, luc, o=None):
     """2.29.0 — một khung từ model → bám từng đối tượng → động cơ luật → cảnh báo + dữ liệu để vẽ lên video."""
     import camlink_ai as A
     k = (str(ma), str(stt), int(cam))
@@ -3436,15 +3436,22 @@ def ai_khung_ve(ma, stt, cam, bbox, rong, cao, luc):
     cu = _AI_DONGCO.get(k)
     if not cu or cu[0] != chu_ky:
         _AI_DONGCO[k] = cu = (chu_ky, A.DongCo(luat))
-    ds = _AI_BAM.setdefault(k, A.BamVet()).nhan(A.tu_model(bbox, rong, cao), luc)
+    ds = _AI_BAM.setdefault(k, A.BamVet()).nhan(A.tu_model(bbox, rong, cao, o), luc)
     cbs = cu[1].nhan({"luc": luc, "ds": ds})
     for cb in cbs:
         ai_ghi_canh_bao(ma, stt, cam, cb)
     return dict(A.mo_ta_khung(luat, cu[1], ds, luc), canh_bao=cbs)
 
 
-def ai_khung_ve_json(ma, stt, cam, bbox_json, rong, cao, luc):
-    return json.dumps(ai_khung_ve(ma, stt, cam, json.loads(bbox_json) if bbox_json else [], float(rong), float(cao), float(luc)), ensure_ascii=False)
+def ai_khung_ve_json(ma, stt, cam, bbox_json, rong, cao, luc, o_json=""):
+    """rong, cao = cỡ ảnh đưa vào model; o_json = ô đã cắt (ai_o_quet_json), rỗng = cả khung."""
+    return json.dumps(ai_khung_ve(ma, stt, cam, json.loads(bbox_json) if bbox_json else [], float(rong), float(cao), float(luc),
+                                  json.loads(o_json) if o_json else None), ensure_ascii=False)
+
+
+def ai_o_quet_json(ma, stt, cam):
+    import camlink_ai as A
+    return json.dumps(A.o_quet(_ai_luat_nhanh(ma, stt, cam)))
 
 
 def ai_doc(ma, stt, cam):

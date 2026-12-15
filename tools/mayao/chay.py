@@ -9,13 +9,13 @@ PK = "vn.vinalite.camlink"; F = f"/data/data/{PK}/files"
 def adb(*a, **k): return subprocess.run(["adb", *a], capture_output=True, **k).stdout
 def sh(c): return adb("shell", c).decode("utf-8", "replace")
 def chup(ten):
-    d = adb("exec-out", "screencap", "-p"); im = Image.open(io.BytesIO(d)).convert("RGB"); im.resize((im.width // 2, im.height // 2)).save(f"{KQ}/{ten}.png"); return im
+    d = adb("exec-out", "screencap", "-p"); im = Image.open(io.BytesIO(d)).convert("RGB"); im.save(f"{KQ}/{ten}.png"); return im
 def tim_nut(im, maus):
     """Tâm nút rộng (≥ 60% màn) trên cùng có màu cho trước."""
     W, H = im.size; px = im.load()
     for y in range(int(H * .1), int(H * .85), 4):
         n = sum(1 for x in range(0, W, 8) if any(max(abs(a - b) for a, b in zip(px[x, y], m)) < 6 for m in maus))
-        if n * 8 > W * .6: return W // 2, y + 40
+        if n * 8 > W * .6: return W // 2, y + H // 60
 def cham(x, y): sh(f"input tap {x} {y}")
 sys.path.insert(0, GOC)
 import camlink_core as K, camlink_ai as A
@@ -30,6 +30,7 @@ K.ai_luu("thuchay", "1", 1, A.tao_luat("duong", None, None, {"doi_tuong": ["nguo
 open(os.path.join(g, "kq2.json"), "w").write(json.dumps({"diem": [{"stt": "1", "ten": "Xe chay", "domain": "10.0.2.2", "muc": "xanh", "tong": "ĐẠT",
     "cam": [{"so": 1, "http": 8080, "rtsp": 8554, "muc": "xanh", "nhan": "Đạt", "live": "rtsp://10.0.2.2:8554/cam2"}]}]}))
 adb("root"); time.sleep(3); adb("wait-for-device")
+sh("wm size 540x1170; wm density 220")      # màn nhỏ: điện thoại ảo vẽ bằng CPU, màn lớn thì video tự đứng hình
 sh("settings put global hide_error_dialogs 1; settings put secure anr_show_background 0"); time.sleep(30)      # hộp "Launcher isn't responding" của điện thoại ảo che màn hình app
 sh("am force-stop com.google.android.apps.nexuslauncher; am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")
 print(adb("install", "-r", "-g", os.path.join(GOC, "app/build/outputs/apk/debug/app-debug.apk")).decode())
@@ -41,7 +42,7 @@ cham(W // 2, int(H * .3)); t0 = time.time()
 for moc in (12, 45, 100, 150, 200):
     time.sleep(max(0, moc - (time.time() - t0))); im = chup(f"2_diem_{moc}s")
 n = tim_nut(im, [(29, 122, 70), (245, 185, 66)]); print("nút AI:", n)
-if n: cham(*n); time.sleep(6); chup("3_caidat"); sh("input swipe 500 1800 500 700 400"); time.sleep(2); chup("3_caidat_cuon"); sh("input keyevent 4"); time.sleep(5); chup("4_quay_lai")
+if n: cham(*n); time.sleep(6); chup("3_caidat"); sh("input swipe 250 900 250 350 400"); time.sleep(2); chup("3_caidat_cuon"); sh("input keyevent 4"); time.sleep(5); chup("4_quay_lai")
 # ---- xe CHẠY: quay màn hình, đo khung trắng so với vạch hồng giữa xe
 sh(f"am force-stop {PK}; logcat -c"); sh(f"am start -n {PK}/.GiamSatActivity --es file {F}/kq2.json --es ma thuchay"); time.sleep(20)
 cham(W // 2, int(H * .3)); time.sleep(20)

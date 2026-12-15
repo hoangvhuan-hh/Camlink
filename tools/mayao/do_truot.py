@@ -3,7 +3,6 @@ import subprocess, sys
 import numpy as np
 from PIL import Image
 phim, kq = sys.argv[1:3]
-W, H = 1080, 2340
 p = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "stream=width,height", "-of", "csv=p=0", phim], capture_output=True, text=True).stdout.strip().split(",")
 W, H = int(p[0]), int(p[1])
 d = subprocess.run(["ffmpeg", "-v", "error", "-i", phim, "-vf", "fps=30", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
@@ -17,10 +16,10 @@ for i, f in enumerate(k):
     # cạnh đứng của khung: cột có đoạn xám LIỀN dài nhất
     dai = np.zeros(W, int); chay = np.zeros(W, int)
     for r in xam: chay = (chay + 1) * r; dai = np.maximum(dai, chay)
-    c = np.where(dai > 70)[0]; x = None if ch.max() < 25 else float((np.arange(W) * ch).sum() / ch.sum())
-    ket.append((i / 30, x, (c.min() + c.max()) / 2 if len(c) and c.max() - c.min() > 80 else None, c.max() - c.min() if len(c) else 0))
+    c = np.where(dai > W * .065)[0]; x = None if ch.max() < W * .023 else float((np.arange(W) * ch).sum() / ch.sum())
+    ket.append((i / 30, x, (c.min() + c.max()) / 2 if len(c) and c.max() - c.min() > W * .075 else None, c.max() - c.min() if len(c) else 0))
 co = [r for r in ket if r[1] is not None and r[2] is not None and W * .25 < r[1] < W * .75]
-for t in np.linspace(0, len(co) - 1, 6).astype(int) if len(co) > 6 else []: anh.append(Image.fromarray(k[int(round(co[t][0] * 30))][tren - 60:duoi + 120]).resize((W // 2, (duoi - tren + 180) // 2)))
+for t in np.linspace(0, len(co) - 1, 6).astype(int) if len(co) > 6 else []: anh.append(Image.fromarray(k[int(round(co[t][0] * 30))][tren - 30:duoi + 60]))
 if anh:
     o = Image.new("RGB", (anh[0].width * 3, anh[0].height * 2))
     for i, a in enumerate(anh): o.paste(a, ((i % 3) * a.width, (i // 3) * a.height))

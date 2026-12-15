@@ -99,6 +99,7 @@ class GiamSatActivity : Activity() {
     private class AiO(val stt: String, val so: Int, val khung: FrameLayout, val lop: LopVeAI, val nut: Button) {
         var luc = 0L                              // lần cuối một khung hình ĐI QUA model xong
         val nhip = java.util.ArrayDeque<Long>()      // mốc các khung gần đây, để đo số lần quét/giây thật
+        var o = floatArrayOf(0f, 0f, 1f, 1f); var oJson = ""      // ô quét = vùng cần canh + lề; không vẽ vùng = cả khung hình
         var bmp: android.graphics.Bitmap? = null      // dùng lại một ảnh cho mọi lần quét
         var nhin = false
         var chuLuc = 0L                           // lần cuối đổi dòng chữ (2 lần/giây là đủ đọc)
@@ -126,6 +127,9 @@ class GiamSatActivity : Activity() {
         else -> "đang chờ khung hình đầu tiên"
     }
 
+    /** Nghỉ bao lâu trước lần quét kế: máy khoẻ thì giữ đúng nhịp; máy yếu thì nghỉ bằng nửa thời gian vừa quét, chừa sức cho video. */
+    private fun nghi(nhip: Long, mat: Long) = if (mat <= 150) (nhip - mat).coerceAtLeast(5) else maxOf(nhip - mat, mat / 2)
+
     private fun aiCanh() {
         val now = System.currentTimeMillis()
         for (a in aiCam) if (now - a.luc > 5000) {      // quá 5 giây không có khung nào qua model
@@ -141,18 +145,23 @@ class GiamSatActivity : Activity() {
         val a = aiCam[aiIdx % aiCam.size]; aiIdx++
         if (dangMo != a.stt) return
         val chup = System.currentTimeMillis()      // giờ CHỤP: lớp vẽ dựa vào đây để bù phần xe đã đi trong lúc quét
-        val bmp = boPhat.khungHinh(a.khung, 640, a.bmp) ?: return
+        // lấy hình đủ nét để ô quét còn ≥ ~400 điểm ngang (model nhận ảnh 320×320)
+        val bmp = boPhat.khungHinh(a.khung, (420 / (a.o[2] - a.o[0])).toInt().coerceIn(640, 1280), a.bmp) ?: return
         a.bmp = bmp
         aiBan = true
         aiLuong.execute {
             var cho = NHIP_VANG
             try {
-                val bbox = NhanDang.nhan(this, bmp)
+                val cat = a.oJson.isNotEmpty()
+                val cx = (a.o[0] * bmp.width).toInt(); val cy = (a.o[1] * bmp.height).toInt()
+                val anhQuet = if (cat) android.graphics.Bitmap.createBitmap(bmp, cx, cy, ((a.o[2] - a.o[0]) * bmp.width).toInt().coerceIn(1, bmp.width - cx), ((a.o[3] - a.o[1]) * bmp.height).toInt().coerceIn(1, bmp.height - cy)) else bmp
+                val bbox = NhanDang.nhan(this, anhQuet)
                 val quet = System.currentTimeMillis() - chup
                 if (NhanDang.loi.isEmpty()) {
                     val luc = chup / 1000.0
-                    val k = JSONObject(core().callAttr("ai_khung_ve_json", ma, a.stt, a.so, bbox, bmp.width, bmp.height, luc).toString())
-                    android.util.Log.i("CamAI", "model ${quet}ms, ca vong ${System.currentTimeMillis() - chup}ms $bbox")
+                    val k = JSONObject(core().callAttr("ai_khung_ve_json", ma, a.stt, a.so, bbox, anhQuet.width, anhQuet.height, luc, a.oJson).toString())
+                    if (cat) anhQuet.recycle()
+                    android.util.Log.i("CamAI", "anh ${if (cat) "cat" else "ca khung"} model ${quet}ms, ca vong ${System.currentTimeMillis() - chup}ms $bbox")
                     if ((k.optJSONArray("ds")?.length() ?: 0) > 0) cho = NHIP_QUET
                     val cbs = k.optJSONArray("canh_bao") ?: JSONArray()
                     if (cbs.length() > 0) {
@@ -177,7 +186,7 @@ class GiamSatActivity : Activity() {
                 runOnUiThread { aiTT["${a.stt}:${a.so}"]?.text = "AI lỗi khi quét: ${e.message?.take(80)}" }
             } finally {
                 aiBan = false
-                ui.postDelayed(aiNhanh, (cho - (System.currentTimeMillis() - chup)).coerceAtLeast(5))
+                ui.postDelayed(aiNhanh, nghi(cho, System.currentTimeMillis() - chup))
             }
         }
     }
@@ -519,7 +528,13 @@ class GiamSatActivity : Activity() {
             }
             if (aiBat) nutAi(nutCamAi, false)
             oCam.addView(nutCamAi)
-            if (aiBat && c.optString("live").isNotEmpty()) aiCam.add(AiO(p.optString("stt"), c.optInt("so"), khung, lopAi!!, nutCamAi))
+            if (aiBat && c.optString("live").isNotEmpty()) aiCam.add(AiO(p.optString("stt"), c.optInt("so"), khung, lopAi!!, nutCamAi).apply {
+                try {      // chỉ dồn sức quét vùng cần canh
+                    val oj = core().callAttr("ai_o_quet_json", ma, stt, so).toString(); val q = JSONArray(oj)
+                    val f = FloatArray(4) { n -> q.getDouble(n).toFloat() }
+                    if (f[2] - f[0] < 0.999f || f[3] - f[1] < 0.999f) { o = f; oJson = oj }
+                } catch (_: Exception) {}
+            })
             if (c.optString("muc") == "xanh" && c.optString("live").isNotEmpty() && soPhat < 4) {
                 soPhat++
                 val lichSu = c.optString("tu_lich_su")

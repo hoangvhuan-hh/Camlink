@@ -95,14 +95,14 @@ kt(f"T7: model chỉ ngờ ngợ 42% (dễ là vật giống người) → khôn
 
 # ---- V: dữ liệu vẽ
 c = moi(); k = khung(c, [], 0)
-kt(f"V1: chưa có ai vẫn trả vùng đã vẽ + màu xanh + câu nói đúng thực tế — {k['cau']}", k["vung"] == VUNG and k["muc"] == "xanh" and "Chưa thấy" in k["cau"])
+kt(f"V1: chưa có ai vẫn trả vùng đã vẽ + màu xanh + câu nói đúng thực tế — {k['cau']}", k["vung"] == VUNG and k["muc"] == "xanh" and "Vùng canh đang trống" in k["cau"])
 k = khung(c, [hop(0.2, 0.5, lop="motorcycle"), hop(0.75, 0.8)], 1); k = khung(c, [hop(0.4, 0.5, lop="motorcycle"), hop(0.75, 0.8)], 46)
 k = None
 c = moi()
 for i in range(46): k = khung(c, [hop(0.2 + (i % 5) * .05, 0.5, lop="motorcycle"), hop(0.75, 0.8)], i)
-oto = [d for d in k["ds"] if d["ten"] == "Ô tô"][0]; xm = [d for d in k["ds"] if d["ten"] == "Xe máy"][0]
-kt(f"V2: ô tô đỗ 45 giây trong vùng → vàng, nhãn '45/120 giây'; xe máy ngoài vùng → xám, không đồng hồ — {oto['nhan']} · {xm['nhan']}",
-   oto["muc"] == "vang" and "45/120 giây" in oto["nhan"] and xm["muc"] == "xam" and "/" not in xm["nhan"] and k["muc"] == "vang")
+oto = k["ds"][0]
+kt(f"V2: ô tô đỗ 45 giây trong vùng → vàng, nhãn '45/120 giây'; xe máy NGOÀI vùng → không hiện, không đếm vào câu tóm tắt (anh Huan 15/12: chỉ dồn sức cho vùng cần canh) — {[d['nhan'] for d in k['ds']]} · {k['cau']}",
+   len(k["ds"]) == 1 and oto["muc"] == "vang" and "45/120 giây" in oto["nhan"] and k["muc"] == "vang" and "xe máy" not in k["cau"].lower())
 kt(f"V3: khung trả toạ độ chuẩn hoá đúng hộp model thấy — {oto['hop']}", all(abs(a - b) < 0.01 for a, b in zip(oto["hop"], [0.69, 0.66, 0.81, 0.8])))
 for i in range(46, 125): k = khung(c, [hop(0.75, 0.8)], i)
 kt(f"V4: đủ 120 giây → đỏ, và GIỮ đỏ khi xe còn đó (không chớp một khung rồi mất) — {k['muc']} · {k['cau']}", k["muc"] == "do" and k["ds"][0]["muc"] == "do" and "Đã báo" in k["cau"])
@@ -116,6 +116,21 @@ kt(f"V7: khách bỏ 'Xe' → xe vẫn có khung nhưng xám, không đếm gi�
 c = moi(); mau = set()
 for i in range(6): mau |= {d["muc"] for d in khung(c, [hop(0.5 + i * 0.09, 0.8)], i)["ds"]}
 kt(f"V8: xe chạy ngang qua vùng → khung xám, không nháy vàng đồng hồ — {mau}", mau == {"xam"})
+
+# ---- Q: chỉ quét vùng cần canh
+def o_quet(cam): return json.loads(K.ai_o_quet_json("d", "1", cam))
+c = moi(vung=[[0.6, 0.5], [0.9, 0.5], [0.9, 0.9], [0.6, 0.9]]); o = o_quet(c)
+kt(f"Q1: có vẽ vùng → ô quét ôm sát vùng, chừa lề (phía trên nhiều hơn, vì chân xe ở trong vùng thì thân xe nhô lên trên) — {o}",
+   o[0] <= .55 and o[1] <= .35 and .95 <= o[2] <= 1 and .93 <= o[3] <= 1 and (o[2] - o[0]) * (o[3] - o[1]) < .45)
+kt("Q2: KHÔNG vẽ vùng → mặc nhiên quét hết khung hình, ngoài vùng không có khái niệm → mọi xe đều hiện", o_quet(moi(vung=None)) == [0, 0, 1, 1])
+kt("Q3: vùng vẽ gần hết khung → quét cả khung cho gọn", o_quet(moi(vung=[[.05, .05], [.95, .05], [.95, .95], [.05, .95]])) == [0, 0, 1, 1])
+# model trả hộp theo ảnh ĐÃ CẮT → phải quy về đúng chỗ trên khung hình đầy đủ
+cw, ch = (o[2] - o[0]) * W, (o[3] - o[1]) * H; full = hop(0.75, 0.8)
+cat = [{**full, "x1": full["x1"] - o[0] * W, "x2": full["x2"] - o[0] * W, "y1": full["y1"] - o[1] * H, "y2": full["y2"] - o[1] * H}]
+k = json.loads(K.ai_khung_ve_json("d", "1", c, json.dumps(cat), cw, ch, T0, json.dumps(o)))
+kt(f"Q4: hộp trên ảnh cắt quy đúng về khung hình đầy đủ — {k['ds'][0]['hop']}", all(abs(a - b) < .01 for a, b in zip(k["ds"][0]["hop"], [.69, .66, .81, .8])))
+so[0] += 1; K.ai_luu("d", "1", so[0], A.tao_luat("cong", None, {"a": [.3, .5], "b": [.3, .9], "huong": "ab"}, {"doi_tuong": ["nguoi", "xe"]}))
+kt(f"Q5: chỉ kẻ vạch (không vùng) → vẫn quét cả khung, vì các luật khác của cam canh cả khung — {o_quet(so[0])}", o_quet(so[0]) == [0, 0, 1, 1])
 
 # ---- L: ảnh cảnh báo + lời hứa
 p = os.path.join(g, "a.jpg"); open(p, "wb").write(b"x"); c = moi(); b = []

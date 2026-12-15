@@ -11,7 +11,7 @@ ffmpeg -v error -y -f lavfi -i "color=c=0x707478:s=1280x720:r=15" -loop 1 -frame
   -t 56 -c:v libx264 -preset veryfast -bf 0 -g 15 -pix_fmt yuv420p cam.mp4
 ffmpeg -v error -y -f lavfi -i "color=c=0x303438:s=1280x720:r=25" -loop 1 -framerate 25 -i bus.jpg \
   -filter_complex "[1]crop=810:540:0:220,scale=480:320,drawbox=x=236:y=0:w=8:h=320:color=0xFF00FF:t=fill[b];[0][b]overlay=x='mod(t*256,1760)-480':y=250" \
-  -t 55 -c:v libx264 -preset veryfast -bf 0 -g 25 -pix_fmt yuv420p cam2.mp4
+  -t 55 -s 640x360 -c:v libx264 -preset veryfast -bf 0 -g 25 -pix_fmt yuv420p cam2.mp4
 nohup ./mediamtx > mediamtx.log 2>&1 &
 sleep 2
 for c in cam cam2; do nohup ffmpeg -nostdin -re -stream_loop -1 -i $c.mp4 -c copy -f rtsp -rtsp_transport tcp rtsp://127.0.0.1:8554/$c > $c.log 2>&1 & done

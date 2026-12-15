@@ -309,4 +309,9 @@ kt("N27b: lớp vẽ trượt khung theo từng khung màn hình bằng TruotKhu
    "TruotKhung()" in _lv and "postInvalidateOnAnimation()" in _lv and "a.lop.dat(k, chup)" in _gs)
 kt("N27c: rời điểm / rời màn thì vòng quét nhanh cũng dừng", _gs.count("ui.removeCallbacks(aiTick)") == _gs.count("ui.removeCallbacks(aiTick); ui.removeCallbacks(aiNhanh)") >= 4 and "if (!dangMoMan" in _gs)
 
+kt("N27d: app cắt đúng ô quét của vùng canh trước khi đưa vào model; ảnh lưu kèm cảnh báo vẫn là cả khung hình",
+   'callAttr("ai_o_quet_json"' in _gs and "Bitmap.createBitmap(bmp" in _gs and "NhanDang.nhan(this, anhQuet)" in _gs and "luuAnhCanhBao(a, bmp" in _gs)
+
+kt("N27e: máy yếu (quét một lần lâu hơn 150 mili giây) thì nghỉ giữa hai lần quét, không để AI chiếm hết máy làm giật video", "fun nghi(" in _gs and "nghi(cho, System.currentTimeMillis() - chup)" in _gs)
+
 print(f"\n✓ đi thử như người dùng: {dat}/{dat} đạt")

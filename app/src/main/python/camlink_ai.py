@@ -94,9 +94,26 @@ TEN_LOP = {"person": "Người", "car": "Ô tô", "truck": "Xe tải", "bus": "X
            "cat": "Mèo", "dog": "Chó", "bird": "Chim", "horse": "Ngựa", "cow": "Bò"}
 
 
-def tu_model(bbox, rong, cao):
+def vung_canh(luat_cam):
+    """Vùng khách đã vẽ (đa giác 0..1); None = không vẽ = canh cả khung hình."""
+    return next((l.get("vung") for l in (luat_cam or {}).get("luat", []) if l.get("kieu") == "trong_vung" and l.get("vung")), None) or ((luat_cam or {}).get("chon") or {}).get("vung")
+
+
+def o_quet(luat_cam):
+    """Phần khung hình đưa vào model [trái, trên, phải, dưới] (2.29.1): có vẽ vùng thì chỉ quét ô ôm sát vùng.
+    Model luôn thu ảnh về một cỡ nhỏ cố định → quét ô nhỏ thì người/xe trong vùng to và rõ hơn với nó.
+    Chừa lề phía trên nhiều hơn: vùng tính theo CHÂN đối tượng, thân thì nhô lên trên vùng."""
+    v = vung_canh(luat_cam)
+    if not v or len(v) < 3:
+        return [0, 0, 1, 1]
+    xs, ys = [p[0] for p in v], [p[1] for p in v]
+    o = [max(0, min(xs) - 0.08), max(0, min(ys) - 0.2), min(1, max(xs) + 0.08), min(1, max(ys) + 0.05)]
+    return [0, 0, 1, 1] if (o[2] - o[0]) * (o[3] - o[1]) > 0.8 else [round(x, 4) for x in o]
+
+
+def tu_model(bbox, rong, cao, o=None):
     """Kết quả model (list {lop, do_tin, x1,y1,x2,y2 pixel}) → ds cho động cơ luật.
-    (x,y) = tâm ĐÁY đối tượng, chuẩn hoá 0..1. Bỏ lớp không phải người/xe/động vật."""
+    (x,y) = tâm ĐÁY đối tượng, chuẩn hoá 0..1 theo khung hình ĐẦY ĐỦ (o = ô đã cắt, xem o_quet). Bỏ lớp không phải người/xe/động vật."""
     rong = rong or 1
     cao = cao or 1
     ds = []
@@ -105,6 +122,9 @@ def tu_model(bbox, rong, cao):
         if not dt:
             continue
         x1, y1, x2, y2 = b.get("x1", 0), b.get("y1", 0), b.get("x2", 0), b.get("y2", 0)
+        if o:
+            ol, ot, kw, kh = o[0] * rong / (o[2] - o[0]), o[1] * cao / (o[3] - o[1]), o[2] - o[0], o[3] - o[1]
+            x1, x2, y1, y2 = (x1 + ol) * kw, (x2 + ol) * kw, (y1 + ot) * kh, (y2 + ot) * kh
         ds.append({"id": i, "doi_tuong": dt,
                    "x": (x1 + x2) / 2.0 / rong, "y": y2 / float(cao),
                    "w": (x2 - x1) / float(rong), "h": (y2 - y1) / float(cao),
@@ -455,9 +475,11 @@ def ap_vung(luat_cam, vung=None, vach=None):
 def mo_ta_khung(luat_cam, dong_co, ds, luc):
     """Mọi thứ màn hình cần để vẽ lên video cho một khung: vùng/vạch + từng đối tượng (hộp, màu, nhãn) + một câu tóm tắt."""
     chon = (luat_cam or {}).get("chon") or {}
-    vung = next((l.get("vung") for l in luat_cam.get("luat", []) if l.get("kieu") == "trong_vung" and l.get("vung")), None) or chon.get("vung")
+    vung = vung_canh(luat_cam)
     ve, dem, do, vang = [], {}, [], []
     for d in ds:
+        if vung and not _trong_vung(vung, d["x"], d["y"]):
+            continue      # ngoài vùng cần canh: không vẽ, không kể
         muc, giay, can, l = dong_co.tien_do(d, luc)
         ten = d.get("ten") or "Đối tượng"
         nhan = ten if muc == "xam" else (f"{ten} · đã báo" if muc == "do" else f"{ten} · {giay}/{can} giây")
@@ -476,5 +498,5 @@ def mo_ta_khung(luat_cam, dong_co, ds, luc):
     elif dem:
         cau = "Thấy " + ", ".join(f"{n} {t}" for t, n in dem.items()) + " · chưa có gì phải báo"
     else:
-        cau = "Chưa thấy người / xe"
+        cau = "Vùng canh đang trống" if vung else "Chưa thấy người / xe"
     return {"bat": True, "vung": vung, "vach": chon.get("vach"), "ds": ve, "muc": "do" if do else ("vang" if vang else "xanh"), "cau": cau}
