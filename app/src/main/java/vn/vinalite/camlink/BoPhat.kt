@@ -96,13 +96,16 @@ class BoPhat(private val act: Activity) {
     /** Đang có hình mà khung hình đứng im > 15 s (cam ngắt luồng nhưng không báo lỗi) → coi là rớt, đúng như mắt thấy. */
     private fun canhHinhDung(khung: FrameLayout, url: String, trangThai: TextView, chieuCao: Int, mp: MediaPlayer, khiLoi: (() -> Unit)?) {
         canh.remove(url)?.let { ui.removeCallbacks(it) }
-        var tCu = -1L; var dungTu = 0L
+        var tCu = -1L; var hinhCu = -1; var dungTu = System.currentTimeMillis()
         val r = object : Runnable { override fun run() {
             if (dungHan || dang[url] !== mp || !khung.isAttachedToWindow) return
             val t = try { mp.time } catch (_: Exception) { -1L }
+            // Số khung hình ĐÃ CHIẾU: có cam phát bình thường mà mp.time đứng ở 0 → chỉ tin mp.time là báo rớt giả ở giây 15 (2.29.1)
+            val hinh = try { mp.media?.let { m -> try { m.stats?.displayedPictures ?: -1 } finally { m.release() } } ?: -1 } catch (_: Throwable) { -1 }
             val now = System.currentTimeMillis()
-            if (tamNghi > 0L || now - tiepLuc < 8000) { tCu = t; dungTu = now; ui.postDelayed(this, 5000); return }
-            if (t != tCu || !mp.isPlaying && t < 0) { tCu = t; dungTu = now; if (t > 0) coHinhLuc[url] = now }
+            android.util.Log.i("CamAI", "CANH t=$t hinh=$hinh dung=${now - dungTu}")
+            if (tamNghi > 0L || now - tiepLuc < 8000) { tCu = t; hinhCu = hinh; dungTu = now; ui.postDelayed(this, 5000); return }
+            if (t != tCu || hinh != hinhCu || !mp.isPlaying && t < 0) { val chay = t > 0 || hinh > 0; tCu = t; hinhCu = hinh; dungTu = now; if (chay) coHinhLuc[url] = now }
             if (now - (baoXemLuc[url] ?: 0L) > 25_000) { baoXemLuc[url] = now; baoXem(url, "len") }
             else if (now - dungTu > 15000) { loi(khung, url, trangThai, "Hình đứng im — cam ngắt luồng video", chieuCao); khiLoi?.invoke(); return }
             ui.postDelayed(this, 5000)

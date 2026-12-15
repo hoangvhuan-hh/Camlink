@@ -317,4 +317,7 @@ kt("N27e: máy yếu (quét một lần lâu hơn 150 mili giây) thì nghỉ gi
 kt("N27g: khung xám quá 1,2 giây chưa quét lại thì tắt (phim 15/12: xe đã đi mà khung còn đứng đó 3 giây)", "XAM_CU_MS = 1200L" in _lv and "truot.tuoi(" in _lv)
 kt("N27f: nhiều đối tượng sát nhau thì nhãn không đè lên nhau (dời lên, hết chỗ thì bỏ nhãn, giữ khung)", "RectF.intersects" in _lv and "daCoNhan" in _lv)
 
+kt("N28 (LỖI rớt giả — đo 15/12: video chạy mà bộ đếm giờ của trình phát đứng ở 0 → app tự ngắt ở giây 15): chỉ coi là đứng hình khi SỐ KHUNG ĐÃ CHIẾU cũng không tăng",
+   "displayedPictures" in _bp and "hinh != hinhCu" in _bp and "Hình đứng im" in _bp)
+
 print(f"\n✓ đi thử như người dùng: {dat}/{dat} đạt")
