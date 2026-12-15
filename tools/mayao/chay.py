@@ -54,11 +54,12 @@ def khop(ten, x0, x1):
     """Làn vẽ trên màn phóng to phải nằm đúng chỗ x0..x1 (phần bề ngang hình), hình phải đúng 16:9."""
     im = Image.open(f"{KQ}/{ten}.png").convert("RGB"); w, h = im.size
     y = int(h * .17); sang = [x for x in range(w) if sum(im.getpixel((x, y))) > 60]; a, b = sang[0], sang[-1]
-    xanh = [x for x in range(w) if any(abs(p[0] - 54) < 40 and abs(p[1] - 211) < 40 and abs(p[2] - 153) < 40 for p in [im.getpixel((x, yy)) for yy in range(int(h * .5), int(h * .7), 9)])]
+    def mep(mau): q = [x for x in range(w) if any(sum(abs(u - v) for u, v in zip(p, mau)) < 60 for p in [im.getpixel((x, yy)) for yy in range(int(h * .5), int(h * .7), 9)])]; return (q[0], q[-1]) if q else None
+    ds = [m for m in map(mep, ((54, 211, 153), (245, 185, 66), (226, 75, 74))) if m]      # viền làn: xanh, vàng (đang đếm), đỏ (đã báo)
     m0, m1 = (w - h * 16 / 9) / 2, (w + h * 16 / 9) / 2; can = (m0 + x0 * (m1 - m0), m0 + x1 * (m1 - m0))
-    print(f"{ten}: hình {a}–{b} (cần {m0:.0f}–{m1:.0f}) · làn {xanh[0] if xanh else None}–{xanh[-1] if xanh else None} (cần {can[0]:.0f}–{can[1]:.0f})")
+    print(f"{ten}: hình {a}–{b} (cần {m0:.0f}–{m1:.0f}) · làn {ds} (cần {can[0]:.0f}–{can[1]:.0f})")
     if abs(a - m0) > 8 or abs(b - m1) > 8: sys.exit("✖ TRƯỢT: hình phóng to không đúng 16:9")
-    if not xanh or abs(xanh[0] - can[0]) > 8 or abs(xanh[-1] - can[1]) > 8: sys.exit("✖ TRƯỢT: làn vẽ lệch khỏi hình")
+    if not any(abs(p - can[0]) <= 8 and abs(q - can[1]) <= 8 for p, q in ds): sys.exit("✖ TRƯỢT: làn vẽ lệch khỏi hình")
 def doi(dk, ten, giay=40):
     t = time.time()
     while time.time() - t < giay:
