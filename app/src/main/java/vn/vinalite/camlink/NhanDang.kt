@@ -29,7 +29,8 @@ object NhanDang {
         daThu = true
         try {
             val opt = ObjectDetector.ObjectDetectorOptions.builder()
-                .setBaseOptions(BaseOptions.builder().setNumThreads(4).build())
+                // 2 luồng: thử 4 luồng trên máy ít nhân thì các luồng giành nhau, 1 lần quét vọt lên 6 giây (điện thoại ảo 15/12)
+                .setBaseOptions(BaseOptions.builder().setNumThreads(2).build())
                 .setScoreThreshold(0.4f).setMaxResults(10).build()
             detector = ObjectDetector.createFromFileAndOptions(ctx, MODEL, opt)
         } catch (e: Throwable) {
