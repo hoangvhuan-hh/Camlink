@@ -95,11 +95,6 @@ class GiamSatActivity : Activity() {
     @Volatile private var dangDo = false
     private var pMo: JSONObject? = null       // điểm đang mở, để vẽ lại khi quay về (vd sau khi bật/tắt cam AI)
     private var daRoiMan = false
-    override fun onPause() { super.onPause(); daRoiMan = true }
-    override fun onResume() {
-        super.onResume()
-        if (daRoiMan) { daRoiMan = false; val p = pMo; if (p != null && dangMo != null) moDiem(p) }
-    }
     private var dangMoMan = false
     private fun khoa(p: JSONObject, c: JSONObject) = "${p.optString("stt")}:${c.optInt("http")}"
     private val nhipDo = object : Runnable { override fun run() { doTatCa(); ui.postDelayed(this, 30_000) } }
@@ -278,6 +273,10 @@ class GiamSatActivity : Activity() {
         duoi.removeAllViews(); duoi.visibility = View.VISIBLE
         tieuDe = chu("", 15f, true, "#E7EDF2").apply { setPadding(dp(4), 0, dp(4), dp(2)) }
         goc.addView(tieuDe)
+        goc.addView(Button(this).apply {     // 2.27.0 — nhật ký cảnh báo cam AI (kênh app miễn phí)
+            text = "🔔 Cảnh báo cam AI"; isAllCaps = false; textSize = 13f
+            setOnClickListener { startActivity(Intent(this@GiamSatActivity, CanhBaoActivity::class.java).putExtra("ma", ma)) }
+        })
         goc.addView(chu("Xanh = trả lời trong lần đo gần nhất (30 giây/lần) · video luồng phụ ở ô đang hiện · chạm ô để phóng to", 10f, false, "#9AA8B5").apply { setPadding(dp(4), 0, dp(4), dp(6)) })
         val rong = (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt() - 16
         for (p in diemList()) {
@@ -672,11 +671,12 @@ class GiamSatActivity : Activity() {
     }
 
     override fun onBackPressed() { if (dangMo != null) veLuoi() else super.onBackPressed() }
-    override fun onPause() { dangMoMan = false; ui.removeCallbacks(nhipDo); ui.removeCallbacks(dongHo); boPhat.tamDung(); super.onPause() }
+    override fun onPause() { dangMoMan = false; daRoiMan = true; ui.removeCallbacks(nhipDo); ui.removeCallbacks(dongHo); boPhat.tamDung(); super.onPause() }
     override fun onResume() {
         TheoDoi.damBaoChay(this)
         super.onResume(); dangMoMan = true; boPhat.tiepTuc()
         ui.removeCallbacks(nhipDo); ui.post(nhipDo); ui.removeCallbacks(dongHo); ui.postDelayed(dongHo, 5_000)
+        if (daRoiMan) { daRoiMan = false; val p = pMo; if (p != null && dangMo != null) moDiem(p) }   // quay về sau bật/tắt cam AI → vẽ lại nhãn
     }
     override fun onDestroy() { ui.removeCallbacksAndMessages(null); boPhat.dungHet(); super.onDestroy() }
 }
