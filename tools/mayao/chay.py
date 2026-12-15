@@ -50,6 +50,15 @@ def nhat_ky(): return sh("logcat -d -s CamAI:I")
 def so_phat(): return nhat_ky().count("PHAT moi")
 def dang_to(): q = [l for l in nhat_ky().splitlines() if "PHONGTO" in l]; return bool(q) and "bat" in q[-1]
 NUT_THOAT, NUT_HD = (60, 46), (1110, 46)      # màn 1170x540 lúc nằm ngang
+def khop(ten, x0, x1):
+    """Làn vẽ trên màn phóng to phải nằm đúng chỗ x0..x1 (phần bề ngang hình), hình phải đúng 16:9."""
+    im = Image.open(f"{KQ}/{ten}.png").convert("RGB"); w, h = im.size
+    y = int(h * .17); sang = [x for x in range(w) if sum(im.getpixel((x, y))) > 60]; a, b = sang[0], sang[-1]
+    xanh = [x for x in range(w) if any(abs(p[0] - 54) < 40 and abs(p[1] - 211) < 40 and abs(p[2] - 153) < 40 for p in [im.getpixel((x, yy)) for yy in range(int(h * .5), int(h * .7), 9)])]
+    m0, m1 = (w - h * 16 / 9) / 2, (w + h * 16 / 9) / 2; can = (m0 + x0 * (m1 - m0), m0 + x1 * (m1 - m0))
+    print(f"{ten}: hình {a}–{b} (cần {m0:.0f}–{m1:.0f}) · làn {xanh[0] if xanh else None}–{xanh[-1] if xanh else None} (cần {can[0]:.0f}–{can[1]:.0f})")
+    if abs(a - m0) > 8 or abs(b - m1) > 8: sys.exit("✖ TRƯỢT: hình phóng to không đúng 16:9")
+    if not xanh or abs(xanh[0] - can[0]) > 8 or abs(xanh[-1] - can[1]) > 8: sys.exit("✖ TRƯỢT: làn vẽ lệch khỏi hình")
 def doi(dk, ten, giay=40):
     t = time.time()
     while time.time() - t < giay:
@@ -59,7 +68,7 @@ def doi(dk, ten, giay=40):
 cham(W // 2, int(H * .3)); t0 = time.time()
 doi(dang_to, "chạm cam ở lưới → phóng kín màn hình, có nút Thoát"); time.sleep(15); a = chup("1b_phong_to"); n0 = so_phat()
 sh("input keyevent 4"); doi(lambda: not dang_to(), "Back → về màn của điểm, không nhảy ra lưới"); time.sleep(4); chup("1c_thoat_ra")
-cham(W // 2, int(H * .25)); doi(dang_to, "chạm hình ở màn điểm → phóng to"); time.sleep(6); chup("1d_phong_to_lan_2")
+cham(W // 2, int(H * .25)); doi(dang_to, "chạm hình ở màn điểm → phóng to"); time.sleep(6); chup("1d_phong_to_lan_2"); khop("1d_phong_to_lan_2", .5, .98)
 cham(*NUT_THOAT); doi(lambda: not dang_to(), "bấm nút Thoát → về màn của điểm"); n1 = so_phat()
 open(f"{KQ}/phong_to.txt", "w").write(nhat_ky())
 if n1 != n0: sys.exit(f"✖ TRƯỢT: phóng to / thoát làm video tải lại ({n0} → {n1} lần phát)")
@@ -73,8 +82,8 @@ if n:
     for i in (2, 3, 4): sh("input swipe 60 950 60 250 500"); time.sleep(2); chup(f"3_caidat_{i}"); sh("input keyevent 4"); time.sleep(5); chup("4_quay_lai")
 # ---- xe CHẠY: quay màn hình, đo khung trắng so với vạch hồng giữa xe
 sh(f"am force-stop {PK}; logcat -c"); sh(f"am start -n {PK}/.GiamSatActivity --es file {F}/kq2.json --es ma thuchay"); time.sleep(20)
-cham(W // 2, int(H * .3)); doi(dang_to, "cam có luồng phụ → phóng to"); time.sleep(20); chup("6b_phong_to_704x576")
-cham(*NUT_HD); time.sleep(12); chup("6c_phong_to_hd"); cham(*NUT_HD); time.sleep(8); sh("input keyevent 4"); time.sleep(8)
+cham(W // 2, int(H * .3)); doi(dang_to, "cam có luồng phụ → phóng to"); time.sleep(20); chup("6b_phong_to_704x576"); khop("6b_phong_to_704x576", 0, 1)
+cham(*NUT_HD); time.sleep(12); chup("6c_phong_to_hd"); khop("6c_phong_to_hd", 0, 1); cham(*NUT_HD); time.sleep(8); sh("input keyevent 4"); time.sleep(8)
 sh("screenrecord --time-limit 14 --bit-rate 12000000 /data/local/tmp/q.mp4"); adb("pull", "/data/local/tmp/q.mp4", f"{KQ}/xe_chay.mp4"); chup("6_xe_chay")
 open(f"{KQ}/model_chay.txt", "w").write("\n".join(sh("logcat -d -s CamAI:I").splitlines()))
 subprocess.run([sys.executable, os.path.join(GOC, "tools/mayao/do_truot.py"), f"{KQ}/xe_chay.mp4", KQ])

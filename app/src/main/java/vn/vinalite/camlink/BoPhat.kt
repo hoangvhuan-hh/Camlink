@@ -56,6 +56,7 @@ class BoPhat(private val act: Activity) {
         if (url.isEmpty()) { trangThai.text = "Không có luồng video"; return }
         val layout = VLCVideoLayout(act)
         khung.addView(layout, FrameLayout.LayoutParams(-1, if (khung === oKin) -1 else dp(chieuCao)))
+        layout.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> canTi(khung) }
         android.util.Log.i("CamAI", "PHAT moi")
         val mp = MediaPlayer(lib)
         mp.attachViews(layout, null, false, khung in khungAI)
@@ -229,6 +230,11 @@ class BoPhat(private val act: Activity) {
         val ti = rong / (o[2] - o[0]).coerceAtLeast(1f)
         val w = (t.width * ti).toInt().coerceAtLeast(2); val h = (t.height * ti).toInt().coerceAtLeast(2)
         val ca = try { if (dungLai != null && dungLai.width == w && dungLai.height == h) t.getBitmap(dungLai) else t.getBitmap(w, h) } catch (_: Throwable) { null } ?: return null
+        val url = oKhung[khung]
+        if (url != null && coVideo[url] == null) {      // bộ phát không cho biết cỡ video (có luồng như vậy): tự dò mép hình, lần quét sau dùng
+            val px = IntArray(ca.width * ca.height); ca.getPixels(px, 0, ca.width, 0, 0, ca.width, ca.height)
+            OAnh.doMep(px, ca.width, ca.height)?.let { coVideo[url] = intArrayOf(it[0], it[1], 1, 1); android.util.Log.i("CamAI", "MEP ${it[0]}:${it[1]}"); canTi(khung); return null }
+        }
         val l = (o[0] * ti).toInt().coerceIn(0, w - 2); val tr = (o[1] * ti).toInt().coerceIn(0, h - 2)
         val b = if (o[0] < 1f && o[1] < 1f) ca else Bitmap.createBitmap(ca, l, tr, rong.coerceAtMost(w - l), ((o[3] - o[1]) * ti).toInt().coerceIn(2, h - tr))
         for (i in 1..8) for (j in 1..8) {
@@ -242,6 +248,12 @@ class BoPhat(private val act: Activity) {
     fun oHinh(khung: FrameLayout): RectF? {
         val t = timHinh(khung) ?: return null
         if (!t.isAvailable || t.width <= 0 || t.height <= 0) return null
+        val c = oKhung[khung]?.let { coVideo[it] }
+        if (c != null && OAnh.bop(c[0], c[1], c[2], c[3])) {      // hình đã được kéo về 16:9 (canTi)
+            val v = (0 until khung.childCount).map { khung.getChildAt(it) }.firstOrNull { it is VLCVideoLayout } ?: return null
+            val b = OAnh.tinh(16, 9, 1, 1, v.width.toFloat(), v.height.toFloat())
+            return RectF(v.left + b[0], v.top + b[1], v.left + b[2], v.top + b[3])
+        }
         val a = IntArray(2); val b = IntArray(2)
         t.getLocationInWindow(a); khung.getLocationInWindow(b)
         val l = (a[0] - b[0]).toFloat(); val tr = (a[1] - b[1]).toFloat()
@@ -267,11 +279,23 @@ class BoPhat(private val act: Activity) {
         if (now - (doCoLuc[url] ?: 0L) < 2000) return
         doCoLuc[url] = now
         try { val mp = dang[url]; mp?.currentVideoTrack?.let {
-            if (OAnh.bop(it.width, it.height, it.sarNum, it.sarDen)) {      // 2.31.0: luồng phụ bị bóp ngang → chiếu lại đúng 16:9, hình hết ốm
-                if (mp.videoScale != MediaPlayer.ScaleType.SURFACE_16_9) mp.videoScale = MediaPlayer.ScaleType.SURFACE_16_9
-                coVideo[url] = intArrayOf(16, 9, 1, 1)
-            } else if (it.width > 0 && it.height > 0) coVideo[url] = intArrayOf(it.width, it.height, it.sarNum, it.sarDen) } }
+            if (it.width > 0 && it.height > 0) coVideo[url] = intArrayOf(it.width, OAnh.caoThat(it.width, it.height), it.sarNum, it.sarDen) } }
         catch (e: Throwable) { android.util.Log.w("CamAI", "chưa đọc được cỡ video: ${e.message}") }
+        canTi(khung)
+    }
+
+    /** Luồng phụ bị bóp ngang (704×576): kéo ô hiển thị cho hình về đúng 16:9. Chỉ kéo lúc hiện, ảnh đưa vào model giữ nguyên. */
+    private fun canTi(khung: FrameLayout) {
+        val v = (0 until khung.childCount).map { khung.getChildAt(it) }.firstOrNull { it is VLCVideoLayout } ?: return
+        val c = oKhung[khung]?.let { coVideo[it] } ?: return
+        if (v.width <= 0 || v.height <= 0) return
+        var sx = 1f; var sy = 1f
+        if (OAnh.bop(c[0], c[1], c[2], c[3])) {
+            val a = OAnh.tinh(c[0], c[1], c[2], c[3], v.width.toFloat(), v.height.toFloat()); val b = OAnh.tinh(16, 9, 1, 1, v.width.toFloat(), v.height.toFloat())
+            sx = (b[2] - b[0]) / (a[2] - a[0]); sy = (b[3] - b[1]) / (a[3] - a[1])
+        }
+        if (v.scaleX != sx) v.scaleX = sx
+        if (v.scaleY != sy) v.scaleY = sy
     }
 
     private fun oAnh(khung: FrameLayout, kr: Float, kc: Float): FloatArray {
