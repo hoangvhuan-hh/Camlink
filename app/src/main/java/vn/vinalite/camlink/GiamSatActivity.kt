@@ -99,12 +99,20 @@ class GiamSatActivity : Activity() {
     private class AiO(val stt: String, val so: Int, val khung: FrameLayout, val lop: LopVeAI, val nut: Button) {
         var luc = 0L                              // lần cuối một khung hình ĐI QUA model xong
         val nhip = java.util.ArrayDeque<Long>()      // mốc các khung gần đây, để đo số lần quét/giây thật
+        var bmp: android.graphics.Bitmap? = null      // dùng lại một ảnh cho mọi lần quét
+        var nhin = false
+        var chuLuc = 0L                           // lần cuối đổi dòng chữ (2 lần/giây là đủ đọc)
     }
     private val aiCam = ArrayList<AiO>()
     private val aiTT = HashMap<String, TextView>()                  // dòng trạng thái AI theo "stt:so"
     private var aiIdx = 0
     @Volatile private var aiBan = false                              // đang xử lý một khung — không dồn việc
-    private val aiTick = object : Runnable { override fun run() { aiMotCam(); ui.postDelayed(this, 500) } }
+    private val NHIP_QUET = 100L              // 2.29.1: tối đa 10 lần quét/giây; máy chậm hơn thì quét xong là quét tiếp ngay
+    private val NHIP_VANG = 250L              // khung hình không có ai: quét thưa cho đỡ nóng máy
+    private val aiLuong = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val aiNhanh = Runnable { aiMotCam() }
+    /** Nhịp canh: nút nói đúng sự thật + khởi động lại vòng quét khi nó đang nghỉ (chưa có hình…). */
+    private val aiTick = object : Runnable { override fun run() { aiCanh(); aiMotCam(); ui.postDelayed(this, 500) } }
 
     private fun nutAi(b: Button, nhin: Boolean) {
         b.text = if (nhin) "🤖 AI đang nhìn · sửa" else "🤖 AI chưa có hình · sửa"
@@ -118,25 +126,34 @@ class GiamSatActivity : Activity() {
         else -> "đang chờ khung hình đầu tiên"
     }
 
-    /** Mỗi nhịp xử lý 1 cam đã bật AI: lấy khung từ video ĐANG PHÁT → model nhận người/xe → lõi bám + luật → vẽ lên video, báo. */
-    private fun aiMotCam() {
+    private fun aiCanh() {
         val now = System.currentTimeMillis()
-        for (a in aiCam) if (now - a.luc > 5000) {      // nút nói theo sự thật: quá 5 giây không có khung nào qua model
-            nutAi(a.nut, false); a.nhip.clear(); a.lop.invalidate()
+        for (a in aiCam) if (now - a.luc > 5000) {      // quá 5 giây không có khung nào qua model
+            nutAi(a.nut, false); a.nhin = false; a.nhip.clear(); a.lop.invalidate()
             aiTT["${a.stt}:${a.so}"]?.text = "AI chưa nhìn được: ${lyDoChuaCoHinh(a)}"
         }
-        if (aiCam.isEmpty() || aiBan) return
+    }
+
+    /** Quét 1 khung của 1 cam: lấy từ video ĐANG PHÁT → model nhận người/xe → lõi bám + luật → vẽ lên video, báo → quét tiếp ngay. */
+    private fun aiMotCam() {
+        if (!dangMoMan || aiCam.isEmpty() || aiBan) return
+        ui.removeCallbacks(aiNhanh)
         val a = aiCam[aiIdx % aiCam.size]; aiIdx++
         if (dangMo != a.stt) return
-        val bmp = boPhat.khungHinh(a.khung) ?: return
+        val chup = System.currentTimeMillis()      // giờ CHỤP: lớp vẽ dựa vào đây để bù phần xe đã đi trong lúc quét
+        val bmp = boPhat.khungHinh(a.khung, 640, a.bmp) ?: return
+        a.bmp = bmp
         aiBan = true
-        Thread {
+        aiLuong.execute {
+            var cho = NHIP_VANG
             try {
                 val bbox = NhanDang.nhan(this, bmp)
-                android.util.Log.i("CamAI", "${bmp.width}x${bmp.height} $bbox")
+                val quet = System.currentTimeMillis() - chup
                 if (NhanDang.loi.isEmpty()) {
-                    val luc = System.currentTimeMillis() / 1000.0
+                    val luc = chup / 1000.0
                     val k = JSONObject(core().callAttr("ai_khung_ve_json", ma, a.stt, a.so, bbox, bmp.width, bmp.height, luc).toString())
+                    android.util.Log.i("CamAI", "model ${quet}ms, ca vong ${System.currentTimeMillis() - chup}ms $bbox")
+                    if ((k.optJSONArray("ds")?.length() ?: 0) > 0) cho = NHIP_QUET
                     val cbs = k.optJSONArray("canh_bao") ?: JSONArray()
                     if (cbs.length() > 0) {
                         luuAnhCanhBao(a, bmp, k, luc)
@@ -145,17 +162,24 @@ class GiamSatActivity : Activity() {
                     }
                     runOnUiThread {
                         val t = System.currentTimeMillis(); a.luc = t
-                        a.nhip.addLast(t); while (a.nhip.size > 10) a.nhip.removeFirst()
-                        val giay = (t - a.nhip.peekFirst()!!) / 1000.0
-                        val toc = if (a.nhip.size >= 3 && giay > 0) " · quét ${String.format(java.util.Locale.GERMANY, "%.1f", (a.nhip.size - 1) / giay)} lần/giây" else ""
-                        a.lop.dat(k); nutAi(a.nut, true)
-                        aiTT["${a.stt}:${a.so}"]?.text = k.optString("cau") + toc
+                        a.lop.dat(k, chup)
+                        if (!a.nhin) { a.nhin = true; nutAi(a.nut, true) }
+                        a.nhip.addLast(t); while (a.nhip.size > 20) a.nhip.removeFirst()
+                        if (t - a.chuLuc >= 500) {
+                            a.chuLuc = t
+                            val giay = (t - a.nhip.peekFirst()!!) / 1000.0
+                            val toc = if (a.nhip.size >= 3 && giay > 0) " · quét ${String.format(java.util.Locale.GERMANY, "%.1f", (a.nhip.size - 1) / giay)} lần/giây" else ""
+                            aiTT["${a.stt}:${a.so}"]?.text = k.optString("cau") + toc
+                        }
                     }
                 }
             } catch (e: Throwable) {
                 runOnUiThread { aiTT["${a.stt}:${a.so}"]?.text = "AI lỗi khi quét: ${e.message?.take(80)}" }
-            } finally { bmp.recycle(); aiBan = false }
-        }.start()
+            } finally {
+                aiBan = false
+                ui.postDelayed(aiNhanh, (cho - (System.currentTimeMillis() - chup)).coerceAtLeast(5))
+            }
+        }
     }
 
     /** Ảnh lúc báo, có vẽ sẵn vùng + khung, gắn vào nhật ký cảnh báo. */
@@ -348,7 +372,7 @@ class GiamSatActivity : Activity() {
 
     // ---------------- LƯỚI TỔNG (trực tiếp) ----------------
     private fun veLuoi() {
-        ui.removeCallbacks(aiTick); aiCam.clear()
+        ui.removeCallbacks(aiTick); ui.removeCallbacks(aiNhanh); aiCam.clear()
         boPhat.dungHet(); dangMo = null
         dangPhatO.clear(); oLuoi.clear(); theDiem.clear()
         goc.removeAllViews()
@@ -409,7 +433,7 @@ class GiamSatActivity : Activity() {
     // ---------------- MỘT ĐIỂM: bấy nhiêu cam, bấy nhiêu ô phát trực tiếp ----------------
     private fun moDiem(p: JSONObject) {
         pMo = p
-        ui.removeCallbacks(aiTick); aiCam.clear(); aiTT.clear(); aiIdx = 0
+        ui.removeCallbacks(aiTick); ui.removeCallbacks(aiNhanh); aiCam.clear(); aiTT.clear(); aiIdx = 0
         boPhat.dungHet(); dangMo = p.optString("stt"); dangPhatO.clear()
         goc.removeAllViews()
         val muc = p.optString("muc")
@@ -542,7 +566,7 @@ class GiamSatActivity : Activity() {
         h2.addView(nutDuoi("📋 Chi tiết / sửa") { setResult(RESULT_OK, Intent().putExtra("stt", p.optString("stt"))); finish() }, lp())
         h2.addView(nutDuoi("✕ Đóng") { veLuoi() }, lp())
         duoi.addView(h1); duoi.addView(h2)
-        ui.removeCallbacks(aiTick)
+        ui.removeCallbacks(aiTick); ui.removeCallbacks(aiNhanh)
         if (aiCam.isNotEmpty()) { xinQuyenThongBao(); ui.postDelayed(aiTick, 1000) }   // chạy AI cho cam đã bật ở điểm đang mở
     }
 
@@ -772,12 +796,12 @@ class GiamSatActivity : Activity() {
     }
 
     override fun onBackPressed() { if (dangMo != null) veLuoi() else super.onBackPressed() }
-    override fun onPause() { dangMoMan = false; daRoiMan = true; ui.removeCallbacks(nhipDo); ui.removeCallbacks(dongHo); ui.removeCallbacks(aiTick); boPhat.tamDung(); super.onPause() }
+    override fun onPause() { dangMoMan = false; daRoiMan = true; ui.removeCallbacks(nhipDo); ui.removeCallbacks(dongHo); ui.removeCallbacks(aiTick); ui.removeCallbacks(aiNhanh); boPhat.tamDung(); super.onPause() }
     override fun onResume() {
         TheoDoi.damBaoChay(this)
         super.onResume(); dangMoMan = true; boPhat.tiepTuc()
         ui.removeCallbacks(nhipDo); ui.post(nhipDo); ui.removeCallbacks(dongHo); ui.postDelayed(dongHo, 5_000)
         if (daRoiMan) { daRoiMan = false; val p = pMo; if (p != null && dangMo != null) moDiem(p) }   // quay về sau bật/tắt cam AI → vẽ lại nhãn
     }
-    override fun onDestroy() { ui.removeCallbacksAndMessages(null); boPhat.dungHet(); super.onDestroy() }
+    override fun onDestroy() { ui.removeCallbacksAndMessages(null); aiLuong.shutdown(); boPhat.dungHet(); super.onDestroy() }
 }

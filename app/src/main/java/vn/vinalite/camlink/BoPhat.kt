@@ -213,15 +213,15 @@ class BoPhat(private val act: Activity) {
     }
 
     /** Khung hình đang chiếu (gọi trên luồng giao diện). null = chưa có hình thật (chưa phát / còn đen). */
-    fun khungHinh(khung: FrameLayout, rong: Int = 640): Bitmap? {
+    fun khungHinh(khung: FrameLayout, rong: Int = 640, dungLai: Bitmap? = null): Bitmap? {
         val t = timHinh(khung) ?: return null
         if (!t.isAvailable || t.width <= 0 || t.height <= 0 || !dangPhat(khung)) return null
-        val b = try { t.getBitmap(rong, (rong.toLong() * t.height / t.width).toInt().coerceAtLeast(2)) } catch (_: Throwable) { null } ?: return null
+        val cao = (rong.toLong() * t.height / t.width).toInt().coerceAtLeast(2)
+        val b = try { if (dungLai != null && dungLai.width == rong && dungLai.height == cao) t.getBitmap(dungLai) else t.getBitmap(rong, cao) } catch (_: Throwable) { null } ?: return null
         for (i in 1..8) for (j in 1..8) {
             val p = b.getPixel(b.width * i / 9, b.height * j / 9)
             if (Color.red(p) + Color.green(p) + Color.blue(p) > 24) return b
         }
-        b.recycle()
         return null
     }
 

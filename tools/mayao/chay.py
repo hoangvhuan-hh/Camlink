@@ -25,6 +25,10 @@ K._ghi_du_an(ma, {"ten": "Thu AI", "diem": {"1": {"ten": "TT05", "domain": "10.0
 K.ai_luu(ma, "1", 1, A.tao_luat("duong", [[0.5, 0.02], [0.98, 0.02], [0.98, 0.98], [0.5, 0.98]], None, {"doi_tuong": ["nguoi", "xe"]}))
 open(os.path.join(g, "kq.json"), "w").write(json.dumps({"diem": [{"stt": "1", "ten": "TT05", "domain": "10.0.2.2", "muc": "xanh", "tong": "ĐẠT",
     "cam": [{"so": 1, "http": 8080, "rtsp": 8554, "muc": "xanh", "nhan": "Đạt", "live": "rtsp://10.0.2.2:8554/cam"}]}]}))
+K._ghi_du_an("thuchay", {"ten": "Thu xe chay", "diem": {"1": {"ten": "Xe chay", "domain": "10.0.2.2", "so": 1}}})
+K.ai_luu("thuchay", "1", 1, A.tao_luat("duong", None, None, {"doi_tuong": ["nguoi", "xe"]}))
+open(os.path.join(g, "kq2.json"), "w").write(json.dumps({"diem": [{"stt": "1", "ten": "Xe chay", "domain": "10.0.2.2", "muc": "xanh", "tong": "ĐẠT",
+    "cam": [{"so": 1, "http": 8080, "rtsp": 8554, "muc": "xanh", "nhan": "Đạt", "live": "rtsp://10.0.2.2:8554/cam2"}]}]}))
 adb("root"); time.sleep(3); adb("wait-for-device")
 sh("settings put global hide_error_dialogs 1; settings put secure anr_show_background 0"); time.sleep(30)      # hộp "Launcher isn't responding" của điện thoại ảo che màn hình app
 sh("am force-stop com.google.android.apps.nexuslauncher; am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")
@@ -38,6 +42,13 @@ for moc in (12, 45, 100, 150, 200):
     time.sleep(max(0, moc - (time.time() - t0))); im = chup(f"2_diem_{moc}s")
 n = tim_nut(im, [(29, 122, 70), (245, 185, 66)]); print("nút AI:", n)
 if n: cham(*n); time.sleep(6); chup("3_caidat"); sh("input swipe 500 1800 500 700 400"); time.sleep(2); chup("3_caidat_cuon"); sh("input keyevent 4"); time.sleep(5); chup("4_quay_lai")
+# ---- xe CHẠY: quay màn hình, đo khung trắng so với vạch hồng giữa xe
+sh(f"am force-stop {PK}; logcat -c"); sh(f"am start -n {PK}/.GiamSatActivity --es file {F}/kq2.json --es ma thuchay"); time.sleep(20)
+cham(W // 2, int(H * .3)); time.sleep(20)
+sh("screenrecord --time-limit 14 --bit-rate 12000000 /data/local/tmp/q.mp4"); adb("pull", "/data/local/tmp/q.mp4", f"{KQ}/xe_chay.mp4"); chup("6_xe_chay")
+open(f"{KQ}/model_chay.txt", "w").write("\n".join(sh("logcat -d -s CamAI:I").splitlines()[-120:]))
+subprocess.run([sys.executable, os.path.join(GOC, "tools/mayao/do_truot.py"), f"{KQ}/xe_chay.mp4", KQ])
+sh(f"am force-stop {PK}")
 sh(f"am start -n {PK}/.CanhBaoActivity --es ma {ma}"); time.sleep(4); chup("5_canhbao")
 adb("pull", f"{F}/canhbao_ai", "/tmp/cb")
 for f in os.listdir("/tmp/cb") if os.path.isdir("/tmp/cb") else []:

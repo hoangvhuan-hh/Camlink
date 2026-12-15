@@ -48,10 +48,10 @@ class Dong:
 # ---- T: bám đối tượng
 tong = []
 for hat in range(12):
-    for buoc in (0.5, 1.0):
+    for buoc in (0.1, 0.5, 1.0) if hat < 4 else (0.5, 1.0):      # 2.29.1: 10 lần/giây cũng phải đúng
         c = moi(); d = Dong(hat, 0.8)
         for i in range(int(600 / buoc)): tong += [(hat, buoc, round(i * buoc), x["ten"]) for x in khung(c, d.toi(i * buoc), i * buoc)["canh_bao"] if x["loai"] != "tu_tap"]
-kt(f"T1: đường đông, xe + người đi ngang 10 phút × 24 lượt → KHÔNG báo đỗ lâu / lảng vảng lần nào — {tong[:4]}", tong == [])
+kt(f"T1: đường đông, xe + người đi ngang 10 phút × 28 lượt → KHÔNG báo đỗ lâu / lảng vảng lần nào — {tong[:4]}", tong == [])
 c = moi(); bao = []
 for i in range(160): bao += khung(c, [hop(0.55 + (i * 0.073) % 0.3, 0.8)], i)["canh_bao"]
 kt(f"T1b: mỗi giây một xe KHÁC ở chỗ khác trong vùng suốt 160 giây (lỗi 2.28.1 báo 'xe đỗ lâu') → không báo — {bao}", bao == [])
@@ -69,6 +69,14 @@ for hat in range(12):
 kt(f"T3: xe đỗ thật GIỮA dòng xe chạy, hụt 20% (12 lượt) → lượt nào cũng báo đúng 1 lần, ở giây 118–130 — {kq}", all(len(b) == 1 and 118 <= b[0] <= 130 for b in kq))
 c = moi(); bao = []
 for i in range(300): bao += khung(c, [hop(0.75, 0.8)] if (i % 80) < 45 else [], i)["canh_bao"]
+kq = []
+for hat in range(3):
+    c = moi(); d = Dong(300 + hat, 0.5); r = random.Random(hat); b = []
+    for i in range(1400):
+        kh = d.toi(i * .1) + ([rung(hop(0.78, 0.95), r)] if r.random() > 0.2 else [])
+        b += [i / 10 for x in khung(c, kh, i * .1)["canh_bao"] if x["loai"] == "do_xe_lau"]
+    kq.append(b)
+kt(f"T3b: như T3 nhưng quét 10 lần/giây → vẫn đúng 1 lần, ở giây 118–130 — {kq}", all(len(b) == 1 and 118 <= b[0] <= 130 for b in kq))
 kt(f"T4: xe dừng đèn đỏ 45 giây rồi đi, hết tốp này tới tốp khác cùng chỗ → không cộng dồn thành 'đỗ lâu' — {bao}", bao == [])
 c = moi(); bao = []
 for i in range(60): bao += [(i, x["loai"]) for x in khung(c, [hop(0.6 + 0.25 * abs((i % 20) / 10 - 1), 0.8, 0.05, 0.25, "person")], i)["canh_bao"]]

@@ -20,8 +20,21 @@ class LopVeAI(ctx: Context, private val oHinh: () -> RectF?) : View(ctx) {
 
     init { isClickable = false; isFocusable = false }
 
-    /** Dữ liệu của khung vừa quét xong. */
-    fun dat(moi: JSONObject) { k = moi; luc = System.currentTimeMillis(); invalidate() }
+    private val truot = TruotKhung()      // cho khung đối tượng chạy liền mạch giữa hai lần quét
+
+    /** Kết quả vừa quét xong của khung hình chụp lúc [chup] (mili giây). */
+    fun dat(moi: JSONObject, chup: Long) {
+        val nay = System.currentTimeMillis()
+        truot.batDau()
+        val ds = moi.optJSONArray("ds")
+        if (ds != null) for (i in 0 until ds.length()) {
+            val t = ds.getJSONObject(i); val h = t.getJSONArray("hop"); val v = t.getJSONArray("v")
+            truot.dat(t.getInt("id"), chup - (t.optDouble("cu") * 1000).toLong(), h.getDouble(0).toFloat(), h.getDouble(1).toFloat(), h.getDouble(2).toFloat(), h.getDouble(3).toFloat(),
+                v.getDouble(0).toFloat(), v.getDouble(1).toFloat(), nay)
+        }
+        truot.ketThuc()
+        k = moi; luc = nay; postInvalidateOnAnimation()
+    }
 
     /** Vùng đã lưu, hiện ngay khi có hình, chưa cần chờ model quét xong khung đầu. */
     fun datVung(vung: JSONArray?, vach: JSONObject?) {
@@ -32,7 +45,9 @@ class LopVeAI(ctx: Context, private val oHinh: () -> RectF?) : View(ctx) {
     override fun onDraw(c: Canvas) {
         val o = oHinh() ?: return
         val d = k ?: return
-        ve(c, o, d, resources.displayMetrics.density, System.currentTimeMillis() - luc < CU_QUA_MS)
+        val nay = System.currentTimeMillis(); val con = nay - luc < CU_QUA_MS
+        ve(c, o, d, resources.displayMetrics.density, con) { id -> truot.hop(id, nay) }
+        if (con && (d.optJSONArray("ds")?.length() ?: 0) > 0) postInvalidateOnAnimation()      // còn đối tượng thì vẽ tiếp theo nhịp màn hình
     }
 
     companion object {
@@ -41,7 +56,7 @@ class LopVeAI(ctx: Context, private val oHinh: () -> RectF?) : View(ctx) {
         private fun mau(muc: String) = Color.parseColor(when (muc) { "do" -> "#E24B4A"; "vang" -> "#F5B942"; "xanh" -> "#36D399"; else -> "#C4CCD3" })
 
         /** Vẽ một khung; dùng chung cho lớp trên video và ảnh lưu kèm cảnh báo. */
-        fun ve(c: Canvas, o: RectF, d: JSONObject, dp: Float, coDoiTuong: Boolean) {
+        fun ve(c: Canvas, o: RectF, d: JSONObject, dp: Float, coDoiTuong: Boolean, hopLuc: ((Int) -> FloatArray?)? = null) {
             fun x(v: Double) = o.left + v.toFloat() * o.width()
             fun y(v: Double) = o.top + v.toFloat() * o.height()
             val net = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
@@ -82,11 +97,13 @@ class LopVeAI(ctx: Context, private val oHinh: () -> RectF?) : View(ctx) {
             if (coDoiTuong && ds != null) for (luot in 0..1) for (i in 0 until ds.length()) {
                 val t = ds.getJSONObject(i); val muc = t.optString("muc")
                 if ((muc == "xam") != (luot == 0)) continue
-                if (muc == "xam" && t.optBoolean("hut")) continue      // model vừa hụt: chỉ giữ khung cho thứ đang đếm giờ
-                val h = t.getJSONArray("hop"); val mt = mau(muc)
+                if (!t.optBoolean("hien", true)) continue
+                val hj = t.getJSONArray("hop")
+                val h = hopLuc?.invoke(t.optInt("id")) ?: FloatArray(4) { q -> hj.getDouble(q).toFloat() }
+                val mt = mau(muc)
                 net.color = mt; net.strokeWidth = (if (muc == "xam") 1.2f else 2.5f) * dp
-                val l = x(h.getDouble(0)); val tr = y(h.getDouble(1))
-                c.drawRect(l, tr, x(h.getDouble(2)), y(h.getDouble(3)), net)
+                val l = x(h[0].toDouble()); val tr = y(h[1].toDouble())
+                c.drawRect(l, tr, x(h[2].toDouble()), y(h[3].toDouble()), net)
                 if (muc == "xam") nhan(t.optString("nhan"), l, tr - 16f * dp, Color.parseColor("#990F161D"), Color.WHITE)
                 else nhan(t.optString("nhan"), l, tr - 16f * dp, mt, if (muc == "do") Color.WHITE else Color.parseColor("#2A1C00"))
             }

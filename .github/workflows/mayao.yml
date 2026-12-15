@@ -32,7 +32,7 @@ jobs:
       - name: Cam gia (RTSP + web)
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-          pip install -q requests openpyxl rsa pillow reportlab==4.2.5 cryptography
+          pip install -q numpy requests openpyxl rsa pillow reportlab==4.2.5 cryptography
           bash tools/mayao/camgia.sh
       - name: KVM
         run: |

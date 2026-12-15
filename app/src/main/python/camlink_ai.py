@@ -123,6 +123,7 @@ class BamVet:
     CHO_HUT = 6.0
     TY_LE = 0.5
     NEO = 0.35
+    CUA_SO = 0.8
     TIN_DEU = 0.45    # độ tin trung bình đủ để công nhận một đối tượng thấy đều (một khung lẻ vẫn cần 0,6 theo luật)
 
     def __init__(self):
@@ -143,16 +144,21 @@ class BamVet:
         return min(a, b) < 0.4 * max(a, b)
 
     def nhan(self, ds, luc):
-        self.vet = [v for v in self.vet if luc - v["thay"] <= self.CHO_HUT and luc >= v["thay"]]
+        # xe ĐANG CHẠY mà mất dấu quá 1,5 giây = đã đi khỏi; giữ lại chỉ tổ nhận nhầm xe sau. Đứng yên thì chờ đủ CHO_HUT.
+        self.vet = [v for v in self.vet if 0 <= luc - v["thay"] <= (1.5 if v["doi_tuong"] == "xe" and v["v"] != (0.0, 0.0) else self.CHO_HUT)]
         cap = []
         for i, v in enumerate(self.vet):
             for j, d in enumerate(ds):
                 if v["doi_tuong"] != d["doi_tuong"] or self._khac_co(v, d):
                     continue
-                # người: đoán chỗ kế tiếp theo đà đang đi → hai người đi ngược chiều không bị đổi mã cho nhau
-                dt = min(luc - v["thay"], 2.0) if v["doi_tuong"] == "nguoi" else 0.0
+                # đoán chỗ kế tiếp theo đà đang đi (2.29.1: cả xe) → xe chạy nhanh giữ được mã, hai người đi ngược chiều không đổi mã cho nhau
+                hut = luc - v["thay"]
+                dt = min(hut, 2.0 if v["doi_tuong"] == "nguoi" else 1.0)
                 xa = self._xa({**v, "x": v["x"] + v["vx"] * dt, "y": v["y"] + v["vy"] * dt}, d)
-                if xa <= (0.8 if v["doi_tuong"] == "nguoi" else 0.5):
+                cho = 0.8 if v["doi_tuong"] == "nguoi" else 0.5
+                if hut <= 0.35 and v["n_thay"] < 4:      # mới gặp, chưa biết đi hướng nào; quét nhanh thì nới ra
+                    cho = 1.4
+                if xa <= cho:
                     cap.append((xa, i, j))
         cap.sort()
         co_v, co_d = set(), set()
@@ -163,9 +169,8 @@ class BamVet:
             co_d.add(j)
             v, d = self.vet[i], ds[j]
             yen = self._xa({**v, "x": v["neo"][0], "y": v["neo"][1]}, d) <= self.NEO
-            dt = max(luc - v["thay"], 0.1)
-            v["vx"], v["vy"] = 0.5 * v["vx"] + 0.5 * (d["x"] - v["x"]) / dt, 0.5 * v["vy"] + 0.5 * (d["y"] - v["y"]) / dt
             v.update({k: d[k] for k in ("x", "y", "w", "h")})
+            self._van_toc(v, luc)
             v["tb_tin"] = 0.8 * v["tb_tin"] + 0.2 * d["do_tin"]
             v["do_tin"] = max(v["do_tin"], d["do_tin"])
             if v["n_thay"] >= 4 and v["tb_tin"] >= self.TIN_DEU:      # thấy đều nhiều khung thì chắc hơn một khung lẻ
@@ -185,12 +190,26 @@ class BamVet:
         for j, d in enumerate(ds):
             if j not in co_d:
                 v = dict(d)
-                v.update(vx=0.0, vy=0.0, tb_tin=d["do_tin"])
+                v.update(vx=0.0, vy=0.0, v=(0.0, 0.0), duong=[(luc, d["x"], d["y"])], tb_tin=d["do_tin"])
                 v.update(neo=(d["x"], d["y"]), dung_tu=luc, yen_cuoi=luc, n_neo=1, n_yen=1)
                 self._moi_ma(v, luc)
                 v["thay"] = luc
                 self.vet.append(v)
         return [dict(v, hut=v["thay"] != luc) for v in self.vet]
+
+    def _van_toc(self, v, luc):
+        """Vận tốc = độ dốc đường đi trong cửa sổ CUA_SO giây gần nhất (bớt rung hộp). 'v' là bản để vẽ: xê dịch chưa đáng kể = đứng yên, đúng 0."""
+        v["duong"] = ([p for p in v["duong"] if luc - p[0] <= self.CUA_SO] or v["duong"][-1:]) + [(luc, v["x"], v["y"])]
+        p = v["duong"]
+        n = len(p)
+        tt = sum(q[0] - luc for q in p) / n
+        tx, ty = sum(q[1] for q in p) / n, sum(q[2] for q in p) / n
+        mau = sum((q[0] - luc - tt) ** 2 for q in p) or 1e-9
+        v["vx"] = sum((q[0] - luc - tt) * (q[1] - tx) for q in p) / mau
+        v["vy"] = sum((q[0] - luc - tt) * (q[2] - ty) for q in p) / mau
+        dai = luc - p[0][0]
+        di = max(abs(v["vx"]) * dai / v["w"], abs(v["vy"]) * dai / v["h"])
+        v["v"] = (v["vx"], v["vy"]) if di >= 0.25 else (0.0, 0.0)
 
     def _moi_ma(self, v, luc):
         self._so += 1
@@ -442,7 +461,8 @@ def mo_ta_khung(luat_cam, dong_co, ds, luc):
         muc, giay, can, l = dong_co.tien_do(d, luc)
         ten = d.get("ten") or "Đối tượng"
         nhan = ten if muc == "xam" else (f"{ten} · đã báo" if muc == "do" else f"{ten} · {giay}/{can} giây")
-        ve.append({"id": d["id"], "ten": ten, "muc": muc, "nhan": nhan, "hut": bool(d.get("hut")),
+        ve.append({"id": d["id"], "ten": ten, "muc": muc, "nhan": nhan, "v": [round(x, 4) for x in d.get("v", (0.0, 0.0))], "cu": round(luc - d.get("thay", luc), 3),
+                   "hien": muc != "xam" or luc - d.get("thay", luc) <= 0.7,      # hụt một hai nhịp thì giữ khung, đừng chớp tắt
                    "hop": [round(x, 4) for x in (d["x"] - d["w"] / 2, d["y"] - d["h"], d["x"] + d["w"] / 2, d["y"])]})
         dem[ten.lower()] = dem.get(ten.lower(), 0) + 1
         if muc == "do":

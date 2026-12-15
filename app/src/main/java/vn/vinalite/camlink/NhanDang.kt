@@ -29,7 +29,7 @@ object NhanDang {
         daThu = true
         try {
             val opt = ObjectDetector.ObjectDetectorOptions.builder()
-                .setBaseOptions(BaseOptions.builder().setNumThreads(2).build())
+                .setBaseOptions(BaseOptions.builder().setNumThreads(4).build())
                 .setScoreThreshold(0.4f).setMaxResults(10).build()
             detector = ObjectDetector.createFromFileAndOptions(ctx, MODEL, opt)
         } catch (e: Throwable) {
