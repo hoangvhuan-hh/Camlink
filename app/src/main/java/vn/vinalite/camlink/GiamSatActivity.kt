@@ -95,6 +95,39 @@ class GiamSatActivity : Activity() {
     @Volatile private var dangDo = false
     private var pMo: JSONObject? = null       // điểm đang mở, để vẽ lại khi quay về (vd sau khi bật/tắt cam AI)
     private var daRoiMan = false
+    private val aiCam = ArrayList<Triple<String, Int, String>>()   // (stt, số cam, url) cam đã bật AI ở điểm đang mở
+    private var aiIdx = 0
+    private val aiTick = object : Runnable { override fun run() { aiMotCam(); ui.postDelayed(this, 4000) } }
+
+    /** Mỗi nhịp xử lý 1 cam đã bật AI: chụp 1 khung → model nhận người/xe → động cơ luật → thông báo. */
+    private fun aiMotCam() {
+        if (aiCam.isEmpty()) return
+        val (stt, so, url) = aiCam[aiIdx % aiCam.size]; aiIdx++
+        if (url.isEmpty() || dangMo != stt) return
+        val f = java.io.File(cacheDir, "ai_${stt}_$so.png")
+        boPhat.chupAnh(url, f.absolutePath) { path ->
+            if (path.isEmpty() || dangMo != stt) return@chupAnh
+            Thread {
+                try {
+                    val bmp = android.graphics.BitmapFactory.decodeFile(path) ?: return@Thread
+                    val bbox = NhanDang.nhan(this@GiamSatActivity, bmp)
+                    val luc = System.currentTimeMillis() / 1000.0
+                    val cbs = JSONArray(core().callAttr("ai_khung_tu_model_json", ma, stt, so, bbox, bmp.width, bmp.height, luc).toString())
+                    for (i in 0 until cbs.length()) {
+                        val cb = cbs.getJSONObject(i)
+                        val noi = "⚠ ${cb.optString("ten")} — Cam $so · điểm $stt"
+                        runOnUiThread { ThongBaoAI.bao(this@GiamSatActivity, ma, "Cảnh báo cam AI", noi, (stt + so).hashCode()) }
+                    }
+                } catch (_: Throwable) {}
+            }.start()
+        }
+    }
+
+    private fun xinQuyenThongBao() {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            try { requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 77) } catch (_: Exception) {}
+    }
     private var dangMoMan = false
     private fun khoa(p: JSONObject, c: JSONObject) = "${p.optString("stt")}:${c.optInt("http")}"
     private val nhipDo = object : Runnable { override fun run() { doTatCa(); ui.postDelayed(this, 30_000) } }
@@ -267,6 +300,7 @@ class GiamSatActivity : Activity() {
 
     // ---------------- LƯỚI TỔNG (trực tiếp) ----------------
     private fun veLuoi() {
+        ui.removeCallbacks(aiTick); aiCam.clear()
         boPhat.dungHet(); dangMo = null
         dangPhatO.clear(); oLuoi.clear(); theDiem.clear()
         goc.removeAllViews()
@@ -327,6 +361,7 @@ class GiamSatActivity : Activity() {
     // ---------------- MỘT ĐIỂM: bấy nhiêu cam, bấy nhiêu ô phát trực tiếp ----------------
     private fun moDiem(p: JSONObject) {
         pMo = p
+        ui.removeCallbacks(aiTick); aiCam.clear(); aiIdx = 0
         boPhat.dungHet(); dangMo = p.optString("stt"); dangPhatO.clear()
         goc.removeAllViews()
         val muc = p.optString("muc")
@@ -391,6 +426,7 @@ class GiamSatActivity : Activity() {
             oCam.addView(Button(this).apply {     // 2.26.0/2.26.2 — Bật/sửa cam AI; nút đổi trạng thái khi đã bật
                 text = if (aiBat) "🤖 Cam AI: ĐANG BẬT · sửa" else "🤖 Bật cam AI"; isAllCaps = false; textSize = 12f
                 if (aiBat) { setTextColor(Color.WHITE); background = GradientDrawable().apply { setColor(Color.parseColor("#1D7A46")); cornerRadius = dp(8).toFloat() } }
+                if (aiBat && c.optString("live").isNotEmpty()) aiCam.add(Triple(p.optString("stt"), c.optInt("so"), c.optString("live")))
                 setOnClickListener {
                     startActivity(Intent(this@GiamSatActivity, CamAiActivity::class.java)
                         .putExtra("ma", ma).putExtra("stt", p.optString("stt")).putExtra("cam", c.optInt("so"))
@@ -443,6 +479,8 @@ class GiamSatActivity : Activity() {
         h2.addView(nutDuoi("📋 Chi tiết / sửa") { setResult(RESULT_OK, Intent().putExtra("stt", p.optString("stt"))); finish() }, lp())
         h2.addView(nutDuoi("✕ Đóng") { veLuoi() }, lp())
         duoi.addView(h1); duoi.addView(h2)
+        ui.removeCallbacks(aiTick)
+        if (aiCam.isNotEmpty()) { xinQuyenThongBao(); ui.postDelayed(aiTick, 4000) }   // chạy AI cho cam đã bật ở điểm đang mở
     }
 
     // ---------------- CHẨN ĐOÁN THEO % KHẢ NĂNG LỖI (không khẳng định) ----------------
@@ -671,7 +709,7 @@ class GiamSatActivity : Activity() {
     }
 
     override fun onBackPressed() { if (dangMo != null) veLuoi() else super.onBackPressed() }
-    override fun onPause() { dangMoMan = false; daRoiMan = true; ui.removeCallbacks(nhipDo); ui.removeCallbacks(dongHo); boPhat.tamDung(); super.onPause() }
+    override fun onPause() { dangMoMan = false; daRoiMan = true; ui.removeCallbacks(nhipDo); ui.removeCallbacks(dongHo); ui.removeCallbacks(aiTick); boPhat.tamDung(); super.onPause() }
     override fun onResume() {
         TheoDoi.damBaoChay(this)
         super.onResume(); dangMoMan = true; boPhat.tiepTuc()

@@ -265,4 +265,21 @@ for _f in _glob.glob(os.path.join(_kdir, "*.kt")):
             _trung.append(os.path.basename(_f) + ":" + _n)
 kt(f"N24: không có Activity nào khai báo trùng một hàm vòng đời (đụng = không biên dịch) — {_trung}", not _trung)
 
+# N25 (2.28.0): con mắt — model on-device + vòng chạy + thông báo (đọc nguồn, chưa thử trên máy thật)
+_nd = open(os.path.join(_kdir, "NhanDang.kt"), encoding="utf-8").read()
+_tb = open(os.path.join(_kdir, "ThongBaoAI.kt"), encoding="utf-8").read()
+_gradle = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/build.gradle.kts"), encoding="utf-8").read()
+_ci = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../.github/workflows/build.yml"), encoding="utf-8").read()
+kt("N25a: cầu model dùng ObjectDetector (TFLite), đọc model từ assets, lỗi/không có model → trả [] (không văng)",
+   "ObjectDetector" in _nd and "camlink_nhandang.tflite" in _nd and 'return "[]"' in _nd)
+kt("N25b: gradle có thư viện TFLite + không nén .tflite; CI tải model lúc build",
+   "tensorflow-lite-task-vision" in _gradle and 'noCompress += "tflite"' in _gradle and "camlink_nhandang.tflite" in _ci and "exit 1" in _ci)
+kt("N25c: Giám sát có vòng chạy AI cho cam đã bật (chụp khung → model → động cơ luật)",
+   "aiTick" in _gs and "NhanDang.nhan" in _gs and 'callAttr("ai_khung_tu_model_json"' in _gs and "aiMotCam" in _gs)
+kt("N25d: chỉ chạy AI cho cam ĐÃ bật + có hình; rời điểm/màn thì DỪNG vòng (không chạy nền tốn pin ngoài ý)",
+   "if (aiBat && c.optString(\"live\").isNotEmpty()) aiCam.add" in _gs and "ui.removeCallbacks(aiTick)" in _gs)
+kt("N25e: có cảnh báo → bắn thông báo kênh app (miễn phí), bấm vào mở màn Cảnh báo",
+   "ThongBaoAI.bao" in _gs and "NotificationChannel" in _tb and "CanhBaoActivity" in _tb)
+kt("N25f: xin quyền thông báo (Android 13+) khi bắt đầu chạy AI", "POST_NOTIFICATIONS" in _gs and "xinQuyenThongBao" in _gs)
+
 print(f"\n✓ đi thử như người dùng: {dat}/{dat} đạt")

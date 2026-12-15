@@ -299,4 +299,15 @@ kt(f"E5b: nhật ký cắt còn tối đa 200 mục (mới nhất đứng đầu
    len(K.ai_log_doc("d2", 9999)) <= 200 and K.ai_log_doc("d2")[0]["luc"] >= K.ai_log_doc("d2")[1]["luc"])
 kt("E5c: cổng JSON của nhật ký đọc được cho Kotlin", isinstance(_j2.loads(K.ai_log_doc_json("d2")), list))
 
+# E6: cổng gộp bbox(model)→ds→xử lý khung, một lời gọi cho Kotlin
+K.ai_luu("d2", "1", 11, luat1)
+bb = [{"lop": "person", "do_tin": 0.9, "x1": 300, "y1": 200, "x2": 340, "y2": 440}]  # người giữa khung 640x480
+import json as _j3
+r0 = _j3.loads(K.ai_khung_tu_model_json("d2", "1", 11, _j3.dumps(bb), 640, 480, 0))
+r1 = _j3.loads(K.ai_khung_tu_model_json("d2", "1", 11, _j3.dumps(bb), 640, 480, 5))
+kt(f"E6: bbox model → (tu_model + xử lý khung) một lời gọi; đứng đủ lâu mới báo — 0s:{len(r0)} 5s:{len(r1)}",
+   r0 == [] and len(r1) == 1 and r1[0]["loai"] == "lang_vang")
+kt("E6b: khung không có đối tượng nào thuộc người/xe/động vật → không báo",
+   K.ai_khung_tu_model_json("d2", "1", 11, _j3.dumps([{"lop": "chair", "do_tin": 0.9, "x1": 0, "y1": 0, "x2": 9, "y2": 9}]), 640, 480, 20) == "[]")
+
 print(f"\nKẾT QUẢ: {dat} mục đạt — thu_ai · model on-device + gửi thật ZNS/SMS chưa nối (phần server), chưa thử trên cam thật")

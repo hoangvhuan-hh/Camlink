@@ -3391,6 +3391,17 @@ def ai_xu_ly_khung_json(ma, stt, cam, ds_json, luc):
     return json.dumps(ai_xu_ly_khung(ma, stt, cam, json.loads(ds_json) if ds_json else [], float(luc)), ensure_ascii=False)
 
 
+def ai_khung_tu_model(ma, stt, cam, bbox, rong, cao, luc):
+    """Một lời gọi cho Kotlin: kết quả model (bbox) → ds → xử lý khung → cảnh báo."""
+    import camlink_ai as A
+    return ai_xu_ly_khung(ma, stt, cam, A.tu_model(bbox, rong, cao), luc)
+
+
+def ai_khung_tu_model_json(ma, stt, cam, bbox_json, rong, cao, luc):
+    return json.dumps(ai_khung_tu_model(ma, stt, cam, json.loads(bbox_json) if bbox_json else [],
+                                        float(rong), float(cao), float(luc)), ensure_ascii=False)
+
+
 def ai_doc(ma, stt, cam):
     """Luật AI của một cam (None nếu chưa bật)."""
     try:
