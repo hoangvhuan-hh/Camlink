@@ -2558,10 +2558,20 @@ class MainActivity : Activity() {
                 .setPositiveButton("Kiểm tra từ xa") { _, _ -> moKiemTra() }
                 .setNegativeButton("Đóng", null).show()
             co.size == 1 -> mo(co[0].first[0], co[0].second)
-            else -> AlertDialog.Builder(this)
-                .setTitle("Giám sát dự án nào?")
-                .setItems(co.map { it.first[1] }.toTypedArray()) { _, i -> mo(co[i].first[0], co[i].second) }
-                .show()
+            else -> {
+                fun hoi() = AlertDialog.Builder(this)
+                    .setTitle("Giám sát dự án nào?")
+                    .setItems(co.map { it.first[1] }.toTypedArray()) { _, i -> mo(co[i].first[0], co[i].second) }
+                    .show()
+                if (!ViTri.coQuyen(this)) { hoi(); return }
+                Toast.makeText(this, "Đang xem bạn đứng ở điểm nào…", Toast.LENGTH_SHORT).show()
+                ViTri.lay(this, 4_000) { v ->      // 2.32.1: đứng ở điểm của dự án nào thì vào thẳng dự án đó, khỏi hỏi
+                    val dung = if (v == null) "" else try { org.json.JSONObject(core.callAttr("dang_dung", org.json.JSONArray(co.map { it.first[0] }).toString(), v.latitude, v.longitude).toString()).optString("ma") } catch (_: Exception) { "" }
+                    val i = co.indexOfFirst { it.first[0] == dung }
+                    if (!dangHien) return@lay
+                    if (i >= 0) mo(co[i].first[0], co[i].second) else hoi()
+                }
+            }
         }
     }
 

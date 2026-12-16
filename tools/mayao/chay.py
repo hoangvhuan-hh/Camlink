@@ -32,6 +32,8 @@ K.ai_luu("thuchay", "1", 1, V.tao("duong", [{"loai": "nguoc_chieu"}, {"loai": "d
 K._ghi_du_an("thudinh", {"ten": "Thu dinh", "diem": {"1": {"ten": "Xe dinh", "domain": "10.0.2.2", "so": 1}}})
 K.ai_luu("thudinh", "1", 1, V.tao("duong", [{"loai": "dung_lau"}], [{"vung": [[0, .2], [1, .2], [1, 1], [0, 1]], "huong": [[.2, .95], [.8, .95]]}]))
 open(os.path.join(g, "kq3.json"), "w").write(json.dumps({"diem": [{"stt": "1", "ten": "Xe dinh", "domain": "10.0.2.2", "muc": "xanh", "tong": "ĐẠT", "cam": [{"so": 1, "http": 8080, "rtsp": 8554, "muc": "xanh", "nhan": "Đạt", "live": "rtsp://10.0.2.2:8554/cam2"}]}]}))
+K._ghi_du_an("thudung", {"ten": "Thu cho dung", "diem": {"1": {"ten": "Diem xa", "domain": "10.0.2.2", "so": 1}, "2": {"ten": "Diem dang dung", "domain": "10.0.2.2", "so": 1}}, "toa_do": {"1": [10.95, 106.80], "2": [10.96, 106.80]}})
+open(os.path.join(g, "kq4.json"), "w").write(json.dumps({"du_an": "Thu cho dung", "diem": [{"stt": x, "ten": n, "domain": "10.0.2.2", "muc": "xanh", "tong": "ĐẠT", "cam": [{"so": 1, "http": 8080, "rtsp": 8554, "muc": "xanh", "nhan": "Đạt", "live": "rtsp://10.0.2.2:8554/cam"}]} for x, n in (("1", "Diem xa"), ("2", "Diem dang dung"))]}))
 KHOA = "khoa-bi-mat-32-ky-tu-cho-bai-thu"      # server canh cam thật chạy trên máy CI (mayao.yml), điện thoại ảo thấy nó ở 10.0.2.2
 MS = S.ma_noi("127.0.0.1", 8443, KHOA)
 print("server:", S.goi(MS, "POST", "/cam", {"cho_phep": True, "cam": [{"ma": "thuchay|1|1", "ten": "Cam 1", "diem": "Xe chay", "rtsp": "rtsp://127.0.0.1:8554/cam2", "luat": K.ai_doc("thuchay", "1", 1)}]}))
@@ -60,6 +62,14 @@ def do_dinh():
     return tot
 dinh = do_dinh(); chup("0_dinh"); sh(f"am force-stop {PK}"); print(adb("install", "-r", "-g", "/tmp/that.apk").decode()); sh("logcat -c")
 if not dinh: sys.exit("✖ TRƯỢT: khung không dính vào xe")
+# ---- 2.32.1: mở Giám sát là về đúng điểm đang đứng (GPS giả cách điểm 2 khoảng 20 m); ở xa thì giữ lưới
+def dung_o(lat, ten):
+    sh(f"am force-stop {PK}; logcat -c; settings put secure location_mode 3"); adb("emu", "geo", "fix", "106.80", str(lat)); sh(f"am start -n {PK}/.GiamSatActivity --es file {F}/kq4.json --es ma thudung")
+    for _ in range(8): time.sleep(2); adb("emu", "geo", "fix", "106.80", str(lat))
+    chup(ten); return [l.split("DUNG ")[1].strip() for l in sh("logcat -d -s CamAI:I").splitlines() if "DUNG " in l]
+gan, xa = dung_o(10.9602, "0_dung_gan"), dung_o(10.9550, "0_dung_xa"); print("đang đứng:", gan, xa)
+if not gan or "diem=2 " not in gan[0] or not xa or "diem= " not in xa[0]: sys.exit("✖ TRƯỢT: mở Giám sát không về đúng điểm đang đứng")
+sh(f"am force-stop {PK}; logcat -c")
 print(sh(f"am start -n {PK}/.GiamSatActivity --es file {F}/kq.json --es ma {ma}")); time.sleep(25)
 im = chup("1_luoi"); W, H = im.size
 # 2.31.0 — chạm hình cam ở lưới: phóng kín màn hình; Back: về màn điểm, video KHÔNG phải tải lại; chạm hình lần nữa rồi bấm nút Thoát

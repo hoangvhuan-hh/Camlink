@@ -290,6 +290,28 @@ def diem_gan(lat, lng):
     return [ma, k, da["ten"], da["diem"][k]["ten"], int(m), sat]
 
 
+def dang_dung(ds_ma, lat, lng, toi_da=300):
+    """2.32.1 — người dùng đang đứng ở điểm nào trong các dự án ds_ma (JSON). Trả JSON {ma, stt, ten, so, m}; {} = không đứng gần điểm nào (quá toi_da mét)."""
+    gan = None
+    for ma in json.loads(ds_ma):
+        try:
+            da = _doc_du_an(ma)
+        except (OSError, ValueError):
+            continue
+        for k, td in (da.get("toa_do") or {}).items():
+            d = (da.get("diem") or {}).get(k)
+            if not d or not td:
+                continue
+            m = C.khoang_cach((float(lat), float(lng)), td)
+            if m <= toi_da and (gan is None or m < gan[0]):
+                chinh = str((d.get("chung") or {}).get("stt") or k)      # ghim dùng chung modem → cam nằm ở điểm có modem
+                gan = (m, ma, chinh if chinh in da["diem"] else k, da)
+    if not gan:
+        return "{}"
+    m, ma, k, da = gan
+    return json.dumps({"ma": ma, "stt": k, "ten": da["diem"][k].get("ten", ""), "so": str(da["diem"][k].get("so_lm") or k), "m": int(m)}, ensure_ascii=False)
+
+
 def da_cai_xong(kq, dung):
     """Điểm chỉ tính ĐÃ CÀI XONG khi lượt cài chạy trọn 6 bước (không dừng ở bước nào) và mọi cam đều đạt."""
     return not dung and bool(kq.get("cam")) and all(c.get("ok") for c in kq["cam"]) and not kq.get("thieu_cam")

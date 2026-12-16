@@ -187,3 +187,5 @@ python3 tools/chay_test.py thu_hoiquy     # một bài
   Việc app làm ngầm phải theo đúng quy ước thợ đang dùng (tên luật, cổng), và thứ thợ đã làm tay thì app phải tự nhận ra mà dùng, không bắt làm lại.
 - 16/12/2026 — 2.32.1 học từ modem anh Huan thêm tay (iGate XSW050): 05/12 tôi ghi XSW050 dùng trang login.js như AX3000 chỉ dựa vào ảnh TEM; ảnh trang thật cho thấy nó là trang `content.asp` khác hẳn. Và bộ dò trang luôn điền Index 0 → thêm luật là ghi đè luật cũ.
   Nhìn tem chỉ biết tên máy và mật khẩu, không biết giao diện. Mọi lệnh ghi lên bảng có sẵn phải đọc bảng trước, lấy dòng trống; đọc không ra thì dừng chứ không ghi.
+- 16/12/2026 — 2.32.1 mở Giám sát là về điểm đang đứng: app đã biết vị trí (dùng lúc cài) nhưng màn xem cam vẫn bắt chọn dự án rồi cuộn 48 điểm để tìm.
+  Thứ app dùng ở màn này thì màn kia cũng phải dùng; tự nhảy chỉ khi người dùng chưa chạm gì, và vị trí cũ quá 20 giây thì bỏ (đang chạy xe).

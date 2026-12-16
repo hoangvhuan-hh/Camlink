@@ -72,6 +72,36 @@ class GiamSatActivity : Activity() {
         man.addOnLayoutChangeListener { _, _, tr, _, d, _, _, _, _ -> full?.let { x -> if (x.boc.layoutParams.height != d - tr) ui.post { if (full === x) x.boc.layoutParams = x.boc.layoutParams.apply { height = man.height } } } }      // xoay xong thì hình lấp theo cỡ màn mới
         setContentView(man)
         veLuoi()
+        if (ViTri.coQuyen(this)) toiChoDung(false)
+    }
+
+    // ---------------- 2.32.1 (anh Huan 16/12): vào xem cam thì về đúng điểm đang đứng ----------------
+    private var daCham = false      // người dùng đã tự chạm chọn thì thôi, không kéo màn hình đi chỗ khác
+    override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean { if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) daCham = true; return super.dispatchTouchEvent(e) }
+
+    /** [bam] = người dùng bấm nút: luôn báo kết quả. Tự chạy lúc mở màn: không ở gần điểm nào thì im lặng, giữ lưới. */
+    private fun toiChoDung(bam: Boolean) {
+        if (ma.isEmpty()) return
+        if (!ViTri.coQuyen(this)) { requestPermissions(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION), 78); return }
+        if (bam) Toast.makeText(this, "Đang lấy vị trí…", Toast.LENGTH_SHORT).show()
+        ViTri.lay(this, 15_000) { v ->
+            if (!bam && (daCham || dangMo != null)) return@lay
+            if (v == null) { if (bam) Toast.makeText(this, "Chưa lấy được vị trí. Bật GPS rồi bấm lại.", Toast.LENGTH_LONG).show(); return@lay }
+            val g = try { JSONObject(core().callAttr("dang_dung", JSONArray().put(ma).toString(), v.latitude, v.longitude).toString()) } catch (_: Exception) { JSONObject() }
+            val stt = g.optString("stt")
+            android.util.Log.i("CamAI", "DUNG diem=$stt cach=${g.optInt("m", -1)}m bam=$bam")
+            val p = if (stt.isEmpty()) null else diemList().firstOrNull { it.optString("stt") == stt }
+            when {
+                p != null -> { moDiem(p); Toast.makeText(this, "📍 Đang đứng tại điểm ${soHien(p)} · cách ${g.optInt("m")} m", Toast.LENGTH_LONG).show() }
+                stt.isNotEmpty() -> Toast.makeText(this, "📍 Đang đứng tại điểm ${g.optString("so")} · ${g.optString("ten")}, điểm này chưa được quét. Vào Kiểm tra từ xa để quét.", Toast.LENGTH_LONG).show()
+                bam -> Toast.makeText(this, "Quanh đây 300 m không có điểm nào của dự án này.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 78 && ViTri.coQuyen(this)) toiChoDung(true)
     }
 
     private lateinit var cuon: ScrollView
@@ -532,6 +562,7 @@ class GiamSatActivity : Activity() {
         }
         val h = LinearLayout(this); h.orientation = LinearLayout.HORIZONTAL
         val lp = { LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) } }
+        if (ma.isNotEmpty()) duoi.addView(nut("📍 Chỗ tôi đứng") { toiChoDung(true) }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
         h.addView(nut("🔍 Kiểm tra sâu cả dự án") { setResult(RESULT_OK, Intent().putExtra("kiem_sau", true)); finish() }, lp())
         h.addView(nut("📈 Theo dõi") { TheoDoi.danhSach(this) }, lp())
         duoi.addView(h)
