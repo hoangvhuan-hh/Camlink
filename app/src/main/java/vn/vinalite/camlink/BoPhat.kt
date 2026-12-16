@@ -66,12 +66,18 @@ class BoPhat(private val act: Activity) {
         media.addOption(":network-caching=600")
         mp.media = media
         media.release()
+        goNgheHinh(khung)
+        var chuTruocTai = ""
         val t0 = System.currentTimeMillis()
         trangThai.setTextColor(Color.parseColor("#5B6776"))
         trangThai.text = "⏳ Đang kết nối…"
         mp.setEventListener { ev ->
             when (ev.type) {
-                MediaPlayer.Event.Buffering -> if (ev.buffering < 100f) trangThai.text = "⏳ Đang tải ${ev.buffering.toInt()}%"
+                MediaPlayer.Event.Buffering -> {
+                    val cu = trangThai.text.toString()
+                    if (ev.buffering < 100f) { if (!cu.startsWith("⏳ Đang tải")) chuTruocTai = cu; trangThai.text = "⏳ Đang tải ${ev.buffering.toInt()}%" }
+                    else if (cu.startsWith("⏳ Đang tải") && chuTruocTai.startsWith("🔴")) trangThai.text = chuTruocTai      // tải xong mà không trả chữ lại thì nó đứng mãi ở 98%
+                }
                 MediaPlayer.Event.Vout -> if (ev.voutCount > 0) {
                     coHinhLuc[url] = System.currentTimeMillis()
                     val nl = ngatLuc.remove(url)
@@ -220,28 +226,56 @@ class BoPhat(private val act: Activity) {
         return null
     }
 
-    /** Khung hình đang chiếu (gọi trên luồng giao diện). null = chưa có hình thật (chưa phát / còn đen). */
-    fun khungHinh(khung: FrameLayout, rong: Int = 640, dungLai: Bitmap? = null): Bitmap? {
+    private val ngheHinh = HashMap<FrameLayout, () -> Unit>()
+    /** 2.32.0: gọi [cb] mỗi khi có một khung hình video MỚI hiện ra ở ô này (trên luồng giao diện). Gọi trước phat(). */
+    fun khiCoHinhMoi(khung: FrameLayout, cb: () -> Unit) { ngheHinh[khung] = cb }
+
+    /** Nghe ké bộ nghe của libVLC: chuyển nguyên mọi lời gọi cho nó, chỉ thêm một tiếng báo "có hình mới". */
+    private fun goNgheHinh(khung: FrameLayout) {
+        if (khung !in ngheHinh) return
+        val t = timHinh(khung); val goc = t?.surfaceTextureListener
+        if (t == null || goc == null) { android.util.Log.w("CamAI", "NGHE khong gan duoc"); return }
+        t.surfaceTextureListener = object : TextureView.SurfaceTextureListener by goc {
+            override fun onSurfaceTextureUpdated(st: android.graphics.SurfaceTexture) { goc.onSurfaceTextureUpdated(st); ngheHinh[khung]?.invoke() }
+        }
+    }
+
+    /** Ảnh của khung hình đang hiện, còn nguyên dải đen; [o] = ô hình thật trong ảnh. */
+    class Anh(val bmp: Bitmap, val o: android.graphics.Rect)
+
+    /** Chụp khung hình đang hiện (gọi trên luồng giao diện). rong = bề ngang phần hình thật muốn có; xinAnh = kho ảnh dùng lại. null = chưa có hình. */
+    fun anhHinh(khung: FrameLayout, rong: Int, xinAnh: ((Int, Int) -> Bitmap?)? = null): Anh? {
         val t = timHinh(khung) ?: return null
         if (!t.isAvailable || t.width <= 0 || t.height <= 0 || !dangPhat(khung)) return null
-        // 2.30.0: khung phát thừa dải đen hai bên → cắt đúng ô hình, để model không phí chỗ nhìn dải đen và vùng vẽ không lấn ra ngoài hình
+        // 2.30.0: khung phát thừa dải đen hai bên → chỉ lấy đúng ô hình, để model không phí chỗ nhìn dải đen và vùng vẽ không lấn ra ngoài hình
         doCoHinh(khung)
         val o = oAnh(khung, t.width.toFloat(), t.height.toFloat())
         val ti = rong / (o[2] - o[0]).coerceAtLeast(1f)
         val w = (t.width * ti).toInt().coerceAtLeast(2); val h = (t.height * ti).toInt().coerceAtLeast(2)
-        val ca = try { if (dungLai != null && dungLai.width == w && dungLai.height == h) t.getBitmap(dungLai) else t.getBitmap(w, h) } catch (_: Throwable) { null } ?: return null
+        val ca = try { xinAnh?.invoke(w, h)?.let { t.getBitmap(it) } ?: t.getBitmap(w, h) } catch (_: Throwable) { null } ?: return null
         val url = oKhung[khung]
-        if (url != null && coVideo[url] == null) {      // bộ phát không cho biết cỡ video (có luồng như vậy): tự dò mép hình, lần quét sau dùng
+        if (url != null && coVideo[url] == null) {      // bộ phát không cho biết cỡ video (có luồng như vậy): tự dò mép hình, lần sau dùng
             val px = IntArray(ca.width * ca.height); ca.getPixels(px, 0, ca.width, 0, 0, ca.width, ca.height)
             OAnh.doMep(px, ca.width, ca.height)?.let { coVideo[url] = intArrayOf(it[0], it[1], 1, 1); android.util.Log.i("CamAI", "MEP ${it[0]}:${it[1]}"); canTi(khung); return null }
         }
         val l = (o[0] * ti).toInt().coerceIn(0, w - 2); val tr = (o[1] * ti).toInt().coerceIn(0, h - 2)
-        val b = if (o[0] < 1f && o[1] < 1f) ca else Bitmap.createBitmap(ca, l, tr, rong.coerceAtMost(w - l), ((o[3] - o[1]) * ti).toInt().coerceIn(2, h - tr))
+        return Anh(ca, android.graphics.Rect(l, tr, l + rong.coerceAtMost(w - l), tr + ((o[3] - o[1]) * ti).toInt().coerceIn(2, h - tr)))
+    }
+
+    /** Bề ngang thật của video (điểm ảnh); 0 = chưa biết. */
+    fun rongVideo(khung: FrameLayout) = oKhung[khung]?.let { coVideo[it] }?.get(0)?.takeIf { it > 100 } ?: 0
+
+    /** Như trên nhưng trả ảnh đã cắt sạch dải đen. null = chưa có hình thật (chưa phát / còn đen). */
+    fun khungHinh(khung: FrameLayout, rong: Int = 640): Bitmap? = anhHinh(khung, rong)?.let { catHinh(it) }?.takeIf { !den(it) }
+
+    fun catHinh(a: Anh): Bitmap = Bitmap.createBitmap(a.bmp, a.o.left, a.o.top, a.o.width(), a.o.height())
+
+    fun den(b: Bitmap): Boolean {
         for (i in 1..8) for (j in 1..8) {
             val p = b.getPixel(b.width * i / 9, b.height * j / 9)
-            if (Color.red(p) + Color.green(p) + Color.blue(p) > 24) return b
+            if (Color.red(p) + Color.green(p) + Color.blue(p) > 24) return false
         }
-        return null
+        return true
     }
 
     /** Ô hình thật của video tính theo khung (trừ dải đen hai bên) — lớp vẽ bám theo ô này. */

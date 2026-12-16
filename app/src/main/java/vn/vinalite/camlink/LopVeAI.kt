@@ -20,19 +20,52 @@ class LopVeAI(ctx: Context, private val oHinh: () -> RectF?) : View(ctx) {
 
     init { isClickable = false; isFocusable = false }
 
-    private val truot = TruotKhung()      // cho khung đối tượng chạy liền mạch giữa hai lần quét
+    // ---- 2.32.0: hình và khung đi CÙNG NHAU. Lớp này giữ các khung hình vừa tới, chiếu chậm một nhịp kèm đúng khung bám của hình đó (DongBo). Chỉ gọi trên luồng giao diện.
+    private val db = DongBo()
+    private val anh = java.util.TreeMap<Int, BoPhat.Anh>()      // số khung hình → ảnh
+    private val kho = java.util.ArrayDeque<android.graphics.Bitmap>()      // ảnh chiếu xong, dùng lại
+    private val kq = java.util.TreeMap<Int, JSONObject>()      // số khung hình → kết quả quét
+    private var giu = -1      // khung đang đưa vào model: chưa được dùng lại ảnh
+    private val co = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+    private var ton = 0.0; private var chupXong = 0L
 
-    /** Kết quả vừa quét xong của khung hình chụp lúc [chup] (mili giây). */
-    fun dat(moi: JSONObject, chup: Long) {
+    /** Có khung hình mới: [chup] chụp nó vào ảnh lấy từ kho. Máy không kham nổi thì bỏ bớt khung hình, không để giao diện đơ. */
+    fun hinhMoi(chup: ((Int, Int) -> android.graphics.Bitmap?) -> BoPhat.Anh?) {
         val nay = System.currentTimeMillis()
-        truot.batDau()
+        if (nay - chupXong < ton || anh.size >= 4 && anh.values.sumOf { it.bmp.allocationByteCount.toLong() } > GIU_TOI_DA) return
+        val a = chup { w, h -> kho.firstOrNull { it.width == w && it.height == h }?.also { kho.remove(it) } } ?: return
+        chupXong = System.currentTimeMillis(); ton = .9 * ton + .1 * (chupXong - nay)
+        anh[db.khungMoi(nay)] = a
+        postInvalidateOnAnimation()
+    }
+
+    /** Khung hình nên quét lúc này: (số, ảnh, giờ phim mili giây). Phải gọi quetXong sau khi đã lấy xong ảnh. */
+    fun canQuet(): Triple<Int, BoPhat.Anh, Double>? {
+        val s = db.canQuet(); val a = anh[s] ?: return null
+        giu = s; return Triple(s, a, db.phim(s))
+    }
+
+    fun layAnhXong() { giu = -1 }
+
+    /** Kết quả quét của khung hình số [so]. */
+    fun dat(moi: JSONObject, so: Int) {
+        val nay = System.currentTimeMillis()
+        db.batDau(so, nay)
         val ds = moi.optJSONArray("ds")
         if (ds != null) for (i in 0 until ds.length()) {
             val t = ds.getJSONObject(i); val h = t.getJSONArray("hop"); val v = t.getJSONArray("v")
-            truot.dat(t.getInt("id"), chup - (t.optDouble("cu") * 1000).toLong(), FloatArray(4) { q -> h.getDouble(q).toFloat() }, FloatArray(4) { q -> v.getDouble(q).toFloat() }, nay)
+            db.dat(t.getInt("id"), t.optDouble("cu") < .0005, FloatArray(4) { q -> h.getDouble(q).toFloat() }, FloatArray(4) { q -> v.getDouble(q).toFloat() })
         }
-        truot.ketThuc()
+        db.ketThuc()
+        kq[so] = moi; while (kq.size > 60) kq.pollFirstEntry()
         k = moi; luc = nay; postInvalidateOnAnimation()
+    }
+
+    private var soVe = 0; private var moc = 0L
+    private fun ghiNhip(nay: Long) {      // 5 giây một dòng nhật ký để đo: bao nhiêu khung hình/giây, hình chậm thêm bao nhiêu, chụp một khung tốn bao lâu
+        soVe++; if (nay - moc < 5000) return
+        if (moc > 0) android.util.Log.i("CamAI", "DONGBO ${"%.1f".format(soVe * 1000.0 / (nay - moc))} hinh/giay, cham them ${db.chamThem()}ms, chup ${ton.toInt()}ms, giu ${anh.size} hinh")
+        moc = nay; soVe = 0
     }
 
     /** Vùng đã lưu, hiện ngay khi có hình, chưa cần chờ model quét xong khung đầu. */
@@ -41,16 +74,20 @@ class LopVeAI(ctx: Context, private val oHinh: () -> RectF?) : View(ctx) {
         invalidate()
     }
 
+    private var dangVe = -1
     override fun onDraw(c: Canvas) {
         val o = oHinh() ?: return
-        val d = k ?: return
-        val nay = System.currentTimeMillis(); val con = nay - luc < CU_QUA_MS
-        ve(c, o, d, resources.displayMetrics.density, con, { id -> truot.tuoi(id, nay) <= XAM_CU_MS }) { id -> truot.hop(id, nay) }
-        if (con && (d.optJSONArray("ds")?.length() ?: 0) > 0) postInvalidateOnAnimation()      // còn đối tượng thì vẽ tiếp theo nhịp màn hình
+        val nay = System.currentTimeMillis()
+        val s = db.chieu(nay)
+        while (anh.isNotEmpty() && anh.firstKey() < s && anh.firstKey() != giu) { val b = anh.pollFirstEntry()!!.value.bmp; if (kho.size < 4) kho.add(b) }
+        anh[s]?.let { a -> c.drawBitmap(a.bmp, a.o, o, co); if (s != dangVe) { dangVe = s; ghiNhip(nay) } }
+        val d = (if (s >= 0) kq[db.ketQuaCua(s)] else null) ?: k ?: return
+        ve(c, o, d, resources.displayMetrics.density, s >= 0 && nay - luc < CU_QUA_MS) { id -> db.hop(id, s) }
+        if (anh.size > 1 || nay - luc < CU_QUA_MS) postInvalidateOnAnimation()      // còn khung hình chờ chiếu thì vẽ tiếp theo nhịp màn hình
     }
 
     companion object {
-        const val XAM_CU_MS = 1200L      // khung xám (không có gì phải đếm) quá chừng này chưa quét lại thì tắt
+        const val GIU_TOI_DA = 64_000_000L      // ảnh giữ chờ chiếu, tính bằng byte cho mỗi cam
         const val CU_QUA_MS = 3000L      // hình quét cũ hơn mức này thì bỏ khung đối tượng, chỉ giữ viền vùng
 
         private fun mau(muc: String) = Color.parseColor(when (muc) { "do" -> "#E24B4A"; "vang" -> "#F5B942"; "xanh" -> "#36D399"; else -> "#C4CCD3" })
@@ -70,7 +107,7 @@ class LopVeAI(ctx: Context, private val oHinh: () -> RectF?) : View(ctx) {
         }
 
         /** Vẽ một khung; dùng chung cho lớp trên video và ảnh lưu kèm cảnh báo. */
-        fun ve(c: Canvas, o: RectF, d: JSONObject, dp: Float, coDoiTuong: Boolean, conMoi: ((Int) -> Boolean)? = null, hopLuc: ((Int) -> FloatArray?)? = null) {
+        fun ve(c: Canvas, o: RectF, d: JSONObject, dp: Float, coDoiTuong: Boolean, hopLuc: ((Int) -> FloatArray?)? = null) {
             fun x(v: Double) = o.left + v.toFloat() * o.width()
             fun y(v: Double) = o.top + v.toFloat() * o.height()
             val net = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
@@ -124,9 +161,11 @@ class LopVeAI(ctx: Context, private val oHinh: () -> RectF?) : View(ctx) {
             if (coDoiTuong && ds != null) for (luot in 0..1) for (i in 0 until ds.length()) {
                 val t = ds.getJSONObject(i); val muc = t.optString("muc")
                 if ((muc == "xam") != (luot == 1)) continue
-                if (!t.optBoolean("hien", true) || muc == "xam" && conMoi?.invoke(t.optInt("id")) == false) continue
+                if (!t.optBoolean("hien", true)) continue
                 val hj = t.getJSONArray("hop")
-                val h = hopLuc?.invoke(t.optInt("id")) ?: FloatArray(4) { q -> hj.getDouble(q).toFloat() }
+                val theoHinh = hopLuc?.invoke(t.optInt("id"))
+                if (hopLuc != null && theoHinh == null && muc == "xam") continue      // trên hình đang chiếu không có nó; đang đếm giây (vàng/đỏ) mà model hụt thì giữ chỗ cũ
+                val h = theoHinh ?: FloatArray(4) { q -> hj.getDouble(q).toFloat() }
                 val mt = mau(muc)
                 net.color = mt; net.strokeWidth = (if (muc == "xam") 1.2f else 2.5f) * dp
                 val l = x(h[0].toDouble()); val tr = y(h[1].toDouble())

@@ -96,6 +96,12 @@ cham(*NUT_HD); time.sleep(12); chup("6c_phong_to_hd"); khop("6c_phong_to_hd", 0,
 sh("screenrecord --time-limit 14 --bit-rate 12000000 /data/local/tmp/q.mp4"); adb("pull", "/data/local/tmp/q.mp4", f"{KQ}/xe_chay.mp4"); chup("6_xe_chay")
 open(f"{KQ}/model_chay.txt", "w").write("\n".join(sh("logcat -d -s CamAI:I").splitlines()))
 subprocess.run([sys.executable, os.path.join(GOC, "tools/mayao/do_truot.py"), f"{KQ}/xe_chay.mp4", KQ])
+# 2.32.0 — cùng cảnh đó nhưng đường truyền KHỰNG (mỗi 2,5 giây nghẽn 0,7 giây rồi dồn tới) như cam thật qua 4G: khung vẫn phải nằm trên xe
+nghen = subprocess.Popen("for i in $(seq 1 12); do sleep 1.8; pkill -STOP -f '[r]tsp://127.0.0.1:8554/cam2'; sleep .7; pkill -CONT -f '[r]tsp://127.0.0.1:8554/cam2'; done", shell=True)
+time.sleep(6); sh("screenrecord --time-limit 14 --bit-rate 12000000 /data/local/tmp/q2.mp4"); adb("pull", "/data/local/tmp/q2.mp4", f"{KQ}/xe_khung.mp4"); nghen.wait()
+subprocess.run([sys.executable, os.path.join(GOC, "tools/mayao/do_truot.py"), f"{KQ}/xe_khung.mp4", KQ, "khung"])
+print("\n".join([l[-110:] for l in sh("logcat -d -s CamAI:I").splitlines() if "DONGBO" in l][-6:]))
+if "DONGBO" not in nhat_ky(): sys.exit("✖ TRƯỢT: hình không đi qua lớp đồng bộ")
 subprocess.run("sudo systemctl start camlink-cam", shell=True); time.sleep(60)      # tự canh tiếp cam cũ, không cần app bật lại
 # cam mất hình THẬT: tạm dừng máy phát luồng (kết nối còn, hình không tới) → app phải báo rớt
 subprocess.run("pkill -STOP -f '[r]tsp://127.0.0.1:8554/cam2'", shell=True); time.sleep(32); chup("8_mat_hinh_that")
