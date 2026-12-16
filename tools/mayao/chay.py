@@ -34,6 +34,10 @@ K.ai_luu("thudinh", "1", 1, V.tao("duong", [{"loai": "dung_lau"}], [{"vung": [[0
 open(os.path.join(g, "kq3.json"), "w").write(json.dumps({"diem": [{"stt": "1", "ten": "Xe dinh", "domain": "10.0.2.2", "muc": "xanh", "tong": "ĐẠT", "cam": [{"so": 1, "http": 8080, "rtsp": 8554, "muc": "xanh", "nhan": "Đạt", "live": "rtsp://10.0.2.2:8554/cam2"}]}]}))
 K._ghi_du_an("thudung", {"ten": "Thu cho dung", "diem": {"1": {"ten": "Diem xa", "domain": "10.0.2.2", "so": 1}, "2": {"ten": "Diem dang dung", "domain": "10.0.2.2", "so": 1}}, "toa_do": {"1": [10.95, 106.80], "2": [10.96, 106.80]}})
 open(os.path.join(g, "kq4.json"), "w").write(json.dumps({"du_an": "Thu cho dung", "diem": [{"stt": x, "ten": n, "domain": "10.0.2.2", "muc": "xanh", "tong": "ĐẠT", "cam": [{"so": 1, "http": 8080, "rtsp": 8554, "muc": "xanh", "nhan": "Đạt", "live": "rtsp://10.0.2.2:8554/cam"}]} for x, n in (("1", "Diem xa"), ("2", "Diem dang dung"))]}))
+K.luu_cai_dat("admin", "Thu@12345", "admin", "Thu@12345")      # 2.33.1: thẻ Trang chủ — dự án 48 điểm 117 cam, cài xong 17 điểm 41 cam
+SO = [2, 3] * 21 + [2] * 6
+K._ghi_du_an("cam-an-ninh-tan-trieu-2", {"ten": "Cam an ninh tân triều 2", "diem": {str(i + 1): {"ten": f"TT{i + 1:02d}", "domain": f"t{i}.invalid", "so": n} for i, n in enumerate(SO)}, "toa_do": {}, "da_xong": {str(i): "15/12 09:00" for i in range(1, 18)}})
+K.chon_du_an("cam-an-ninh-tan-trieu-2"); print("trang chủ:", K.trang_chu()[:260])
 KHOA = "khoa-bi-mat-32-ky-tu-cho-bai-thu"      # server canh cam thật chạy trên máy CI (mayao.yml), điện thoại ảo thấy nó ở 10.0.2.2
 MS = S.ma_noi("127.0.0.1", 8443, KHOA)
 print("server:", S.goi(MS, "POST", "/cam", {"cho_phep": True, "cam": [{"ma": "thuchay|1|1", "ten": "Cam 1", "diem": "Xe chay", "rtsp": "rtsp://127.0.0.1:8554/cam2", "luat": K.ai_doc("thuchay", "1", 1)}]}))
@@ -69,6 +73,7 @@ def dung_o(lat, ten):
     chup(ten); return [l.split("DUNG ")[1].strip() for l in sh("logcat -d -s CamAI:I").splitlines() if "DUNG " in l]
 gan, xa = dung_o(10.9602, "0_dung_gan"), dung_o(10.9550, "0_dung_xa"); print("đang đứng:", gan, xa)
 if not gan or "diem=2 " not in gan[0] or not xa or "diem= " not in xa[0]: sys.exit("✖ TRƯỢT: mở Giám sát không về đúng điểm đang đứng")
+sh(f"am force-stop {PK}; logcat -c; am start -n {PK}/.MainActivity"); time.sleep(20); chup("0_trang_chu")
 sh(f"am force-stop {PK}; logcat -c")
 print(sh(f"am start -n {PK}/.GiamSatActivity --es file {F}/kq.json --es ma {ma}")); time.sleep(25)
 im = chup("1_luoi"); W, H = im.size
