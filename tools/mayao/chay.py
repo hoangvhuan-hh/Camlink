@@ -22,17 +22,17 @@ sys.path.insert(0, GOC)
 import camlink_core as K, camlink_viec as V, camlink_server as S
 g = tempfile.mkdtemp(); K.khoi_tao(g)
 ma = "thuai"; os.makedirs(K._thu_muc_du_an(), exist_ok=True)
-K._ghi_du_an(ma, {"ten": "Thu AI", "diem": {"1": {"ten": "TT05", "domain": "10.0.2.2", "so": 1}}})
+K._ghi_du_an(ma, {"ten": "Thu AI", "diem": {"1": {"ten": "TT05", "domain": "10.0.2.2", "so": 1}}, "cai_luc": {"1": time.time()}})
 NUA = [[0.5, 0.02], [0.98, 0.02], [0.98, 0.98], [0.5, 0.98]]
 K.ai_luu(ma, "1", 1, V.tao("duong", [{"loai": "dung_lau", "giay": 60}, {"loai": "di_bo"}], [{"vung": NUA, "huong": [[.6, .9], [.9, .9]]}]))
 open(os.path.join(g, "kq.json"), "w").write(json.dumps({"diem": [{"stt": "1", "ten": "TT05", "domain": "10.0.2.2", "muc": "xanh", "tong": "ĐẠT",
     "cam": [{"so": 1, "http": 8080, "rtsp": 8554, "muc": "xanh", "nhan": "Đạt", "live": "rtsp://10.0.2.2:8554/cam"}]}]}))
-K._ghi_du_an("thuchay", {"ten": "Thu xe chay", "diem": {"1": {"ten": "Xe chay", "domain": "10.0.2.2", "so": 1}}})
+K._ghi_du_an("thuchay", {"ten": "Thu xe chay", "diem": {"1": {"ten": "Xe chay", "domain": "10.0.2.2", "so": 1}}, "cai_luc": {"1": time.time()}})
 K.ai_luu("thuchay", "1", 1, V.tao("duong", [{"loai": "nguoc_chieu"}, {"loai": "dung_lau"}], [{"vung": [[0, .2], [1, .2], [1, 1], [0, 1]], "huong": [[.8, .6], [.2, .6]]}]))      # xe chạy sang phải, làn chỉ sang trái
-K._ghi_du_an("thudinh", {"ten": "Thu dinh", "diem": {"1": {"ten": "Xe dinh", "domain": "10.0.2.2", "so": 1}}})
+K._ghi_du_an("thudinh", {"ten": "Thu dinh", "diem": {"1": {"ten": "Xe dinh", "domain": "10.0.2.2", "so": 1}}, "cai_luc": {"1": time.time()}})
 K.ai_luu("thudinh", "1", 1, V.tao("duong", [{"loai": "dung_lau"}], [{"vung": [[0, .2], [1, .2], [1, 1], [0, 1]], "huong": [[.2, .95], [.8, .95]]}]))
 open(os.path.join(g, "kq3.json"), "w").write(json.dumps({"diem": [{"stt": "1", "ten": "Xe dinh", "domain": "10.0.2.2", "muc": "xanh", "tong": "ĐẠT", "cam": [{"so": 1, "http": 8080, "rtsp": 8554, "muc": "xanh", "nhan": "Đạt", "live": "rtsp://10.0.2.2:8554/cam2"}]}]}))
-K._ghi_du_an("thudung", {"ten": "Thu cho dung", "diem": {"1": {"ten": "Diem xa", "domain": "10.0.2.2", "so": 1}, "2": {"ten": "Diem dang dung", "domain": "10.0.2.2", "so": 1}, "3": {"ten": "TT07 chua cai", "so": 2}}, "toa_do": {"1": [10.95, 106.80], "2": [10.96, 106.80], "3": [10.97, 106.80]}})
+K._ghi_du_an("thudung", {"ten": "Thu cho dung", "diem": {"1": {"ten": "Diem xa", "domain": "10.0.2.2", "so": 1}, "2": {"ten": "Diem dang dung", "domain": "10.0.2.2", "so": 1}, "3": {"ten": "TT07 chua cai", "so": 2}}, "cai_luc": {"2": time.time()}, "toa_do": {"1": [10.95, 106.80], "2": [10.96, 106.80], "3": [10.97, 106.80]}})
 open(os.path.join(g, "kq4.json"), "w").write(json.dumps({"du_an": "Thu cho dung", "diem": [{"stt": x, "ten": n, "domain": "10.0.2.2", "muc": "xanh", "tong": "ĐẠT", "cam": [{"so": 1, "http": 8080, "rtsp": 8554, "muc": "xanh", "nhan": "Đạt", "live": "rtsp://10.0.2.2:8554/cam"}]} for x, n in (("1", "Diem xa"), ("2", "Diem dang dung"))]}))
 K.luu_cai_dat("admin", "Thu@12345", "admin", "Thu@12345")      # 2.33.1: thẻ Trang chủ — dự án 48 điểm 117 cam, cài xong 17 điểm 41 cam
 SO = [2, 3] * 21 + [2] * 6
@@ -160,8 +160,19 @@ o = _r.search(r'text="(?:Cài điểm này|CÀI ĐIỂM NÀY)"[^>]*bounds="\[(\d
 if o: x1, y1, x2, y2 = map(int, o.groups()); cham((x1 + x2) // 2, (y1 + y2) // 2); time.sleep(25); chup("9_bam_cai")
 print("chưa cài:", hoi, bool(o))
 if not hoi or not o: sys.exit("✖ TRƯỢT: đứng ở điểm chưa cài mà không có nút Cài điểm này")
+def bam_chu(mau):
+    sh("uiautomator dump /data/local/tmp/u.xml"); o = _r.search(r'text="[^"]*' + mau + r'[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', sh("cat /data/local/tmp/u.xml"), _r.I)
+    if o: x1, y1, x2, y2 = map(int, o.groups()); cham((x1 + x2) // 2, (y1 + y2) // 2)
+    return bool(o)
+dung_o(10.9550, "9_luoi"); tk = bam_chu("Tìm điểm"); time.sleep(3); sh("input text tt07"); time.sleep(3); chup("9_tim_diem")
+sh("uiautomator dump /data/local/tmp/u.xml"); thay = "TT07 chua cai" in sh("cat /data/local/tmp/u.xml")
 # Trang chủ để CUỐI: mở nó là app đặt lại tên file dự án theo tên dự án
 sh(f"am force-stop {PK}; am start -n {PK}/.MainActivity"); time.sleep(25); chup("8_trang_chu"); cham(120, 235); time.sleep(3); chup("8_trang_chu_doi"); sh("input keyevent 4"); time.sleep(2); cham(150, 272); time.sleep(3); chup("8_tung_diem")
 dn = [l for l in sh("logcat -d -s CamAI:I").splitlines() if "DODDNS" in l]; print("dò DDNS:", dn[-1:] )
 if not dn: sys.exit("✖ TRƯỢT: mở app không tự dò DDNS")
+# 2.33.3 — "Vừa cài" ở Trang chủ bấm là ra hình; trong Giám sát có ô tìm điểm
+sh(f"am force-stop {PK}; am start -n {PK}/.MainActivity"); time.sleep(25)
+vc = bam_chu("Vừa cài"); time.sleep(20); chup("8_vua_cai"); dung = "GiamSat" in sh("dumpsys activity activities | grep -i ResumedActivity")
+print("vừa cài:", vc, dung, "· tìm điểm:", tk, thay)
+if not (vc and dung and tk and thay): sys.exit("✖ TRƯỢT: 'Vừa cài' ở Trang chủ / ô tìm điểm không chạy")
 print("KẾT QUẢ: đạt — Cam AI đi trọn đường trên điện thoại ảo")

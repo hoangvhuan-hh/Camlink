@@ -72,7 +72,11 @@ class GiamSatActivity : Activity() {
         man.addOnLayoutChangeListener { _, _, tr, _, d, _, _, _, _ -> full?.let { x -> if (x.boc.layoutParams.height != d - tr) ui.post { if (full === x) x.boc.layoutParams = x.boc.layoutParams.apply { height = man.height } } } }      // xoay xong thì hình lấp theo cỡ màn mới
         setContentView(man)
         veLuoi()
-        if (ViTri.coQuyen(this)) toiChoDung(false)
+        val moDiemS = intent.getStringExtra("mo_diem") ?: ""      // Trang chủ bấm "Vừa cài …" → vào thẳng hình điểm đó
+        if (moDiemS.isNotEmpty()) {
+            val p = diemList().firstOrNull { it.optString("stt") == moDiemS }
+            if (p != null && coCamLen(p)) moDiem(p) else try { layHinhDiem(JSONObject(core().callAttr("the_diem", ma, moDiemS).toString())) } catch (_: Exception) {}
+        } else if (ViTri.coQuyen(this)) toiChoDung(false)
         tuThemCam()
     }
 
@@ -258,7 +262,47 @@ class GiamSatActivity : Activity() {
 
     private fun diemList(): List<JSONObject> {
         val ds = kq.optJSONArray("diem") ?: JSONArray()
-        return (0 until ds.length()).map { ds.getJSONObject(it) }.sortedBy { it.optString("stt").toIntOrNull() ?: 9999 }
+        return (0 until ds.length()).map { ds.getJSONObject(it) }.sortedBy { (it.optString("so_hien").ifEmpty { it.optString("stt") }).toIntOrNull() ?: 9999 }
+            .let { l -> if (moiTruoc()) l.sortedByDescending { it.optDouble("cai_luc", 0.0) } else l }
+    }
+
+    /** 2.33.3 (anh Huan 16/12 18:09): điểm cài sau lên đầu; người dùng đổi sang theo số điểm thì nhớ. */
+    private fun moiTruoc() = getSharedPreferences("camlink", MODE_PRIVATE).getString("gs_sap", "moi") == "moi"
+    private fun chonSapXep() {
+        AlertDialog.Builder(this).setTitle("Sắp xếp điểm")
+            .setSingleChoiceItems(arrayOf("Mới cài trước", "Theo số điểm"), if (moiTruoc()) 0 else 1) { d, i ->
+                getSharedPreferences("camlink", MODE_PRIVATE).edit().putString("gs_sap", if (i == 0) "moi" else "so").apply()
+                d.dismiss(); veLuoi(); cuon.scrollTo(0, 0)
+            }.setNegativeButton("Đóng", null).show()
+    }
+    /** 2.33.3 (anh Huan 18:10): gõ vài chữ là ra điểm, chạm là lên hình; chưa có hình thì hỏi cài. */
+    private fun timDiem() {
+        val o = android.widget.EditText(this).apply { hint = "Ví dụ: 24, TT07, xang26"; isSingleLine = true }
+        val ds = android.widget.ListView(this)
+        val hop = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), 0); addView(o); addView(ds, LinearLayout.LayoutParams(-1, dp(320))) }
+        val d = AlertDialog.Builder(this).setTitle("Tìm điểm").setView(hop).setNegativeButton("Đóng", null).create()
+        var kqTim = JSONArray()
+        fun tim() {
+            kqTim = try { JSONArray(core().callAttr("tim_diem", ma, o.text.toString()).toString()) } catch (_: Exception) { JSONArray() }
+            ds.adapter = android.widget.ArrayAdapter(this, android.R.layout.simple_list_item_1, (0 until kqTim.length()).map { kqTim.getJSONObject(it).let { x ->
+                (if (x.optInt("cai") > 0) "🎥 " else "⬜ ") + "${x.optString("so")} · ${x.optString("ten")} · " + (if (x.optInt("cai") > 0) "${x.optInt("cai")}/${x.optInt("tong")} cam" else "chưa cài") +
+                    x.optString("domain").let { m -> if (m.isEmpty()) "" else "\n" + m.substringBefore(".") } } })
+        }
+        o.addTextChangedListener(object : android.text.TextWatcher {
+            override fun afterTextChanged(s: android.text.Editable?) = tim()
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+        })
+        ds.setOnItemClickListener { _, _, i, _ ->
+            val x = kqTim.getJSONObject(i); d.dismiss()
+            val p = diemList().firstOrNull { it.optString("stt") == x.optString("stt") }
+            if (p != null && coCamLen(p)) moDiem(p) else layHinhDiem(x)
+        }
+        tim(); d.show()
+    }
+    private fun nhanMoi(p: JSONObject): String {
+        val t = (p.optDouble("cai_luc", 0.0) * 1000).toLong()
+        return if (t > System.currentTimeMillis() - 86_400_000L) "🆕 cài " + java.text.SimpleDateFormat("HH:mm dd/MM", java.util.Locale.US).format(java.util.Date(t)) + " · " else ""
     }
 
     private fun camLen(p: JSONObject) = (p.optJSONArray("cam") ?: JSONArray()).let { cs ->
@@ -597,12 +641,14 @@ class GiamSatActivity : Activity() {
             setOnClickListener { startActivity(Intent(this@GiamSatActivity, CanhBaoActivity::class.java).putExtra("ma", ma)) }
         })
         goc.addView(chu("Xanh = trả lời trong lần đo gần nhất (30 giây/lần) · video luồng phụ ở ô đang hiện · chạm hình cam để xem kín màn hình, chạm tên điểm để mở điểm", 10f, false, "#9AA8B5").apply { setPadding(dp(4), 0, dp(4), dp(6)) })
+        if (ma.isNotEmpty()) goc.addView(Button(this).apply { text = "🔎 Tìm điểm (số, TT…, tên miền)"; isAllCaps = false; textSize = 14f; setOnClickListener { timDiem() } })
+        goc.addView(chu("⇅ Sắp xếp: " + (if (moiTruoc()) "Mới cài trước" else "Theo số điểm") + " ▾", 13f, true, "#8FC7FF").apply { setPadding(dp(4), dp(8), dp(4), dp(6)); setOnClickListener { chonSapXep() } })
         val rong = (coMan().first / resources.displayMetrics.density).toInt() - 16
         for (p in diemList()) {
             val k = LinearLayout(this)
             k.orientation = LinearLayout.VERTICAL
             k.setPadding(dp(6), dp(6), dp(6), dp(6))
-            val dau = chu("Điểm ${soHien(p)} · ${p.optString("ten")}", 13f, true, "#E7EDF2").apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }
+            val dau = chu("${nhanMoi(p)}Điểm ${soHien(p)} · ${p.optString("ten")}", 13f, true, "#E7EDF2").apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }
             k.addView(dau)
             theDiem[p.optString("stt")] = k to dau
             val cs = p.optJSONArray("cam") ?: JSONArray()

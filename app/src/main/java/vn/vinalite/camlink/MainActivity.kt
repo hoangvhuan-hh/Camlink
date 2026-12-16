@@ -2271,6 +2271,18 @@ class MainActivity : Activity() {
         dhThe.addView(h, lpDoc(tren = 12))
         dhThe.addView(chu(if (dangDo) "⏳ Đang dò tên miền các điểm…" else if (j.optString("luc").isEmpty()) "Chưa dò lần nào" else (if (j.optBoolean("vua_do")) "Dò tên miền lúc " else "Kiểm từ xa lúc ") + j.optString("luc"), 12f, M_MO), lpDoc(tren = 8))
         if (j.optInt("chua_ghi_so") > 0) dhThe.addView(chu("${j.optInt("chua_ghi_so")} điểm chưa ghi số cam nên chưa tính vào tổng", 12f, M_MO), lpDoc(tren = 8))
+        j.optJSONObject("vua_cai")?.let { v ->      // 2.33.3: cài xong thoát ra vẫn tìm lại được hình ngay
+            val n = chu("🆕 Vừa cài: ${v.optString("so")} · ${v.optString("ten")} (${v.optString("luc")})  ▶ Xem hình", 14f, M_LAM, dam = true)
+            n.background = bo("#FFFFFF", 12); n.setPadding(dp(12), dp(10), dp(12), dp(10))
+            n.setOnClickListener {
+                if (ban() || !sanSang()) return@setOnClickListener
+                maGiamSatDangMo = ma
+                val f = File(cacheDir, "giamsat.json")
+                f.writeText(try { core.callAttr("giam_sat_ds", ma).toString().ifEmpty { "{\"diem\":[]}" } } catch (_: Exception) { "{\"diem\":[]}" })
+                startActivityForResult(Intent(this, GiamSatActivity::class.java).putExtra("file", f.absolutePath).putExtra("ma", ma).putExtra("mo_diem", v.optString("stt")), maGiamSatDH)
+            }
+            dhThe.addView(n, lpDoc(tren = 10))
+        }
         dhThe.setOnClickListener { moDiemLoi(ma) }
         if (loi > 0) dhChamGS.visibility = android.view.View.VISIBLE
     }

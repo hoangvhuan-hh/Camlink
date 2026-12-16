@@ -467,6 +467,23 @@ def _the_diem(ma, da, k):
     return {"ma": ma, "stt": k, "ten": d.get("ten", ""), "so": str(d.get("so_lm") or k), "domain": d.get("domain", ""), "cai": r.get("cai", 0), "tong": r.get("tong", 0)}
 
 
+def tim_diem(ma, q):
+    """Tìm nhanh một điểm theo số điểm, mã TT, tên, tên miền (bỏ dấu, gõ một phần). Trống = mọi điểm, mới cài trước."""
+    import camlink_litemark as L
+    da, ls = _doc_du_an(str(ma)), _lich_su_kiem(str(ma))
+    gon = lambda t: re.sub(r"[^a-z0-9]", "", L._chuan(str(t or "")))
+    k, ra = gon(q), []
+    for r in _tien_do_tung_diem(str(ma), da, ls):
+        if r["mat"]:
+            continue
+        d = da["diem"][r["stt"]]
+        so, ten, dom = str(r["so_hien"]), gon(d.get("ten")), gon(str(d.get("domain") or "").split(".")[0])
+        hang = 0 if not k or k == so or k == ten else 1 if ten.startswith(k) else 2 if k in ten or k in dom else 9
+        if hang < 9:
+            ra.append((hang, -_cai_luc(da, r["stt"]), int(so) if so.isdigit() else 9999, dict(_the_diem(str(ma), da, r["stt"]), m=-1, gan=[])))
+    return json.dumps([x[3] for x in sorted(ra, key=lambda x: x[:3])], ensure_ascii=False)
+
+
 def the_diem(ma, stt):
     """Thông tin một điểm cho hộp 'Chỗ tôi đứng' khi người dùng đổi sang điểm sát bên."""
     return json.dumps(dict(_the_diem(str(ma), _doc_du_an(str(ma)), str(stt)), m=-1, gan=[]), ensure_ascii=False)
@@ -645,6 +662,18 @@ def _so_hien(d, stt):
     return str((d or {}).get("so_lm") or stt)
 
 
+def _cai_luc(da, k):
+    """Giờ cài điểm (giây), 0 = không rõ / cài từ trước khi dùng app."""
+    t = (da.get("cai_luc") or {}).get(str(k))
+    if t:
+        return float(t)
+    try:
+        hs = (da.get("ho_so") or {}).get(str(k)) or {}
+        return time.mktime(time.strptime(hs["luc"], "%d/%m/%Y %H:%M")) if any(c.get("ok") is not False for c in hs.get("cam") or []) else 0
+    except (KeyError, ValueError):
+        return 0
+
+
 def gan_so_hien(ma, kq):
     """Gắn "so_hien" (số LiteMark hiện tại) vào từng điểm của kết quả kiểm — màn Kiểm tra từ xa / Giám sát hiện số này."""
     try:
@@ -655,6 +684,7 @@ def gan_so_hien(ma, kq):
     for p in (kq or {}).get("diem", []):
         d = dm.get(str(p.get("stt")))
         p["so_hien"] = _so_hien(d, p.get("stt"))
+        p["cai_luc"] = _cai_luc(da, p.get("stt"))
         if d and da.get("nguon") == "litemark":      # 2.32.2: kết quả quét cũ vẫn hiện đúng tên, vị trí hiện tại của LiteMark
             p["ten"] = d.get("ten") or p.get("ten", "")
             td = (da.get("toa_do") or {}).get(str(p.get("stt")))
@@ -1532,6 +1562,7 @@ def _chay_that(ma, stt, may_ip, gw, log, nguon=""):
         ok = [c["so"] for c in k.get("cam", []) if c.get("ok")]
         if ok:
             _ghi_cam_ok(da, stt, ok, f"app cài {time.strftime('%d/%m')}")
+            da.setdefault("cai_luc", {})[stt] = time.time()
             (da.get("cai_tay") or {}).pop(stt, None)
         # Số cam của điểm theo SỰ THẬT vừa đếm tại chỗ: file/ghim ghi ít hơn (vd "0 cam") thì nâng lên, để Giám sát / Kiểm tra từ xa
         # hiện đủ cam. Không tự GIẢM (cam có thể đang mất điện) — giảm thì người dùng sửa tay.
@@ -2465,7 +2496,7 @@ def do_ddns(ma, ep=False):
                 len_[k].append(n)
             if x and (k, n) not in co_hinh:      # lên mà chưa có hình trong hệ thống → vào lấy; cam đã có hình thì thôi, không làm phiền cam
                 can.add(k)
-        _nho_cam_len(ma, [{"stt": k, "cam": [{"so": n, "muc": "xanh"} for n in v]} for k, v in len_.items()])
+        _nho_cam_len(ma, [{"stt": k, "cam": [{"so": n, "muc": "xanh"} for n in v]} for k, v in len_.items()], lan_dau=not da.get("da_do"))
         _DO_LUC[ma] = time.time()
         if not T.doc_lich_su(GOC, ma):
             T.ghi_lich_su(GOC, ma, {"luc": time.strftime("%d/%m/%Y %H:%M"), "du_an": da.get("ten", ""), "diem": []})
@@ -2515,16 +2546,22 @@ def giam_sat_ds(ma):
     return json.dumps(ls, ensure_ascii=False) if ls["diem"] else ""
 
 
-def _nho_cam_len(ma, ds):
+def _nho_cam_len(ma, ds, lan_dau=False):
     """Cam trả lời khi kiểm từ xa = đã cấu hình → ghi sổ, mai mất điện vẫn tính đã cài."""
     moi = {str(p.get("stt")): [c.get("so") for c in p.get("cam", []) if c.get("muc") == "xanh" and c.get("so")] for p in ds}
     try:
         da = _doc_du_an(ma)
-        cu = json.dumps(da.get("cam_ok"), sort_keys=True)
+        dau = lambda: json.dumps([da.get("cam_ok"), da.get("cai_luc"), da.get("da_do")], sort_keys=True)
+        cu = dau()
         for s, n in moi.items():
             if n and s in da.get("diem", {}):
+                # thợ cài tay: lần đầu tiên thấy điểm này lên = vừa cài. Lần dò đầu của dự án thì cam nào cũng "lần đầu thấy" → không tính
+                if da.get("da_do") and not lan_dau and not any(((da.get(x) or {}).get(s)) for x in ("cam_ok", "da_xong", "ho_so", "vet", "cai_luc")):
+                    da.setdefault("cai_luc", {})[s] = time.time()
                 _ghi_cam_ok(da, s, n, f"thấy lên {time.strftime('%d/%m')}")
-        if json.dumps(da.get("cam_ok"), sort_keys=True) != cu:
+        if lan_dau:
+            da["da_do"] = True
+        if dau() != cu:
             _ghi_du_an(ma, da)
     except (OSError, ValueError):
         pass
@@ -3339,6 +3376,12 @@ def trang_chu():
         chon = ""
     ma = next((m for m in (_DANG_CAI.get("ma"), chon, tq.get("gan_nhat_ma")) if m in co), ds[0]["ma"] if ds else "")
     ra = json.loads(tien_do_du_an(ma)) if ma else {"ma": "", "tong": 0}
+    ra["vua_cai"] = None      # điểm cài gần nhất trong 3 ngày → một chạm là xem lại hình
+    if ma:
+        da = _doc_du_an(ma)
+        t, k = max(((_cai_luc(da, k), k) for k, d in da.get("diem", {}).items() if not d.get("lm_mat")), default=(0, ""))
+        if t > time.time() - 3 * 86400:
+            ra["vua_cai"] = {"stt": k, "so": _so_hien(da["diem"][k], k), "ten": da["diem"][k].get("ten", ""), "luc": time.strftime("%H:%M %d/%m", time.localtime(t))}
     ra.update(so_du_an=len(ds), ds=ds, theo_doi=tq.get("theo_doi", 0))
     return json.dumps(ra, ensure_ascii=False)
 
