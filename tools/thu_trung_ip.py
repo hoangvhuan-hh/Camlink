@@ -115,6 +115,7 @@ if "--do" in sys.argv: print("\n".join(nk[-40:])); os._exit(0)
 kt("T1: 3 cam cùng IP, lên chậm → một lần bấm là đủ, không trùng IP", lan == 1 and not TRUNG and ip3() == DU3 and not d)
 kt("T1: mỗi cam giữ đúng số theo MAC", len(K._doc_du_an("tt").get("cap_ip", {}).get("44", {})) == 3)
 kt("T1: điểm tính là đã cài", bool(K._doc_du_an("tt").get("da_xong", {}).get("44")))
+kt(f"T1: quét được 3 cam → đúng 3 luật HTTPS 443/4431/4432 — {[x for x in Modem.nat if x.startswith('Cam')]}", [(x.split("|")[1], x.split("|")[6]) for x in Modem.nat if x.startswith("Cam")] == [("443", "127.0.8.200"), ("4431", "127.0.8.201"), ("4432", "127.0.8.202")])
 kt("T1: cổng modem mở đủ cho 3 cam", sum(1 for x in Modem.nat if re.match(r"cam\d", x)) == 6)
 het()
 

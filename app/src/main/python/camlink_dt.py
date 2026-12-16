@@ -1542,7 +1542,7 @@ def hoi_ip_ngoai():
 
 def https_cam(ket_qua, user, pw, log=None, khoa=None):
     """2.32.1 — cổng HTTPS từng cam: cam 1 443, cam 2 4431, cam 3 4432, cam 4 4434 (ngoài = trong). Trả [(tên, cổng ngoài, IP, cổng trong)].
-    Việc phụ, làm sau khi cam đã đạt: cam không cho đổi cổng thì trong trỏ vào cổng HTTPS cam đang dùng; cam không có HTTPS thì bỏ qua. CHƯA thử trên cam thật."""
+    Việc phụ, làm sau khi cam đã đạt: cam không cho đổi cổng thì trong trỏ vào cổng HTTPS cam đang dùng; cam chưa có HTTPS vẫn thêm luật ngoài = trong (bao nhiêu cam bấy nhiêu luật). CHƯA thử trên cam thật."""
     log = log or globals()["log"]
     ra = []
     for k in ket_qua:
@@ -1560,8 +1560,8 @@ def https_cam(ket_qua, user, pw, log=None, khoa=None):
             if mo(ip, can, 2):
                 dang = can
             elif not mo(ip, dang, 2):
-                log(f"   · Cam {i + 1} không có trang HTTPS → không mở cổng {can}")
-                continue
+                dang = can      # anh Huan 16/12: bao nhiêu cam thì bấy nhiêu luật — cam chưa bật HTTPS vẫn mở sẵn đúng quy ước như thêm tay
+                log(f"   · Cam {i + 1} chưa trả lời HTTPS → vẫn thêm luật {can}, cam bật HTTPS cổng {can} là dùng được")
             elif not any("Đã đúng sẵn" in str(g) for g in k.get("ghi", [])):      # cam đang chạy từ trước thì không đụng vào cam
                 try:
                     if nen_tang(ip, k["http"]) == "unv":
@@ -1582,7 +1582,8 @@ def https_cam(ket_qua, user, pw, log=None, khoa=None):
             k["https"] = can
             ra.append((f"Cam{i + 1}", can, ip, dang))
         except Exception as e:
-            log(f"   · Cam {i + 1}: chưa làm được cổng HTTPS ({str(e)[:80]})")
+            log(f"   · Cam {i + 1}: chưa kiểm được cổng HTTPS ({str(e)[:80]}) → vẫn thêm luật {can}")
+            ra.append((f"Cam{i + 1}", can, ip, can))
     return ra
 
 

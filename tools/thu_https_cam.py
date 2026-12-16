@@ -31,7 +31,9 @@ r = diem(4); kt("H1: đúng quy ước của anh Huan: 443 → .200, 4431 → .2
 kt("H2: cổng HTTPS trên cam đã đổi thật; cam 1 đúng sẵn thì không gửi lệnh nào", [CAM[f"192.168.1.{200 + i}"]["HTTPS"] for i in range(4)] == [443, 4431, 4432, 4434] and "lenh" not in CAM["192.168.1.200"])
 r = diem(2, c2={"tu_choi": True}); kt("H3: cam 2 không cho đổi cổng → vẫn mở 4431 ở ngoài, trong trỏ 443", r[1] == ("Cam2", 4431, "192.168.1.201", 443), r)
 r = diem(2, g2=["Đã đúng sẵn — giữ nguyên, không đổi gì"]); kt("H4: cam đang chạy tốt từ trước → không đụng vào cam, chỉ thêm luật", r[1] == ("Cam2", 4431, "192.168.1.201", 443) and "lenh" not in CAM["192.168.1.201"], r)
-r = diem(2, c1={"HTTPS": 0}); kt("H5: cam không có trang HTTPS → bỏ qua, không mở cổng chết", [x[0] for x in r] == ["Cam2"], r)
+r = diem(3, c2={"HTTPS": 0}); kt("H5: anh Huan 16/12 13:39 — bao nhiêu cam thì bấy nhiêu luật: cam chưa bật HTTPS vẫn có luật đúng quy ước (ngoài = trong)", r == [("Cam1", 443, "192.168.1.200", 443), ("Cam2", 4431, "192.168.1.201", 4431), ("Cam3", 4432, "192.168.1.202", 4432)], r)
+def hong(*a): raise RuntimeError("rớt mạng")
+cu_mo, C.mo = C.mo, hong; r = diem(2); C.mo = cu_mo; kt("H5b: đang làm mà cam lỗi → luật của cam đó vẫn được thêm", [x[1] for x in r] == [443, 4431], r)
 
 class Mdm:
     def __init__(s, hong=()): s.nat, s.hong = [], hong
