@@ -197,3 +197,5 @@ python3 tools/chay_test.py thu_hoiquy     # một bài
   Con số to nhất trên màn hình phải trả lời đúng câu người dùng đang hỏi (dự án này xong bao nhiêu %), mẫu số lấy từ kế hoạch (LiteMark / file) chứ không từ phần đã đo; hai dự án khác nhau không cộng chung.
 - 16/12/2026 — 2.33.0 không ra được bản: tôi sửa "bao nhiêu cam bấy nhiêu luật HTTPS" rồi chỉ chạy 2 bài liên quan mà đẩy thẳng `main`, ba bài khác đếm luật modem bị đỏ → mất một lượt dựng 20 phút trong lúc anh Huan đang chờ ngoài điểm.
   Sửa thứ ghi lên modem / cam thì chạy đủ các bài đi trọn chuỗi cài (buoc, caitron, nhieucam, motluot, suamodem) trên nhánh trước khi vào `main`, dù chỉ sửa hai dòng.
+- 16/12/2026 — 2.33.2 đếm dư cam: LiteMark trả so_camera đã gồm cam biển số, app cộng thêm so_camera_bs → 24 điểm Tân Triều dư 38 cam, điểm 2 cam bị báo thiếu 2 và không mở cổng modem. Bài thử cũ (S2) còn ghi hẳn "3 + 1 = 4" là đúng; tôi thấy TT31 "(4 cam)" trên ảnh 13:59 mà không đối chiếu.
+  Hai số từ API khác phải hỏi rõ "gồm hay cộng thêm" bằng dữ liệu thật trước khi cộng; bài thử chỉ canh được điều người viết nó hiểu đúng. Sửa cách đếm thì phải sửa luôn số sai đã lưu trên máy người dùng.

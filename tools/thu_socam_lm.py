@@ -33,14 +33,14 @@ d2 = K._doc_du_an("tt2")
 kt(f"S1: LiteMark đánh số lại → lấy đúng 2 cam của TT12 (nay là ghim 50) — {so} · {nk[-1:]}", so == 2 and d2["diem"]["43"]["so"] == 2
    and str(d2["diem"]["43"]["lm_stt"]) == "50")
 so = K.lam_moi_so_cam("tt2", "44", nk.append)
-kt(f"S2: ghim không mang mã → ghép theo toạ độ, lấy 3 cam + 1 biển số = 4 — {so}", so == 4 and K._doc_du_an("tt2")["diem"]["44"]["so"] == 4)
+kt(f"S2: ghim không mang mã → ghép theo toạ độ, 3 cam trong đó 1 biển số = 3 (không cộng hai lần, anh Huan 16/12) — {so}", so == 3 and K._doc_du_an("tt2")["diem"]["44"]["so"] == 3)
 def _loi(*a, **k):
     raise OSError("không có mạng")
 L._goi = _loi
 nk.clear()
 so = K.lam_moi_so_cam("tt2", "43", nk.append)
 kt(f"S3: LiteMark không trả lời → giữ số cũ, không văng — {so} · {nk}", so is None and K._doc_du_an("tt2")["diem"]["43"]["so"] == 2 and nk)
-kt(f"S4: tối đa mặc định = số cam lớn nhất trong dự án (4) — {K.so_cam_toi_da('tt2')}", K.so_cam_toi_da("tt2") == 4)
+kt(f"S4: tối đa mặc định = số cam lớn nhất trong dự án (3) — {K.so_cam_toi_da('tt2')}", K.so_cam_toi_da("tt2") == 3)
 K.dat_so_cam_toi_da("tt2", 5)
 kt("S4: anh đặt tay 5 → dùng 5", K.so_cam_toi_da("tt2") == 5)
 K.dat_so_cam_toi_da("tt2", 9)
