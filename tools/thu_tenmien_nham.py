@@ -1,7 +1,7 @@
 # 16/12/2026 21:43 (anh Huan, điểm 43 TT13): cam thật của TT13 đang khai tên miền của TT12 nên app xếp nó vào điểm 42 "1/1",
 # còn điểm 43 bị báo MẤT ĐIỆN trong khi tên miền …-loichinh vẫn ở IP lúc bên cấp tạo (58.187.119.15, mẫu 07/12 cũng vậy) = chưa cam nào giữ.
 #  N1 tên miền chung IP với ≥ 2 tên miền khác → "TÊN MIỀN CHƯA GẮN LÊN CAM", không báo mất điện, không bảo gọi nhà mạng
-#  N2 điểm cạnh bên có cam ở cổng CAM 2 dù điểm đó chỉ có 1 cam → nói rõ có thể là cam của điểm kia; không tự đổi gì, cam vẫn tính đạt
+#  N2 (anh Huan 22:24: tên miền đang chạy với hình nào thì là hình đó) → app KHÔNG đoán cam của điểm này thuộc điểm khác
 #  N3 mất điện thật (IP riêng) giữ nguyên; điểm xa không bị gán nhầm; N4 đi qua kiem_du_an thật
 import os, sys, json, copy, tempfile
 os.environ["CAMLINK_THU_NOI_BO"] = "1"
@@ -33,14 +33,9 @@ ks = [im("42"), len_("43", 8081), im("5")]; T.soi_ten_mien(da, ks, tra)
 p43, p42, p5 = ks
 chu = json.dumps(p43, ensure_ascii=False)
 kt("N1: TT13 báo tên miền chưa gắn lên cam, hết chữ mất điện / VNPT", p43["tong"] == "TÊN MIỀN CHƯA GẮN LÊN CAM" and "MẤT ĐIỆN" not in chu and "VNPT" not in chu and TAO in chu and all(c["nhan"] == p43["tong"] for c in p43["cam"]), chu)
-c = p42["cam"][0]
-kt("N2: cam ở điểm 42 cổng 8081 nói rõ có thể là cam của điểm 43 TT13, vẫn tính đạt, không cho sửa cổng mù", "điểm 43" in c["nhan"] and "TT13" in c["nhan"] and c["muc"] == "xanh" and not c["sua"] and "điểm 42" in chu, c)
+kt("N2: cam ở điểm 42 giữ nguyên, không gán cho điểm khác", p42 == len_("43", 8081), p42)
 kt("N2: chỉ báo, không đổi dữ liệu dự án", da == goc)
 kt("N3: mất điện thật (IP riêng) giữ nguyên", p5["tong"] == MD and p5["viec"] == ["Gọi VNPT"])
-ks = [im("47"), len_("43", 8081)]; T.soi_ten_mien(da, ks, tra)
-kt("N3: điểm cách 11 km không bị gán nhầm cam", "điểm" not in ks[1]["cam"][0]["nhan"], ks[1]["cam"][0]["nhan"])
-ks = [im("42"), len_("43", 8080)]; T.soi_ten_mien(da, ks, tra)
-kt("N3: cam ở đúng cổng cam 1 thì không nghi", "điểm 43" not in ks[1]["cam"][0]["nhan"])
 # N4 — đi qua kiem_du_an
 g = tempfile.mkdtemp()
 T.mang_dien_thoai_ok = lambda: True; T.cham = lambda *a, **k: "im_lang"; T.cham_tg = lambda *a, **k: ("im_lang", 1)
@@ -48,6 +43,6 @@ T.kiem_diem = lambda k, *a, **kw: len_("43", 8081) if k == "43" else im(k, int(d
 import socket; socket.gethostbyname = lambda d: IP[d]
 r = T.kiem_du_an(g, dict(copy.deepcopy(da), ho_so={}), "tt", {}, lambda t: None, chi_diem=["42", "43"], tu_sua=False)
 d = {p["stt"]: p for p in r["diem"]}
-kt("N4: kiểm thật 2 điểm → điểm 43 'TÊN MIỀN CHƯA GẮN LÊN CAM', điểm 42 chỉ sang điểm 43", d["42"]["tong"] == "TÊN MIỀN CHƯA GẮN LÊN CAM" and "điểm 43" in d["43"]["cam"][0]["nhan"], [(p["tong"], [c["nhan"] for c in p["cam"]]) for p in r["diem"]])
+kt("N4: kiểm thật 2 điểm → điểm 43 'TÊN MIỀN CHƯA GẮN LÊN CAM', điểm 42 vẫn đạt", d["42"]["tong"] == "TÊN MIỀN CHƯA GẮN LÊN CAM" and d["43"]["tong"] == "ĐẠT", [(p["tong"], [c["nhan"] for c in p["cam"]]) for p in r["diem"]])
 kt("N4: việc này thuộc người cài cam, không đổ cho nhà mạng", T.ai_xu_ly(d["42"], d["42"]["cam"][0]) != "Nhà mạng / điện lực")
 print("KẾT QUẢ: đạt")

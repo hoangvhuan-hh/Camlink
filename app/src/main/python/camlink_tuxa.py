@@ -291,6 +291,21 @@ def _kiem_diem_goc(stt, d, cd, anh_dir, ma, ho_so=None):
 
     # cam phát hiện thêm ở port không có trong cấu hình
     du_kien = {c["http"] for c in cams}
+    # 2.33.5 (điểm 42 TT12): điểm ghi 1 cam, 8080 im mà 8081 có cam → 8081 là cổng của CAM 2, không phải "cam 1 đổi cổng".
+    # Giữ đúng số cam theo cổng và nói rõ cam nào chưa thông; người dùng đã tự chốt số cam thì theo người dùng
+    chot = d.get("so_tay") or any(str(h.get("ly_do", "")).startswith("Người dùng xác nhận") for h in d.get("hieu_chinh") or [])
+    if len(cam_port) <= so and not chot:
+        for x in cam_port:
+            n = C.HTTP.index(x) + 1 if x in C.HTTP else 0
+            if x in du_kien or n <= so:
+                continue
+            cams.append({"so": n, "http": x, "rtsp": C.RTSP[n - 1], "web": f"http://{dom}:{x}", "live": f"rtsp://{cu}:{cp}@{dom}:{C.RTSP[n - 1]}/",
+                         "user": cu, "pass": cp, "anh": "", "hang": "", "model": "", "t_http": "", "t_rtsp": "",
+                         "ms_http": 0, "ms_rtsp": 0, "onvif": "", "bang_chung": []})
+            du_kien.add(x)
+            for c in cams:
+                if c["so"] < n and c["http"] not in cam_port:
+                    c["chua_thong"] = n
     for x in cam_port:
         if x not in du_kien:
             cams.append({"so": len(cams) + 1, "http": x, "rtsp": 0, "web": f"http://{dom}:{x}", "live": "",
@@ -304,6 +319,16 @@ def _kiem_diem_goc(stt, d, cd, anh_dir, ma, ho_so=None):
         c["t_http"], c["ms_http"] = ket.get(c["http"], cham_tg(dom, c["http"]))
         if c["http"] not in cam_port:
             c["khong_thay"] = True   # vị trí file ghi có cam nhưng quét tên miền không thấy
+            if c.get("chua_thong"):
+                m = C.HTTP[c["chua_thong"] - 1]
+                cua = [x for x in (wm, C.PORT_GW, C.PORT_WEB_MODEM) if x and x in web_khac]
+                _ket(c, VANG, f"Cổng {m} đang có cam {c['chua_thong']}, còn cổng {c['http']} của cam {c['so']} " +
+                     ("bị modem từ chối: modem chưa có luật mở cổng này" if c["t_http"] == "tu_choi" else "không trả lời: modem chưa mở cổng này hoặc cam chưa cài xong"),
+                     [f"Trang modem đang mở ở cổng {cua[0]}: vào Cài từ xa, nhập {dom}, bấm Làm lượt hỗ trợ riêng, bấm Mở thêm cam qua modem rồi chọn cam còn thiếu." if cua else
+                      "Từ ngoài không thấy trang modem nên chưa sửa từ xa được: đứng tại điểm bấm Cài điểm này, app giữ cam đã chạy và làm cam còn thiếu."],
+                     [], f"Cổng {c['http']} chưa thông")
+                c["t_rtsp"], c["ms_rtsp"] = ket.get(c["rtsp"], ("im_lang", 0))
+                return
             goi_y = [f"Thực tế quét {dom} thấy {len(cam_port)} cam, file ghi {so_file} cam."]
             if c["t_http"] == "tu_choi":
                 _ket(c, VANG, f"Modem có mạng nhưng từ chối port {c['http']} → chưa có luật mở port (NAT) cho cam {c['so']}, hoặc không có cam {c['so']}",
@@ -427,7 +452,8 @@ def _kiem_diem_goc(stt, d, cd, anh_dir, ma, ho_so=None):
     _sl = 1 if os.environ.get("CAMLINK_TUAN_TU") else min(8, len(cams) or 1)      # CAMLINK_TUAN_TU=1: ép nối tiếp để bộ đo so sánh baseline
     with ThreadPoolExecutor(_sl) as ex:
         list(ex.map(_mot_cam, cams))
-    thieu = [c for c in cams if c.get("khong_thay")]
+    cams.sort(key=lambda x: x["so"])
+    thieu = [c for c in cams if c.get("khong_thay") and not c.get("chua_thong")]
     la = [c for c in cams if c.get("them")]
     if thieu and la and len(cam_port) == so:
         for ct, cl in zip(thieu, la):
@@ -756,10 +782,8 @@ CHUA_GAN = "TÊN MIỀN CHƯA GẮN LÊN CAM"
 
 
 def soi_ten_mien(da, kqs, tra=None):
-    """16/12 điểm 43 TT13: điểm im lặng mà tên miền vẫn ở IP lúc bên cấp tạo (≥ 3 tên miền dự án chung một IP) = chưa cam nào giữ tên miền đó, KHÔNG phải mất điện.
-    Điểm cạnh bên có cam nằm ở cổng cam thứ m mà điểm đó không có cam thứ m → có thể là cam của điểm này khai nhầm tên miền. Chỉ báo, không tự đổi."""
-    import camlink_litemark as L
-    diem, td = da["diem"], da.get("toa_do") or {}
+    """16/12 điểm 43 TT13: điểm im lặng mà tên miền vẫn ở IP lúc bên cấp tạo (≥ 3 tên miền dự án chung một IP) = chưa cam nào giữ tên miền đó, KHÔNG phải mất điện."""
+    diem = da["diem"]
     im = [p for p in kqs if p.get("tong") == "MẤT ĐIỆN / MẤT MẠNG CẢ ĐIỂM" and p.get("ip")]
     if not im:
         return
@@ -771,29 +795,11 @@ def soi_ten_mien(da, kqs, tra=None):
     ten = sorted({d["domain"] for d in diem.values() if d.get("domain")})
     with ThreadPoolExecutor(24) as ex:
         ips = list(ex.map(ip_cua, ten))
-    goi = lambda p: f"điểm {p.get('so_hien') or p['stt']} {p.get('ten', '')}".strip()
     for p in im:
         if ips.count(p["ip"]) < 3:
             continue
         nguyen = f"{p['domain']} vẫn ở IP lúc bên cấp tạo ({p['ip']}, {ips.count(p['ip'])} tên miền của dự án cùng ở đây) → chưa cam nào cập nhật tên miền này, app không biết IP thật của điểm"
         viec = [f"Khai tên miền {p['domain']} (kèm tài khoản No-IP của điểm) lên cam 1 của điểm này: đứng tại điểm bấm Cài điểm này."]
-        gan = []
-        for q in kqs:
-            for c in q.get("cam", []):
-                m = C.HTTP.index(c["http"]) + 1 if c.get("http") in C.HTTP else 0
-                if q is p or c.get("muc") != XANH or m < 2 or m <= int(diem[q["stt"]].get("so") or 0) or m > int(diem[p["stt"]].get("so") or 0):
-                    continue
-                if p["stt"] in td and q["stt"] in td:
-                    kc = L._khoang_cach(*map(float, (*td[p["stt"]][:2], *td[q["stt"]][:2])))
-                    if kc <= 1000:
-                        gan.append((kc, q, c, m))
-        if gan:
-            kc, q, c, m = min(gan, key=lambda x: x[0])
-            viec.insert(0, f"Xem hình cam đang nằm ở {goi(q)} ({q['domain']}:{c['http']}, cách {int(kc)} m): cổng này là của cam {m} nên có thể là cam của điểm này đang khai nhầm tên miền. "
-                           f"Đúng thì đổi tên miền trên cam sang {p['domain']}.")
-            c["nhan"] = f"Có hình · có thể là cam {m} của {goi(p)} (khai nhầm tên miền)"
-            c["nguyen_nhan"] = f"{goi(q)} chỉ có {diem[q['stt']].get('so')} cam nhưng cam này ở cổng {c['http']} (cổng của cam {m}), còn {goi(p)} cách {int(kc)} m thì chưa cam nào giữ tên miền"
-            c["viec"], c["sua"] = [f"Nhìn hình xác nhận cam đứng ở đâu. Là {goi(p)} thì đổi tên miền trên cam sang {p['domain']}."], []
         p["tong"], p["viec"], p["canh_bao"] = CHUA_GAN, viec, []
         for c in p["cam"]:
             c["nhan"], c["nguyen_nhan"], c["viec"], c["sua"] = CHUA_GAN, nguyen, viec, []
@@ -1037,12 +1043,14 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
                 if not da_thay:
                     c["hanh_dong"] = [{"id": "khong_co_cam", "ten": "Thực tế KHÔNG có cam này (file ghi dư)"},
                                       {"id": "cam_co_that", "ten": "Cam có thật, đang hỏng"}]
+                    if c.get("chua_thong"):
+                        continue
                     c["nhan"] = "Không trả lời (chưa xác minh tại chỗ)"
                     c["nguyen_nhan"] = (f"File ghi cam {c['so']} ở port {c['http']} nhưng port không trả lời và chưa lần kiểm nào thấy cam này → "
                                         f"coi là CAM KHÔNG LÊN cho tới khi xác minh tại chỗ (cũng có thể file ghi dư/ghi nhầm điểm)")
                     c["viec"] = [f"Xác minh tại điểm có cam {c['so']} thật không. Có → kiểm nguồn + luật mở port {c['http']}. Không → sửa file khảo sát."] + c.get("viec", [])[1:]
     # ---- đối chiếu toàn dự án: cam lạ ở điểm này có phải là cam file ghi nhầm sang điểm khác?
-    thieu_ds = [(p, c) for p in kqs for c in p["cam"] if c.get("khong_thay") and not c.get("tung_thay")]
+    thieu_ds = [(p, c) for p in kqs for c in p["cam"] if c.get("khong_thay") and not c.get("tung_thay") and not c.get("chua_thong")]
     la_ds = [(p, c) for p in kqs for c in p["cam"] if c.get("them")]
     if thieu_ds and la_ds:
         for pl, cl in la_ds:
