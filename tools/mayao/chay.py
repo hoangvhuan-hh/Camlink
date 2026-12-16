@@ -87,7 +87,8 @@ cham(W // 4, m[1]); doi(lambda: cai_ai() == cu, "chạm Chuyển cam sang AI →
 n = tim_nut(im3, [(29, 122, 70), (245, 185, 66)])
 if n:
     cham(*n); time.sleep(8); chup("3_caidat_1")
-    for i in (2, 3, 4): sh("input swipe 60 950 60 250 500"); time.sleep(2); chup(f"3_caidat_{i}"); sh("input keyevent 4"); time.sleep(5); chup("4_quay_lai")
+    for i in (2, 3, 4): sh("input swipe 60 950 60 250 500"); time.sleep(2); chup(f"3_caidat_{i}")
+    sh("input keyevent 4"); time.sleep(5); chup("4_quay_lai")
 # ---- xe CHẠY: quay màn hình, đo khung trắng so với vạch hồng giữa xe
 sh(f"am force-stop {PK}; logcat -c"); sh(f"am start -n {PK}/.GiamSatActivity --es file {F}/kq2.json --es ma thuchay"); time.sleep(20)
 cham(W // 2, int(H * .3)); doi(dang_to, "cam có luồng phụ → phóng to"); time.sleep(20); chup("6b_phong_to_704x576"); khop("6b_phong_to_704x576", 0, 1)
