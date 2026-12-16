@@ -73,6 +73,31 @@ class GiamSatActivity : Activity() {
         setContentView(man)
         veLuoi()
         if (ViTri.coQuyen(this)) toiChoDung(false)
+        tuThemCam()
+    }
+
+    /** 2.33.3: mở Giám sát là dò DDNS; điểm nào vừa lên hình thì tự thêm vào lưới, không phải quét lại cả dự án. Đang xem một cam thì không vẽ lại. */
+    private fun tuThemCam() {
+        if (ma.isEmpty()) return
+        Thread {
+            val moi = try { core().callAttr("do_ddns", ma); JSONObject(core().callAttr("giam_sat_ds", ma).toString()) } catch (_: Exception) { return@Thread }
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                val ds = kq.optJSONArray("diem") ?: JSONArray().also { kq.put("diem", it) }
+                val ten = ArrayList<String>()
+                val dm = moi.optJSONArray("diem") ?: return@runOnUiThread
+                for (i in 0 until dm.length()) {
+                    val p = dm.getJSONObject(i); if (!coCamLen(p)) continue
+                    val k = (0 until ds.length()).firstOrNull { ds.getJSONObject(it).optString("stt") == p.optString("stt") }
+                    if (k == null) ds.put(p) else if (!coCamLen(ds.getJSONObject(k))) ds.put(k, p) else continue
+                    ten.add(p.optString("ten"))
+                }
+                if (ten.isEmpty()) return@runOnUiThread
+                try { File(intent.getStringExtra("file")!!).writeText(kq.toString()) } catch (_: Exception) {}
+                if (dangMo == null && full == null) veLuoi()
+                Toast.makeText(this, "Vừa lên hình, đã thêm: ${ten.take(4).joinToString(", ")}${if (ten.size > 4) "…" else ""}", Toast.LENGTH_LONG).show()
+            }
+        }.start()
     }
 
     // ---------------- 2.32.1 (anh Huan 16/12): vào xem cam thì về đúng điểm đang đứng ----------------

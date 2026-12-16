@@ -2396,6 +2396,125 @@ def tuxa_kiem_diem(ma, stt, log):
     return json.dumps(p, ensure_ascii=False)
 
 
+# ---- 2.33.3 (anh Huan 16/12 18:07): MỞ APP LÀ TỰ DÒ DDNS — chỉ chạm cổng, chỉ đọc; cam nào trả lời là đã cài (cài tay hay cài máy như nhau), cam mới lên thì tự lấy hình.
+_KHOA_DO = threading.Lock()
+_DO_LUC = {}
+CHO_DO_LAI = 90        # giây: mở đi mở lại app không dò dồn dập
+
+
+def _do_cam(dom, http, rtsp):
+    """'cam' = trả lời đúng giao thức video · 'web' = chỉ có trang web trả lời (phải vào kiểm mới biết có phải cam) · '' = không trả lời."""
+    import camlink_tuxa as T, socket
+    for cho in (2, 3):      # 4G hay rớt gói đầu → thử lại một lần
+        with T._GIOI_HAN:
+            try:
+                with socket.create_connection((dom, rtsp), cho) as k:
+                    k.settimeout(cho)
+                    k.sendall(f"OPTIONS rtsp://{dom}:{rtsp}/ RTSP/1.0\r\nCSeq: 1\r\n\r\n".encode())
+                    if k.recv(64).startswith(b"RTSP/"):
+                        return "cam"
+            except OSError:
+                pass
+        if T.cham(dom, http, cho) == "mo":
+            return "web"
+    return ""
+
+
+def do_ddns(ma, ep=False):
+    """Dò mọi điểm có tên miền của dự án. Trả JSON {mang, len: số cam đang lên, diem: số điểm dò, moi: [điểm vừa lấy được hình]}. Gọi ở luồng nền."""
+    import camlink_tuxa as T
+    from concurrent.futures import ThreadPoolExecutor
+    ma = str(ma)
+    khong = json.dumps({"mang": False, "len": 0, "diem": 0, "moi": []})
+    with _KHOA_DO:
+        if _DANG_CAI or not ma:
+            return khong
+        if not ep and time.time() - _DO_LUC.get(ma, 0) < CHO_DO_LAI:
+            d = T.doc_lich_su(GOC, ma).get("do_ddns") or {} if T.doc_lich_su(GOC, ma) else {}
+            return json.dumps({"mang": bool(d), "len": sum(len(v) for v in (d.get("diem") or {}).values()), "diem": len(d.get("diem") or {}), "moi": []})
+        if not T.mang_dien_thoai_ok():
+            return khong
+        da, ls = _doc_du_an(ma), _lich_su_kiem(ma)
+        diem = {k: d for k, d in da.get("diem", {}).items() if d.get("domain") and not _chung(d) and not d.get("lm_mat")}
+        if not diem:
+            return khong
+        with ThreadPoolExecutor(24) as ex:
+            ip = dict(zip(diem, ex.map(lambda k: tra_dns(diem[k]["domain"]), diem)))
+        dem = {}
+        for v in ip.values():
+            dem[v] = dem.get(v, 0) + 1
+        viec = []
+        for k, d in diem.items():
+            if not ip[k] or dem[ip[k]] >= 3:      # ≥ 3 tên miền cùng một IP = tên miền chưa gắn lên cam nào (bên cấp tạo chung một chỗ)
+                continue
+            cong = {i + 1: (C.HTTP[i], C.RTSP[i]) for i in range(min(len(C.HTTP), max([1, int(d.get("so") or 0)] + list(_cam_chung(da, k)))))}
+            for c in (ls.get(k) or {}).get("cam") or []:      # cổng thật đã biết (thợ đặt ngoài quy ước) thì dùng cổng đó
+                if c.get("so") and c.get("http"):
+                    n = int(c["so"])
+                    cong[n] = (int(c["http"]), int(c.get("rtsp") or (cong.get(n) or (0, C.RTSP[min(n, len(C.RTSP)) - 1]))[1]))
+            viec += [(k, n, h, r) for n, (h, r) in cong.items()]
+        with ThreadPoolExecutor(24) as ex:
+            kq = list(zip(viec, ex.map(lambda v: _do_cam(ip[v[0]], v[2], v[3]), viec)))
+        if not any(r for _, r in kq) and not T.mang_dien_thoai_ok():      # rớt mạng giữa chừng: không kết luận cả dự án mất
+            return khong
+        co_hinh = {(k, int(c.get("so") or 0)) for k, p in ls.items() for c in p.get("cam", []) if c.get("muc") == "xanh" and c.get("live")}
+        len_ = {k: [] for k in diem}
+        can = set()
+        for (k, n, h, r), x in kq:
+            if x == "cam" or (x == "web" and (k, n) in co_hinh):
+                len_[k].append(n)
+            if x and (k, n) not in co_hinh:      # lên mà chưa có hình trong hệ thống → vào lấy; cam đã có hình thì thôi, không làm phiền cam
+                can.add(k)
+        _nho_cam_len(ma, [{"stt": k, "cam": [{"so": n, "muc": "xanh"} for n in v]} for k, v in len_.items()])
+        _DO_LUC[ma] = time.time()
+        if not T.doc_lich_su(GOC, ma):
+            T.ghi_lich_su(GOC, ma, {"luc": time.strftime("%d/%m/%Y %H:%M"), "du_an": da.get("ten", ""), "diem": []})
+
+        def ghi_do(ls_):
+            ls_["do_ddns"] = {"luc": time.strftime("%d/%m/%Y %H:%M"), "diem": len_}
+        T.sua_lich_su(GOC, ma, ghi_do)
+        moi = []
+        if can:
+            try:
+                r = T.kiem_du_an(GOC, _doc_du_an(ma), ma, C.doc_cai_dat(), lambda t: None, chi_diem=sorted(can), tu_sua=False)
+                for p in r.get("diem", []):
+                    k, xanh = str(p.get("stt")), [int(c.get("so") or 0) for c in p.get("cam", []) if c.get("muc") == "xanh"]
+                    if not xanh:
+                        continue      # vào rồi mới biết không phải cam / chưa vào được → không ghi đè kết quả cũ
+                    len_[k] = sorted(set(len_.get(k, [])) | set(xanh))
+                    moi.append(k)
+
+                def them(ls_):
+                    for p in r.get("diem", []):
+                        if str(p.get("stt")) in moi:
+                            ls_["diem"] = [x for x in ls_.get("diem", []) if str(x.get("stt")) != str(p["stt"])] + [p]
+                            (ls_.get("ngoai_luot") or {}).pop(str(p["stt"]), None)
+                    ghi_do(ls_)
+                T.sua_lich_su(GOC, ma, them)
+                _nho_cam_len(ma, [p for p in r.get("diem", []) if str(p.get("stt")) in moi])
+            except Exception as e:
+                C.log(f"⚠ Lấy hình cam mới lên: {str(e)[:100]}")
+        return json.dumps({"mang": True, "len": sum(len(v) for v in len_.values()), "diem": len(diem), "moi": moi})
+
+
+def giam_sat_ds(ma):
+    """Danh sách cho màn Giám sát: chỉ điểm ĐÃ CÀI của dự án (điểm chưa cài không hiện ô đen). Chưa có gì thì ''."""
+    tho = tuxa_gan_nhat(ma)
+    if not tho:
+        return ""
+    ls = json.loads(tho)
+    da = _doc_du_an(ma)
+    if da.get("nguon") == "litemark":
+        r = {x["stt"]: x for x in _tien_do_tung_diem(str(ma), da, _lich_su_kiem(ma))}
+        co = {str(p.get("stt")) for p in ls.get("diem", [])}
+        ls["diem"] = ls.get("diem", []) + [p for k, p in (ls.get("ngoai_luot") or {}).items() if k not in co and any(c.get("live") for c in p.get("cam", []))]
+        ls["diem"] = [p for p in ls["diem"] if r.get(str(p.get("stt")), {}).get("thay") and not r[str(p["stt"])]["mat"]]
+        gan_so_hien(ma, ls)
+    so = lambda p: str(p.get("so_hien") or p.get("stt"))
+    ls["diem"] = sorted(ls.get("diem", []), key=lambda p: int(so(p)) if so(p).isdigit() else 9999)
+    return json.dumps(ls, ensure_ascii=False) if ls["diem"] else ""
+
+
 def _nho_cam_len(ma, ds):
     """Cam trả lời khi kiểm từ xa = đã cấu hình → ghi sổ, mai mất điện vẫn tính đã cài."""
     moi = {str(p.get("stt")): [c.get("so") for c in p.get("cam", []) if c.get("muc") == "xanh" and c.get("so")] for p in ds}
@@ -3151,11 +3270,31 @@ def dat_da_cai(ma, stt, n):
     return True
 
 
+def _lan_do(ma):
+    """Kết quả dò DDNS gần nhất ({} nếu lần kiểm từ xa đầy đủ mới hơn: lượt kiểm ghi file mới, không mang theo phần này)."""
+    import camlink_tuxa as T
+    try:
+        with open(T._f_lich_su(GOC, str(ma)), encoding="utf-8") as fh:
+            return json.load(fh).get("do_ddns") or {}
+    except (OSError, ValueError):
+        return {}
+
+
 def _diem_loi_that(ma, da, ls, diem):
     """Điểm lỗi = ĐÃ CÀI mà lần kiểm gần nhất không đạt. Điểm chưa cài thì chưa phải lỗi; điểm không còn trên LiteMark không tính."""
     if da.get("nguon") != "litemark":
         return [p for p in diem if p.get("muc") != "xanh"]
-    co = {r["stt"] for r in _tien_do_tung_diem(ma, da, ls) if r["thay"] and not r["mat"]}
+    ds = _tien_do_tung_diem(ma, da, ls)
+    do = _lan_do(ma)
+    if do:      # có lần dò DDNS sau lần kiểm → theo hiện trạng lúc dò
+        ra = []
+        for r in ds:
+            if r["stt"] in do["diem"] and r["cai"] and not r["mat"]:
+                n = min(r["cai"], len(do["diem"][r["stt"]]))
+                if n < r["cai"]:
+                    ra.append({"stt": r["stt"], "ten": r["ten"], "muc": "vang" if n else "do", "tong": f"{n}/{r['cai']} cam đang lên"})
+        return ra
+    co = {r["stt"] for r in ds if r["thay"] and not r["mat"]}
     return [p for p in diem if p.get("muc") != "xanh" and str(p.get("stt")) in co]
 
 
@@ -3171,10 +3310,11 @@ def tien_do_du_an(ma):
             gan = json.load(fh).get("diem") or []
     except (OSError, ValueError):
         gan = []
-    return json.dumps({"ma": ma, "ten": da.get("ten", ""), "tong": tong, "da_cai": xong, "pt": xong * 100 // tong if tong else 0, "diem": len(ds),
+    do = _lan_do(ma)
+    return json.dumps({"ma": ma, "ten": da.get("ten", ""), "tong": tong, "da_cai": xong, "vua_do": bool(do), "pt": xong * 100 // tong if tong else 0, "diem": len(ds),
                        "chua_ghi_so": sum(1 for r in ds if r["chua_ghi"]), "diem_mat": sum(1 for d in da.get("diem", {}).values() if d.get("lm_mat")),
-                       "dang_len": sum(1 for k, p in ls.items() if k in da.get("diem", {}) for c in p.get("cam", []) if c.get("muc") == "xanh"),
-                       "diem_loi": len(_diem_loi_that(ma, da, ls, gan)), "luc": (ls.get("_luc") or {}).get("luc", "")}, ensure_ascii=False)
+                       "dang_len": sum(min(len(do["diem"].get(r["stt"], [])), r["cai"]) for r in ds) if do else sum(1 for k, p in ls.items() if k in da.get("diem", {}) for c in p.get("cam", []) if c.get("muc") == "xanh"),
+                       "diem_loi": len(_diem_loi_that(ma, da, ls, gan)), "luc": do.get("luc") or (ls.get("_luc") or {}).get("luc", "")}, ensure_ascii=False)
 
 
 def _f_du_an_chinh():

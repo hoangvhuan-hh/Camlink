@@ -2265,10 +2265,11 @@ class MainActivity : Activity() {
             v.addView(chu(nhan, 12f, M_MO))
             h.addView(v, LinearLayout.LayoutParams(0, -2, nang))
         }
-        o((tong - xong).toString(), "cam còn lại", M_CHU, 1f)
+        o((tong - xong).toString(), "cam chưa cài", M_CHU, 1f)
+        o(j.optInt("dang_len").toString(), "cam đang lên", M_XANH, 1f)
         o(loi.toString(), "điểm lỗi", if (loi > 0) M_DO else M_CHU, 1f)
-        o(j.optString("luc").ifEmpty { "—" }, "lần kiểm gần nhất", M_CHU, 2f)
         dhThe.addView(h, lpDoc(tren = 12))
+        dhThe.addView(chu(if (dangDo) "⏳ Đang dò tên miền các điểm…" else if (j.optString("luc").isEmpty()) "Chưa dò lần nào" else (if (j.optBoolean("vua_do")) "Dò tên miền lúc " else "Kiểm từ xa lúc ") + j.optString("luc"), 12f, M_MO), lpDoc(tren = 8))
         if (j.optInt("chua_ghi_so") > 0) dhThe.addView(chu("${j.optInt("chua_ghi_so")} điểm chưa ghi số cam nên chưa tính vào tổng", 12f, M_MO), lpDoc(tren = 8))
         dhThe.setOnClickListener { moDiemLoi(ma) }
         if (loi > 0) dhChamGS.visibility = android.view.View.VISIBLE
@@ -2295,11 +2296,25 @@ class MainActivity : Activity() {
             }.setNegativeButton("Đóng", null).show()
     }
 
+    @Volatile private var dangDo = false
+    /** 2.33.3 (anh Huan 16/12 18:07): mở app là dò DDNS của dự án đang xem, cập nhật số cam và tự lấy hình cam mới lên. Đang cài điểm thì không chen vào. */
+    private fun doDdns() {
+        if (dangDo || dangChay.isNotEmpty() || !dangHien || !::dhThe.isInitialized || !doHoa) return
+        val ma = try { org.json.JSONObject(core.callAttr("trang_chu").toString()).optString("ma") } catch (_: Exception) { "" }
+        if (ma.isEmpty()) return
+        dangDo = true; lamMoiTrangChu()
+        Thread {
+            val r = try { core.callAttr("do_ddns", ma).toString() } catch (e: Exception) { e.message ?: "" }
+            android.util.Log.i("CamAI", "DODDNS $r")
+            ui.post { dangDo = false; if (!isFinishing) lamMoiTrangChu() }
+        }.start()
+    }
+
     private fun doiDuAnTrangChu(j: org.json.JSONObject) {
         val ds = j.optJSONArray("ds") ?: return
         val ten = Array(ds.length()) { ds.getJSONObject(it).optString("ten") }
         AlertDialog.Builder(this).setTitle("Xem tiến độ dự án nào?")
-            .setItems(ten) { _, i -> try { core.callAttr("chon_du_an", ds.getJSONObject(i).optString("ma")) } catch (_: Exception) {}; lamMoiTrangChu() }
+            .setItems(ten) { _, i -> try { core.callAttr("chon_du_an", ds.getJSONObject(i).optString("ma")) } catch (_: Exception) {}; lamMoiTrangChu(); doDdns() }
             .setNegativeButton("Đóng", null).show()
     }
 
@@ -2645,7 +2660,7 @@ class MainActivity : Activity() {
     private fun moGiamSatDH() {
         if (ban() || !sanSang()) return
         val ds = core.callAttr("ds_du_an").asList().map { r -> r.asList().map { it.toString() } }
-        val co = ds.map { Pair(it, core.callAttr("tuxa_gan_nhat", it[0]).toString()) }.filter { it.second.isNotEmpty() }
+        val co = ds.map { Pair(it, core.callAttr("giam_sat_ds", it[0]).toString()) }.filter { it.second.isNotEmpty() }
         fun mo(ma: String, kq: String) {
             maGiamSatDangMo = ma
             val f = File(cacheDir, "giamsat.json")
@@ -2702,7 +2717,7 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), maViTriTuDong)
         }
         ui.postDelayed({ xetTuDong() }, 800)
-        Thread { try { core.callAttr("lam_moi_so_ghim_tat_ca") } catch (_: Exception) {}; xetGuiMau() }.start()      // 2.17.8: số điểm theo LiteMark hiện tại (10 phút/lần)
+        Thread { try { core.callAttr("lam_moi_so_ghim_tat_ca") } catch (_: Exception) {}; ui.post { doDdns() }; xetGuiMau() }.start()      // 2.17.8: số điểm theo LiteMark hiện tại (10 phút/lần)
         if (::dhThe.isInitialized && doHoa) lamMoiTrangChu()
     }
 

@@ -162,4 +162,6 @@ print("chưa cài:", hoi, bool(o))
 if not hoi or not o: sys.exit("✖ TRƯỢT: đứng ở điểm chưa cài mà không có nút Cài điểm này")
 # Trang chủ để CUỐI: mở nó là app đặt lại tên file dự án theo tên dự án
 sh(f"am force-stop {PK}; am start -n {PK}/.MainActivity"); time.sleep(25); chup("8_trang_chu"); cham(120, 235); time.sleep(3); chup("8_trang_chu_doi"); sh("input keyevent 4"); time.sleep(2); cham(150, 272); time.sleep(3); chup("8_tung_diem")
+dn = [l for l in sh("logcat -d -s CamAI:I").splitlines() if "DODDNS" in l]; print("dò DDNS:", dn[-1:] )
+if not dn: sys.exit("✖ TRƯỢT: mở app không tự dò DDNS")
 print("KẾT QUẢ: đạt — Cam AI đi trọn đường trên điện thoại ảo")
