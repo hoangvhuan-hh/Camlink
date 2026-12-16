@@ -1,0 +1,122 @@
+Starting a Gradle Daemon (subsequent builds will be faster)
+
+> Configure project :app
+Warning: Python version 3.11 may have fewer packages available. If you experience problems, try switching to version 3.8.
+
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:checkKotlinGradlePluginConfigurationErrors
+> Task :app:generateDebugBuildConfig
+> Task :app:generateDebugResValues
+> Task :app:checkDebugAarMetadata
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources
+> Task :app:packageDebugResources
+> Task :app:mergeDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :app:parseDebugLocalResources
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:extractDebugPythonBuildPackages
+> Task :app:processDebugManifestForPackage
+> Task :app:processDebugResources
+
+> Task :app:generateDebugPythonRequirements
+Chaquopy: Installing for x86_64
+Looking in indexes: https://pypi.org/simple, https://chaquo.com/pypi-13.1
+Collecting requests
+  Downloading requests-2.34.2-py3-none-any.whl (73 kB)
+Collecting openpyxl
+  Downloading openpyxl-3.1.5-py2.py3-none-any.whl (250 kB)
+Collecting rsa
+  Downloading rsa-4.9.1-py3-none-any.whl (34 kB)
+Collecting pillow
+  Downloading https://chaquo.com/pypi-13.1/pillow/pillow-11.0.0-0-cp311-cp311-android_24_x86_64.whl (603 kB)
+Collecting reportlab==4.2.5
+  Downloading reportlab-4.2.5-py3-none-any.whl (1.9 MB)
+Collecting urllib3<3,>=1.26
+  Downloading urllib3-2.8.1-py3-none-any.whl (137 kB)
+Collecting idna<4,>=2.5
+  Downloading idna-3.22-py3-none-any.whl (70 kB)
+Collecting certifi>=2023.5.7
+  Downloading certifi-2026.11.20-py3-none-any.whl (127 kB)
+Collecting charset_normalizer<4,>=2
+  Downloading charset_normalizer-3.5.3-py3-none-any.whl (68 kB)
+Collecting et-xmlfile
+  Downloading et_xmlfile-2.0.0-py3-none-any.whl (18 kB)
+Collecting pyasn1>=0.1.3
+  Downloading pyasn1-0.6.5-py3-none-any.whl (84 kB)
+Collecting chaquopy-freetype>=2.9.1
+  Downloading https://chaquo.com/pypi-13.1/chaquopy-freetype/chaquopy_freetype-2.9.1-2-py3-none-android_21_x86_64.whl (567 kB)
+Collecting chaquopy-libjpeg>=1.5.3
+  Downloading https://chaquo.com/pypi-13.1/chaquopy-libjpeg/chaquopy_libjpeg-1.5.3-1-py3-none-android_21_x86_64.whl (147 kB)
+Collecting chardet
+  Downloading chardet-7.7.0-py3-none-any.whl (706 kB)
+Installing collected packages: urllib3, idna, certifi, charset-normalizer, requests, et-xmlfile, openpyxl, pyasn1, rsa, chaquopy-freetype, chaquopy-libjpeg, pillow, chardet, reportlab
+Successfully installed certifi-2026.11.20 chaquopy-freetype-2.9.1 chaquopy-libjpeg-1.5.3 chardet-7.7.0 charset-normalizer-3.5.3 et-xmlfile-2.0.0 idna-3.22 openpyxl-3.1.5 pillow-11.0.0 pyasn1-0.6.5 reportlab-4.2.5 requests-2.34.2 rsa-4.9.1 urllib3-2.8.1
+
+> Task :app:mergeDebugPythonSources
+> Task :app:generateDebugPythonProxies
+> Task :app:javaPreCompileDebug
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:generateDebugPythonMiscAssets
+> Task :app:generateDebugPythonRequirementsAssets
+> Task :app:generateDebugPythonSourceAssets
+> Task :app:generateDebugPythonBuildAssets
+> Task :app:mergeDebugAssets
+> Task :app:checkDebugDuplicateClasses
+> Task :app:mergeDebugStartupProfile
+> Task :app:compressDebugAssets
+> Task :app:mergeLibDexDebug
+> Task :app:generateDebugPythonJniLibs
+> Task :app:mergeDebugJniLibFolders
+> Task :app:validateSigningDebug
+> Task :app:writeDebugAppMetadata
+> Task :app:writeDebugSigningConfigVersions
+> Task :app:mergeDebugNativeLibs
+
+> Task :app:stripDebugDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libc++_shared.so, libchaquopy_java.so, libcrypto_chaquopy.so, libpython3.11.so, libsqlite3_chaquopy.so, libssl_chaquopy.so, libtask_vision_jni.so, libvlc.so, libvlcjni.so.
+
+> Task :app:desugarDebugFileDependencies
+> Task :app:mergeExtDexDebug
+> Task :app:compileDebugKotlin
+w: file:///home/runner/work/Camlink/Camlink/app/src/main/java/vn/vinalite/camlink/BoPhat.kt:52:13 Name shadowed: ghiChu
+w: file:///home/runner/work/Camlink/Camlink/app/src/main/java/vn/vinalite/camlink/BoPhat.kt:97:64 Unnecessary safe call on a non-null receiver of type IVLCVout
+w: file:///home/runner/work/Camlink/Camlink/app/src/main/java/vn/vinalite/camlink/DiaDiemActivity.kt:83:68 'onBackPressed(): Unit' is deprecated. Deprecated in Java
+w: file:///home/runner/work/Camlink/Camlink/app/src/main/java/vn/vinalite/camlink/DiaDiemActivity.kt:147:20 'getter for dhcpInfo: DhcpInfo!' is deprecated. Deprecated in Java
+w: file:///home/runner/work/Camlink/Camlink/app/src/main/java/vn/vinalite/camlink/GiamSatActivity.kt:668:85 Name shadowed: g
+w: file:///home/runner/work/Camlink/Camlink/app/src/main/java/vn/vinalite/camlink/GiamSatActivity.kt:703:13 Variable 'muc' is never used
+w: file:///home/runner/work/Camlink/Camlink/app/src/main/java/vn/vinalite/camlink/GiamSatActivity.kt:1118:111 'onBackPressed(): Unit' is deprecated. Deprecated in Java
+w: file:///home/runner/work/Camlink/Camlink/app/src/main/java/vn/vinalite/camlink/MainActivity.kt:1303:36 'getter for allNetworks: Array<(out) Network!>' is deprecated. Deprecated in Java
+w: file:///home/runner/work/Camlink/Camlink/app/src/main/java/vn/vinalite/camlink/MainActivity.kt:1417:21 'getter for allNetworks: Array<(out) Network!>' is deprecated. Deprecated in Java
+w: file:///home/runner/work/Camlink/Camlink/app/src/main/java/vn/vinalite/camlink/QuanTriActivity.kt:198:90 There is more than one label with such a name in this scope
+w: file:///home/runner/work/Camlink/Camlink/app/src/main/java/vn/vinalite/camlink/RtspCau.kt:95:17 Variable 'truoc' is assigned but never accessed
+w: file:///home/runner/work/Camlink/Camlink/app/src/main/java/vn/vinalite/camlink/RtspCau.kt:101:17 The value 'c' assigned to 'var truoc: Int defined in vn.vinalite.camlink.RtspCau.chuyen' is never used
+w: file:///home/runner/work/Camlink/Camlink/app/src/main/java/vn/vinalite/camlink/TheoDoi.kt:265:19 'stopForeground(Boolean): Unit' is deprecated. Deprecated in Java
+w: file:///home/runner/work/Camlink/Camlink/app/src/main/java/vn/vinalite/camlink/TuXaActivity.kt:632:24 'getter for allNetworks: Array<(out) Network!>' is deprecated. Deprecated in Java
+w: file:///home/runner/work/Camlink/Camlink/app/src/main/java/vn/vinalite/camlink/TuXaActivity.kt:1035:58 Unchecked cast: Triple<*, *, *> to Triple<FrameLayout, String, TextView>
+
+> Task :app:compileDebugJavaWithJavac
+> Task :app:dexBuilderDebug
+> Task :app:mergeDebugGlobalSynthetics
+> Task :app:processDebugJavaRes
+> Task :app:mergeProjectDexDebug
+> Task :app:mergeDebugJavaResource
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
+> Task :app:assembleDebug
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1797423598647.json
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.7/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 1m 23s
+48 actionable tasks: 48 executed

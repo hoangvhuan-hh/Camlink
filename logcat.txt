@@ -1,0 +1,900 @@
+--------- beginning of main
+12-16 12:33:44.035 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22dd10
+12-16 12:33:44.035 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22d770
+12-16 12:33:44.035 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22d410
+12-16 12:33:44.048 W/RingtonePlayer(  830): STOP command without a player
+--------- beginning of system
+12-16 12:33:44.057 W/ActivityManager(  515): setHasOverlayUi called on unknown pid: 8659
+12-16 12:33:44.059 E/mediaserver(  455): unlinkToDeath: removed reference to death recipient but unlink failed.
+12-16 12:33:44.059 E/IPCThreadState(  455): attemptIncStrongHandle(3): Not supported
+12-16 12:33:44.060 E/BpTransactionCompletedListener(  393): Failed to transact (-32)
+12-16 12:33:44.086 W/TextView( 5210): onProvideContentCaptureStructure(): calling assumeLayout()
+12-16 12:33:44.135 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:33:44.135 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:33:44.135 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:33:44.135 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:33:44.135 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:33:44.189 W/Parcel  (  830): Expecting binder but got null!
+12-16 12:33:44.201 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:33:44.201 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:33:44.233 W/inalite.camlink( 9413): Unexpected CPU variant for x86: x86_64.
+12-16 12:33:44.233 W/inalite.camlink( 9413): Known variants: atom, sandybridge, silvermont, kabylake, default
+12-16 12:33:44.260 E/HwDetectorWithState( 1813): a: 3
+12-16 12:33:44.262 W/A       ( 1944): Didn't find the session (MAIN_FEED, true)
+12-16 12:33:44.263 W/A       ( 1944): Didn't find the session (MAIN_FEED, false)
+12-16 12:33:44.274 W/A       ( 1944): RenderableStreamDataSource#loadData - failed precheck
+12-16 12:33:44.274 W/A       ( 1944): DiscoverPrecheckException(precheckFailureReason=com.google.android.apps.search.googleapp.discover.w.a.c@30c0f5e)
+12-16 12:33:44.274 W/A       ( 1944): 	at com.google.android.apps.search.googleapp.discover.w.bb.d(PG:16)
+12-16 12:33:44.274 W/A       ( 1944): 	at com.google.android.apps.search.googleapp.discover.w.ap.invokeSuspend(PG:5)
+12-16 12:33:44.274 W/A       ( 1944): 	at com.google.android.apps.search.googleapp.discover.w.ap.invoke(PG:1)
+12-16 12:33:44.274 W/A       ( 1944): 	at kotlinx.coroutines.f.b.a(PG:1)
+12-16 12:33:44.274 W/A       ( 1944): 	at kotlinx.coroutines.m.a(PG:11)
+12-16 12:33:44.274 W/A       ( 1944): 	at com.google.android.apps.search.googleapp.discover.v.bb.f(PG:2)
+12-16 12:33:44.274 W/A       ( 1944): 	at com.google.android.apps.search.googleapp.discover.v.bb.d(PG:15)
+12-16 12:33:44.274 W/A       ( 1944): 	at com.google.android.apps.search.googleapp.discover.v.an.invokeSuspend(PG:1)
+12-16 12:33:44.274 W/A       ( 1944): 	at i.c.b.a.a.resumeWith(PG:4)
+12-16 12:33:44.274 W/A       ( 1944): 	at kotlinx.coroutines.ea.mn(PG:6)
+12-16 12:33:44.274 W/A       ( 1944): 	at kotlinx.coroutines.a.resumeWith(PG:3)
+12-16 12:33:44.274 W/A       ( 1944): 	at i.c.b.a.a.resumeWith(PG:9)
+12-16 12:33:44.274 W/A       ( 1944): 	at kotlinx.coroutines.bk.run(PG:14)
+12-16 12:33:44.274 W/A       ( 1944): 	at com.google.apps.tiktok.coroutines.f.run(PG:1)
+12-16 12:33:44.274 W/A       ( 1944): 	at com.google.android.libraries.i.ae.run(PG:1)
+12-16 12:33:44.274 W/A       ( 1944): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1137)
+12-16 12:33:44.274 W/A       ( 1944): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:637)
+12-16 12:33:44.274 W/A       ( 1944): 	at com.google.android.libraries.i.k.run(PG:2)
+12-16 12:33:44.274 W/A       ( 1944): 	at com.google.android.libraries.i.p.run(PG:4)
+12-16 12:33:44.274 W/A       ( 1944): 	at java.lang.Thread.run(Thread.java:1012)
+12-16 12:33:44.285 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22d230
+12-16 12:33:44.286 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:33:44.286 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:33:44.290 W/ziparchive( 9413): Unable to open '/data/app/~~dxMj3VFyfMlnXaFtEYd9QQ==/vn.vinalite.camlink-kwCUfHAVR8VkrCBfK299Rg==/base.dm': No such file or directory
+12-16 12:33:44.290 W/ziparchive( 9413): Unable to open '/data/app/~~dxMj3VFyfMlnXaFtEYd9QQ==/vn.vinalite.camlink-kwCUfHAVR8VkrCBfK299Rg==/base.dm': No such file or directory
+12-16 12:33:44.296 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:33:44.299 W/Parcel  (  830): Expecting binder but got null!
+12-16 12:33:44.302 E/OpenGLRenderer(  830): Unable to match the desired swap behavior.
+12-16 12:33:44.520 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22b430
+12-16 12:33:44.707 W/TimedProcessReaper( 2141): Memory state is: 400
+12-16 12:33:44.707 W/TimedProcessReaper( 2141): Killing process to refresh configuration
+12-16 12:33:44.775 W/BugleRcsEngine( 2400): [2] RcsEngineProxyImpl.d: RcsEngineProxyImpl:[48cb70a6-a3bd]: setting active RCS engine to null
+12-16 12:33:44.775 E/BugleRcsEngine( 2400): [2] bgwb.a: TelephonyChangeReceiver is not registered.
+12-16 12:33:44.873 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22a470
+12-16 12:33:44.873 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22a470
+12-16 12:33:44.873 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22a470
+12-16 12:33:44.798 W/inalite.camlink( 9413): type=1400 audit(0.0:166): avc: granted { execute } for path="/data/data/vn.vinalite.camlink/files/chaquopy/bootstrap-native/x86_64/zlib.so" dev="dm-34" ino=139866 scontext=u:r:untrusted_app:s0:c174,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c174,c256,c512,c768 tclass=file app=vn.vinalite.camlink
+12-16 12:33:44.914 W/inalite.camlink( 9413): type=1400 audit(0.0:167): avc: granted { execute } for path="/data/data/vn.vinalite.camlink/files/chaquopy/bootstrap-native/x86_64/java/chaquopy.so" dev="dm-34" ino=139852 scontext=u:r:untrusted_app:s0:c174,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c174,c256,c512,c768 tclass=file app=vn.vinalite.camlink
+12-16 12:33:44.918 W/inalite.camlink( 9413): type=1400 audit(0.0:168): avc: granted { execute } for path="/data/data/vn.vinalite.camlink/files/chaquopy/bootstrap-native/x86_64/_ctypes.so" dev="dm-34" ino=139856 scontext=u:r:untrusted_app:s0:c174,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c174,c256,c512,c768 tclass=file app=vn.vinalite.camlink
+12-16 12:33:44.918 W/inalite.camlink( 9413): type=1400 audit(0.0:169): avc: granted { execute } for path="/data/data/vn.vinalite.camlink/files/chaquopy/bootstrap-native/x86_64/_struct.so" dev="dm-34" ino=139861 scontext=u:r:untrusted_app:s0:c174,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c174,c256,c512,c768 tclass=file app=vn.vinalite.camlink
+12-16 12:33:44.930 W/inalite.camlink( 9413): type=1400 audit(0.0:170): avc: granted { execute } for path="/data/data/vn.vinalite.camlink/files/chaquopy/bootstrap-native/x86_64/_bz2.so" dev="dm-34" ino=139859 scontext=u:r:untrusted_app:s0:c174,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c174,c256,c512,c768 tclass=file app=vn.vinalite.camlink
+12-16 12:33:44.934 W/inalite.camlink( 9413): type=1400 audit(0.0:171): avc: granted { execute } for path="/data/data/vn.vinalite.camlink/files/chaquopy/bootstrap-native/x86_64/_lzma.so" dev="dm-34" ino=139860 scontext=u:r:untrusted_app:s0:c174,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c174,c256,c512,c768 tclass=file app=vn.vinalite.camlink
+12-16 12:33:44.950 W/inalite.camlink( 9413): type=1400 audit(0.0:172): avc: granted { execute } for path="/data/data/vn.vinalite.camlink/files/chaquopy/bootstrap-native/x86_64/math.so" dev="dm-34" ino=139854 scontext=u:r:untrusted_app:s0:c174,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c174,c256,c512,c768 tclass=file app=vn.vinalite.camlink
+12-16 12:33:44.950 W/inalite.camlink( 9413): type=1400 audit(0.0:173): avc: granted { execute } for path="/data/data/vn.vinalite.camlink/files/chaquopy/bootstrap-native/x86_64/_datetime.so" dev="dm-34" ino=139865 scontext=u:r:untrusted_app:s0:c174,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c174,c256,c512,c768 tclass=file app=vn.vinalite.camlink
+--------- beginning of kernel
+12-16 12:33:45.216 W/audit   (    0): audit_lost=83 audit_rate_limit=5 audit_backlog_limit=64
+12-16 12:33:45.218 E/audit   (    0): rate limit exceeded
+12-16 12:33:45.095 W/asset   ( 9413): seek out of range: want -20, end=22
+12-16 12:33:45.443 W/SystemServiceRegistry( 6083): No service published for: wifirtt
+12-16 12:33:45.452 W/AlarmManager(  515): Alarms must either supply a PendingIntent or an AlarmReceiver
+12-16 12:33:45.470 W/Parcel  ( 9413): Expecting binder but got null!
+12-16 12:33:45.566 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22d710
+12-16 12:33:45.571 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22a170
+12-16 12:33:45.614 W/OpenGLRenderer( 9413): Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-16 12:33:45.655 W/Gralloc4( 9413): allocator 4.x is not supported
+12-16 12:33:46.175 W/ziparchive(  515): Unable to open '/data/app/~~dxMj3VFyfMlnXaFtEYd9QQ==/vn.vinalite.camlink-kwCUfHAVR8VkrCBfK299Rg==/base.dm': No such file or directory
+12-16 12:33:46.226 W/InputManager-JNI(  515): Input channel object '5dce8dc Splash Screen vn.vinalite.camlink (client)' was disposed without first being removed with the input manager!
+12-16 12:33:46.250 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22dfb0
+12-16 12:33:46.250 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:33:46.261 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22d5f0
+12-16 12:33:46.261 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22b7f0
+12-16 12:33:46.261 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22b7f0
+12-16 12:33:46.278 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22e5b0
+12-16 12:33:46.351 W/GLSUser ( 6083): [DeviceKeyStore] Cannot load key: Device key file not found.
+12-16 12:33:46.389 W/libc    ( 3211): Access denied finding property "persist.adb.tls_server.enable"
+12-16 12:33:46.389 W/libc    ( 3211): Access denied finding property "service.adb.tls.port"
+12-16 12:33:46.386 W/binder:3211_2( 3211): type=1400 audit(0.0:193): avc: denied { read } for name="u:object_r:system_adbd_prop:s0" dev="tmpfs" ino=269 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:system_adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-16 12:33:46.403 W/GmsUrlRequestImpl( 6083): Content-Type header is overwritten.
+12-16 12:33:46.386 W/binder:3211_2( 3211): type=1400 audit(0.0:194): avc: denied { read } for name="u:object_r:adbd_prop:s0" dev="tmpfs" ino=61 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-16 12:33:46.456 W/GLSUser ( 6083): [AppCertManager] Exception while requesting key: 
+12-16 12:33:46.456 W/GLSUser ( 6083): java.util.concurrent.ExecutionException: avvw: Parse Proto Exception.
+12-16 12:33:46.456 W/GLSUser ( 6083): 	at dlnv.s(:com.google.android.gms@231818047@23.18.18 (190800-535401451):3)
+12-16 12:33:46.456 W/GLSUser ( 6083): 	at dlnv.get(:com.google.android.gms@231818047@23.18.18 (190800-535401451):7)
+12-16 12:33:46.456 W/GLSUser ( 6083): 	at oub.b(:com.google.android.gms@231818047@23.18.18 (190800-535401451):78)
+12-16 12:33:46.456 W/GLSUser ( 6083): 	at otz.a(:com.google.android.gms@231818047@23.18.18 (190800-535401451):8)
+12-16 12:33:46.456 W/GLSUser ( 6083): 	at otv.a(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-16 12:33:46.456 W/GLSUser ( 6083): 	at otx.a(:com.google.android.gms@231818047@23.18.18 (190800-535401451):6)
+12-16 12:33:46.456 W/GLSUser ( 6083): 	at otx.b(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-16 12:33:46.456 W/GLSUser ( 6083): 	at abxk.r(:com.google.android.gms@231818047@23.18.18 (190800-535401451):1)
+12-16 12:33:46.456 W/GLSUser ( 6083): 	at abxw.e(:com.google.android.gms@231818047@23.18.18 (190800-535401451):4)
+12-16 12:33:46.456 W/GLSUser ( 6083): 	at abxw.g(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-16 12:33:46.456 W/GLSUser ( 6083): 	at cyeg.a(:com.google.android.gms@231818047@23.18.18 (190800-535401451):27)
+12-16 12:33:46.456 W/GLSUser ( 6083): 	at czpd.call(:com.google.android.gms@231818047@23.18.18 (190800-535401451):78)
+12-16 12:33:46.456 W/GLSUser ( 6083): 	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+12-16 12:33:46.456 W/GLSUser ( 6083): 	at aced.c(:com.google.android.gms@231818047@23.18.18 (190800-535401451):6)
+12-16 12:33:46.456 W/GLSUser ( 6083): 	at aced.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):7)
+12-16 12:33:46.456 W/GLSUser ( 6083): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1137)
+12-16 12:33:46.456 W/GLSUser ( 6083): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:637)
+12-16 12:33:46.456 W/GLSUser ( 6083): 	at acjn.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-16 12:33:46.456 W/GLSUser ( 6083): 	at java.lang.Thread.run(Thread.java:1012)
+12-16 12:33:46.456 W/GLSUser ( 6083): Caused by: avvw: Parse Proto Exception.
+12-16 12:33:46.456 W/GLSUser ( 6083): 	at avwn.f(:com.google.android.gms@231818047@23.18.18 (190800-535401451):5)
+12-16 12:33:46.456 W/GLSUser ( 6083): 	at avxk.onSucceeded(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-16 12:33:46.456 W/GLSUser ( 6083): 	at jf.onSucceeded(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):0)
+12-16 12:33:46.456 W/GLSUser ( 6083): 	at ie.run(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):4)
+12-16 12:33:46.456 W/GLSUser ( 6083): 	... 6 more
+12-16 12:33:46.456 W/GLSUser ( 6083): Caused by: dzfz: Protocol message contained an invalid tag (zero).
+12-16 12:33:46.456 W/GLSUser ( 6083): 	at dzdb.k(:com.google.android.gms@231818047@23.18.18 (190800-535401451):13)
+12-16 12:33:46.456 W/GLSUser ( 6083): 	at dzha.c(:com.google.android.gms@231818047@23.18.18 (190800-535401451):47)
+12-16 12:33:46.456 W/GLSUser ( 6083): 	at dzha.h(:com.google.android.gms@231818047@23.18.18 (190800-535401451):45)
+12-16 12:33:46.456 W/GLSUser ( 6083): 	at dzfd.A(:com.google.android.gms@231818047@23.18.18 (190800-535401451):2)
+12-16 12:33:46.456 W/GLSUser ( 6083): 	at dzex.f(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-16 12:33:46.456 W/GLSUser ( 6083): 	at dzcx.d(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-16 12:33:46.456 W/GLSUser ( 6083): 	at dzcx.c(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-16 12:33:46.456 W/GLSUser ( 6083): 	at dzcx.n(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-16 12:33:46.456 W/GLSUser ( 6083): 	at avwn.h(:com.google.android.gms@231818047@23.18.18 (190800-535401451):7)
+12-16 12:33:46.456 W/GLSUser ( 6083): 	at avwn.f(:com.google.android.gms@231818047@23.18.18 (190800-535401451):1)
+12-16 12:33:46.456 W/GLSUser ( 6083): 	... 9 more
+12-16 12:33:46.457 W/GLSUser ( 6083): [DeviceKeyStore] Cannot load key: Device key file not found.
+12-16 12:33:46.470 W/Conscrypt( 6083): Could not set socket write timeout: java.net.SocketException: Socket closed
+12-16 12:33:46.470 W/Conscrypt( 6083): 	at com.google.android.gms.org.conscrypt.Platform.setSocketWriteTimeout(:com.google.android.gms@231818047@23.18.18 (190800-535401451):2)
+12-16 12:33:46.470 W/Conscrypt( 6083): 	at com.google.android.gms.org.conscrypt.ConscryptFileDescriptorSocket.setSoWriteTimeout(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-16 12:33:46.490 W/Conscrypt( 6083): Could not set socket write timeout: java.net.SocketException: Socket closed
+12-16 12:33:46.490 W/Conscrypt( 6083): 	at com.google.android.gms.org.conscrypt.Platform.setSocketWriteTimeout(:com.google.android.gms@231818047@23.18.18 (190800-535401451):2)
+12-16 12:33:46.490 W/Conscrypt( 6083): 	at com.google.android.gms.org.conscrypt.ConscryptFileDescriptorSocket.setSoWriteTimeout(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-16 12:33:46.528 W/GlsClientGrpc( 6083): Voilatile gRPC failure INVALID_ARGUMENT: Application credential header not valid. Please fix the client to pass a valid application credential header. [CONTEXT service_id=6 ]
+12-16 12:33:46.528 W/GlsClientGrpc( 6083): enms: INVALID_ARGUMENT: Application credential header not valid. Please fix the client to pass a valid application credential header.
+12-16 12:33:46.528 W/GlsClientGrpc( 6083): 	at enmr.h(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-16 12:33:46.528 W/GlsClientGrpc( 6083): 	at abxw.u(:com.google.android.gms@231818047@23.18.18 (190800-535401451):2)
+12-16 12:33:46.528 W/GlsClientGrpc( 6083): 	at abxw.e(:com.google.android.gms@231818047@23.18.18 (190800-535401451):17)
+12-16 12:33:46.528 W/GlsClientGrpc( 6083): 	at abxw.g(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-16 12:33:46.528 W/GlsClientGrpc( 6083): 	at cyeg.a(:com.google.android.gms@231818047@23.18.18 (190800-535401451):27)
+12-16 12:33:46.528 W/GlsClientGrpc( 6083): 	at czpd.call(:com.google.android.gms@231818047@23.18.18 (190800-535401451):78)
+12-16 12:33:46.528 W/GlsClientGrpc( 6083): 	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+12-16 12:33:46.528 W/GlsClientGrpc( 6083): 	at aced.c(:com.google.android.gms@231818047@23.18.18 (190800-535401451):6)
+12-16 12:33:46.528 W/GlsClientGrpc( 6083): 	at aced.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):7)
+12-16 12:33:46.528 W/GlsClientGrpc( 6083): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1137)
+12-16 12:33:46.528 W/GlsClientGrpc( 6083): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:637)
+12-16 12:33:46.528 W/GlsClientGrpc( 6083): 	at acjn.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-16 12:33:46.528 W/GlsClientGrpc( 6083): 	at java.lang.Thread.run(Thread.java:1012)
+12-16 12:33:46.533 W/AlarmManager(  515): Alarms must either supply a PendingIntent or an AlarmReceiver
+12-16 12:33:49.666 W/AlarmManager(  515): Unrecognized alarm listener com.android.server.location.gnss.GnssLocationProvider$$ExternalSyntheticLambda10@2f97161
+12-16 12:33:49.669 W/AlarmManager(  515): Unrecognized alarm listener com.android.server.location.gnss.GnssLocationProvider$$ExternalSyntheticLambda10@2f97161
+12-16 12:33:49.669 W/AlarmManager(  515): Unrecognized alarm listener com.android.server.location.gnss.GnssLocationProvider$$ExternalSyntheticLambda9@bc1f147
+12-16 12:33:49.673 W/AlarmManager(  515): Alarms must either supply a PendingIntent or an AlarmReceiver
+12-16 12:33:49.678 W/GLSUser ( 6083): [DeviceKeyStore] Cannot load key: Device key file not found.
+12-16 12:33:49.679 W/GLSUser ( 6083): [DeviceKeyStore] Cannot load key: Device key file not found.
+12-16 12:33:49.723 W/GlsClientGrpc( 6083): Voilatile gRPC failure INVALID_ARGUMENT: Application credential header not valid. Please fix the client to pass a valid application credential header. [CONTEXT service_id=6 ]
+12-16 12:33:49.723 W/GlsClientGrpc( 6083): enms: INVALID_ARGUMENT: Application credential header not valid. Please fix the client to pass a valid application credential header.
+12-16 12:33:49.723 W/GlsClientGrpc( 6083): 	at enmr.h(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-16 12:33:49.723 W/GlsClientGrpc( 6083): 	at abxw.u(:com.google.android.gms@231818047@23.18.18 (190800-535401451):2)
+12-16 12:33:49.723 W/GlsClientGrpc( 6083): 	at abxw.e(:com.google.android.gms@231818047@23.18.18 (190800-535401451):17)
+12-16 12:33:49.723 W/GlsClientGrpc( 6083): 	at abxw.g(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-16 12:33:49.723 W/GlsClientGrpc( 6083): 	at cyeg.a(:com.google.android.gms@231818047@23.18.18 (190800-535401451):27)
+12-16 12:33:49.723 W/GlsClientGrpc( 6083): 	at czpd.call(:com.google.android.gms@231818047@23.18.18 (190800-535401451):78)
+12-16 12:33:49.723 W/GlsClientGrpc( 6083): 	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+12-16 12:33:49.723 W/GlsClientGrpc( 6083): 	at aced.c(:com.google.android.gms@231818047@23.18.18 (190800-535401451):6)
+12-16 12:33:49.723 W/GlsClientGrpc( 6083): 	at aced.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):7)
+12-16 12:33:49.723 W/GlsClientGrpc( 6083): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1137)
+12-16 12:33:49.723 W/GlsClientGrpc( 6083): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:637)
+12-16 12:33:49.723 W/GlsClientGrpc( 6083): 	at acjn.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-16 12:33:49.723 W/GlsClientGrpc( 6083): 	at java.lang.Thread.run(Thread.java:1012)
+12-16 12:33:50.460 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:33:50.460 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:33:50.460 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:33:50.461 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:04.312 W/ImageReader_JNI(  515): Unable to acquire a buffer item, very likely client tried to acquire more than maxImages buffers
+12-16 12:34:04.327 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:04.350 W/ActivityTaskManager(  515): Current config: {1.0 310mcc260mnc [en_US] ldltr sw393dp w393dp h803dp 220dpi nrml long port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 540, 1170) mAppBounds=Rect(0, 0 - 540, 1137) mMaxBounds=Rect(0, 0 - 540, 1170) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.3 s.799 fontWeightAdjustment=0} unchanged for IME proc com.google.android.inputmethod.latin
+12-16 12:34:04.352 W/GoogleInputMethodService( 1592): GoogleInputMethodService.onConfigurationChanged():1557 onConfigurationChanged() : NewConfig = {1.0 310mcc260mnc [en_US] ldltr sw393dp w851dp h345dp 220dpi nrml long land finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1170, 540) mAppBounds=Rect(0, 0 - 1170, 507) mMaxBounds=Rect(0, 0 - 1170, 540) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_90} as.3 s.799 fontWeightAdjustment=0}
+12-16 12:34:04.408 E/SystemServiceRegistry( 1013): No service published for: ethernet
+12-16 12:34:04.408 E/SystemServiceRegistry( 1013): android.os.ServiceManager$ServiceNotFoundException: No service published for: ethernet
+12-16 12:34:04.408 E/SystemServiceRegistry( 1013): 	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+12-16 12:34:04.408 E/SystemServiceRegistry( 1013): 	at android.app.SystemServiceRegistry$136.createService(SystemServiceRegistry.java:1809)
+12-16 12:34:04.408 E/SystemServiceRegistry( 1013): 	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1908)
+12-16 12:34:04.408 E/SystemServiceRegistry( 1013): 	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1585)
+12-16 12:34:04.408 E/SystemServiceRegistry( 1013): 	at android.app.ContextImpl.getSystemService(ContextImpl.java:2120)
+12-16 12:34:04.408 E/SystemServiceRegistry( 1013): 	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:900)
+12-16 12:34:04.408 E/SystemServiceRegistry( 1013): 	at com.android.networkstack.tethering.Tethering.isEthernetSupported(Tethering.java:1590)
+12-16 12:34:04.408 E/SystemServiceRegistry( 1013): 	at com.android.networkstack.tethering.Tethering.makeSupportedDownstreams(Tethering.java:2556)
+12-16 12:34:04.408 E/SystemServiceRegistry( 1013): 	at com.android.networkstack.tethering.Tethering.updateSupportedDownstreams(Tethering.java:2530)
+12-16 12:34:04.408 E/SystemServiceRegistry( 1013): 	at com.android.networkstack.tethering.Tethering.updateConfiguration(Tethering.java:545)
+12-16 12:34:04.408 E/SystemServiceRegistry( 1013): 	at com.android.networkstack.tethering.Tethering.-$$Nest$mupdateConfiguration(Unknown Source:0)
+12-16 12:34:04.408 E/SystemServiceRegistry( 1013): 	at com.android.networkstack.tethering.Tethering$StateReceiver.onReceive(Tethering.java:1192)
+12-16 12:34:04.408 E/SystemServiceRegistry( 1013): 	at android.app.LoadedApk$ReceiverDispatcher$Args.lambda$getRunnable$0$android-app-LoadedApk$ReceiverDispatcher$Args(LoadedApk.java:1790)
+12-16 12:34:04.408 E/SystemServiceRegistry( 1013): 	at android.app.LoadedApk$ReceiverDispatcher$Args$$ExternalSyntheticLambda0.run(Unknown Source:2)
+12-16 12:34:04.408 E/SystemServiceRegistry( 1013): 	at android.os.Handler.handleCallback(Handler.java:942)
+12-16 12:34:04.408 E/SystemServiceRegistry( 1013): 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-16 12:34:04.408 E/SystemServiceRegistry( 1013): 	at android.os.Looper.loopOnce(Looper.java:201)
+12-16 12:34:04.408 E/SystemServiceRegistry( 1013): 	at android.os.Looper.loop(Looper.java:288)
+12-16 12:34:04.408 E/SystemServiceRegistry( 1013): 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-16 12:34:04.418 W/Looper  (  830): Slow dispatch took 88ms wmshell.main h=android.os.Handler c=com.android.wm.shell.common.DisplayChangeController$DisplayChangeWindowControllerImpl$$ExternalSyntheticLambda0@7764b45 m=0
+12-16 12:34:04.418 W/Looper  (  830): Slow delivery took 84ms wmshell.main h=android.hardware.display.DisplayManagerGlobal$DisplayListenerDelegate c=null m=2
+12-16 12:34:04.424 W/StyleResolver( 1592): StyleResolver.resolveValue():233 Invalid variable: color_silk_surface_background
+12-16 12:34:04.429 W/SessionManager( 1592): SessionManager.beginSession():53 Try to begin an already begun session [INPUT_SESSION], end it first
+12-16 12:34:04.435 W/Looper  (  830): Drained
+12-16 12:34:04.498 E/VLC-std ( 9413): s_glBindAttribLocation: bind attrib 0 name inPosition
+12-16 12:34:04.498 E/VLC-std ( 9413): s_glBindAttribLocation: bind attrib 1 name inColor
+12-16 12:34:04.498 E/VLC-std ( 9413): s_glBindAttribLocation: bind attrib 2 name inCircleEdge
+12-16 12:34:04.548 E/VLC-std ( 9413): s_glBindAttribLocation: bind attrib 0 name position
+12-16 12:34:04.548 E/VLC-std ( 9413): s_glBindAttribLocation: bind attrib 1 name color
+12-16 12:34:04.604 W/Looper  (  830): Slow delivery took 47ms wmshell.main h=android.os.Handler c=com.android.wm.shell.back.BackAnimationController$BackAnimationImpl$$ExternalSyntheticLambda0@687036f m=0
+12-16 12:34:04.681 E/VLC-std ( 9413): s_glBindAttribLocation: bind attrib 0 name inPosition
+12-16 12:34:04.681 E/VLC-std ( 9413): s_glBindAttribLocation: bind attrib 1 name inColor
+12-16 12:34:04.763 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:04.763 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:04.767 E/VLC-std ( 9413): s_glBindAttribLocation: bind attrib 0 name position
+12-16 12:34:04.767 E/VLC-std ( 9413): s_glBindAttribLocation: bind attrib 1 name coverage
+12-16 12:34:04.767 E/VLC-std ( 9413): s_glBindAttribLocation: bind attrib 2 name color
+12-16 12:34:04.767 E/VLC-std ( 9413): s_glBindAttribLocation: bind attrib 3 name geomSubset
+12-16 12:34:04.772 W/Looper  (  830): Drained
+12-16 12:34:05.012 E/VLC-std ( 9413): Unable to determine our source address: This computer has an invalid IP address: 0.0.0.0
+12-16 12:34:05.012 E/VLC-std ( 9413): Unable to determine our source address: This computer has an invalid IP address: 0.0.0.0
+12-16 12:34:05.053 W/ImageReader_JNI(  515): Unable to acquire a buffer item, very likely client tried to acquire more than maxImages buffers
+12-16 12:34:05.104 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22d5f0
+12-16 12:34:05.104 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22e130
+12-16 12:34:05.104 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:05.127 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22e430
+12-16 12:34:05.127 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22e0d0
+12-16 12:34:05.127 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22d530
+12-16 12:34:05.127 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22d830
+12-16 12:34:05.127 W/TransactionTracing(  393): Could not find layer handle 0x741c1e229870
+12-16 12:34:05.566 E/VLC     ( 9413): [00007178f535e980/2508] libvlc decoder: buffer deadlock prevented
+12-16 12:34:06.028 E/VLC     ( 9413): [00007178b5075d40/2513] libvlc window: request 1 not implemented
+12-16 12:34:06.028 E/VLC     ( 9413): [00007178e51dd360/2513] libvlc vout display: can't get Subtitles Surface
+12-16 12:34:06.028 E/VLC     ( 9413): [00007178b5075d40/2513] libvlc window: request 1 not implemented
+12-16 12:34:06.075 E/VLC     ( 9413): [00007178b5075d40/2513] libvlc window: request 0 not implemented
+12-16 12:34:06.075 E/VLC     ( 9413): [00007178b5075d40/2513] libvlc window: request 0 not implemented
+12-16 12:34:06.076 E/VLC     ( 9413): [00007178b5075d40/2513] libvlc window: request 1 not implemented
+12-16 12:34:06.092 W/ColorUtils( 9413): expected specified color aspects (2:0:0:0)
+12-16 12:34:06.095 W/Codec2Client( 9413): query -- param skipped: index = 1107298332.
+12-16 12:34:06.096 W/Codec2Client( 9413): query -- param skipped: index = 1342179345.
+12-16 12:34:06.096 W/Codec2Client( 9413): query -- param skipped: index = 2415921170.
+12-16 12:34:06.096 W/Codec2Client( 9413): query -- param skipped: index = 1610614798.
+12-16 12:34:06.096 W/Codec2Client( 9413): query -- param skipped: index = 2684356609.
+12-16 12:34:06.104 W/ResourceManagerService(  455): Ignoring request to add new resource entry with value <= 0
+12-16 12:34:06.111 E/GoldfishH264Helper(  349): failed to call decoder function for header
+12-16 12:34:06.111 E/GoldfishH264Helper(  349): error in decodeHeader: 0x200
+12-16 12:34:06.114 E/GoldfishH264Helper(  349): failed to call decoder function for header
+12-16 12:34:06.114 E/GoldfishH264Helper(  349): error in decodeHeader: 0x882
+12-16 12:34:06.114 E/GoldfishH264Helper(  349): could not decode w/h
+12-16 12:34:06.185 E/VLC     ( 9413): [00007178f535e980/251c] libvlc decoder: output: 2130708361 unknown, 704x576 stride 0 0, crop 0 0 0 0
+12-16 12:34:06.185 E/VLC     ( 9413): [00007178b5075d40/2513] libvlc window: request 1 not implemented
+12-16 12:34:06.402 W/healthd (    0): battery l=100 v=5000 t=25.0 h=2 st=2 c=900000 fc=3000000 cc=10 chg=a
+12-16 12:34:07.158 E/VLC     ( 9413): [00007178b5075d40/2513] libvlc window: request 3 not implemented
+12-16 12:34:07.444 E/VLC-std ( 9413): s_glBindAttribLocation: bind attrib 0 name position
+12-16 12:34:07.444 E/VLC-std ( 9413): s_glBindAttribLocation: bind attrib 1 name color
+12-16 12:34:07.444 E/VLC-std ( 9413): s_glBindAttribLocation: bind attrib 2 name localCoord
+12-16 12:34:07.607 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:07.607 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:07.608 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:07.608 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:07.608 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:07.608 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:07.620 E/VLC-std ( 9413): s_glBindAttribLocation: bind attrib 0 name position
+12-16 12:34:07.620 E/VLC-std ( 9413): s_glBindAttribLocation: bind attrib 1 name localCoord
+12-16 12:34:07.926 E/VLC-std ( 9413): INFO: 
+12-16 12:34:07.926 E/VLC-std ( 9413): Initialized TensorFlow Lite runtime.
+12-16 12:34:07.926 E/VLC-std ( 9413): 
+12-16 12:34:07.967 E/VLC-std ( 9413): INFO: 
+12-16 12:34:07.967 E/VLC-std ( 9413): Created TensorFlow Lite XNNPACK delegate for CPU.
+12-16 12:34:07.968 E/VLC-std ( 9413): 
+12-16 12:34:07.970 E/VLC-std ( 9413): VERBOSE: 
+12-16 12:34:07.970 E/VLC-std ( 9413): Replacing 302 out of 322 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 37 partitions for the whole graph.
+12-16 12:34:07.971 E/VLC-std ( 9413): 
+12-16 12:34:08.069 E/VLC-std ( 9413): VERBOSE: 
+12-16 12:34:08.069 E/VLC-std ( 9413): Replacing 302 out of 322 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 37 partitions for the whole graph.
+12-16 12:34:08.069 E/VLC-std ( 9413): 
+12-16 12:34:09.282 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:09.285 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:09.285 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:09.998 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:10.314 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:10.314 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:11.203 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:11.679 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:11.679 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:11.679 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:11.679 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:11.679 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:15.489 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:15.489 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:15.778 W/TimedProcessReaper( 2400): Memory state is: 125
+12-16 12:34:17.368 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:17.368 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:23.826 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:26.659 W/ProcessState( 9517): Extra binder thread started, but 0 threads requested. Do not use *startThreadPool when zero threads are requested.
+12-16 12:34:27.594 W/Codec2Client( 9413): query -- param skipped: index = 1342179345.
+12-16 12:34:27.594 W/Codec2Client( 9413): query -- param skipped: index = 2415921170.
+12-16 12:34:27.595 W/Codec2Client( 9413): query -- param skipped: index = 1610614798.
+12-16 12:34:27.613 E/NdkMediaCodec( 9413): untranslated sf error code: -38
+12-16 12:34:28.238 E/VLC-std ( 9413): Unable to determine our source address: This computer has an invalid IP address: 0.0.0.0
+12-16 12:34:28.244 E/VLC-std ( 9413): Unable to determine our source address: This computer has an invalid IP address: 0.0.0.0
+12-16 12:34:28.538 E/VLC     ( 9413): [00007178b5074a00/2542] libvlc window: request 1 not implemented
+12-16 12:34:28.538 E/VLC     ( 9413): [00007178e51ddfe0/2542] libvlc vout display: can't get Subtitles Surface
+12-16 12:34:28.538 E/VLC     ( 9413): [00007178b5074a00/2542] libvlc window: request 1 not implemented
+12-16 12:34:28.738 E/VLC     ( 9413): [00007178b5074a00/2542] libvlc window: request 0 not implemented
+12-16 12:34:28.738 E/VLC     ( 9413): [00007178b5074a00/2542] libvlc window: request 0 not implemented
+12-16 12:34:28.739 E/VLC     ( 9413): [00007178b5074a00/2542] libvlc window: request 1 not implemented
+12-16 12:34:28.848 E/VLC     ( 9413): [00007178b5074a00/2542] libvlc window: request 1 not implemented
+12-16 12:34:28.848 W/ColorUtils( 9413): expected specified color aspects (2:0:0:0)
+12-16 12:34:28.879 W/Codec2Client( 9413): query -- param skipped: index = 1107298332.
+12-16 12:34:28.899 W/Codec2Client( 9413): query -- param skipped: index = 1342179345.
+12-16 12:34:28.900 W/Codec2Client( 9413): query -- param skipped: index = 2415921170.
+12-16 12:34:28.900 W/Codec2Client( 9413): query -- param skipped: index = 1610614798.
+12-16 12:34:28.900 W/Codec2Client( 9413): query -- param skipped: index = 2684356609.
+12-16 12:34:28.947 W/ResourceManagerService(  455): Ignoring request to add new resource entry with value <= 0
+12-16 12:34:29.002 E/GoldfishH264Helper(  349): failed to call decoder function for header
+12-16 12:34:29.002 E/GoldfishH264Helper(  349): error in decodeHeader: 0x200
+12-16 12:34:29.018 E/GoldfishH264Helper(  349): failed to call decoder function for header
+12-16 12:34:29.018 E/GoldfishH264Helper(  349): error in decodeHeader: 0x200
+12-16 12:34:29.019 E/GoldfishH264Helper(  349): failed to call decoder function for header
+12-16 12:34:29.019 E/GoldfishH264Helper(  349): error in decodeHeader: 0x882
+12-16 12:34:29.019 E/GoldfishH264Helper(  349): could not decode w/h
+12-16 12:34:29.099 E/VLC     ( 9413): [00007178f5373e30/2547] libvlc decoder: output: 2130708361 unknown, 640x360 stride 0 0, crop 0 0 0 0
+12-16 12:34:29.153 E/VLC     ( 9413): [00007178b5074a00/2542] libvlc window: request 1 not implemented
+12-16 12:34:29.154 E/VLC     ( 9413): [00007178e51ddfe0/2542] libvlc vout display: can't get Subtitles Surface
+12-16 12:34:29.154 E/VLC     ( 9413): [00007178b5074a00/2542] libvlc window: request 1 not implemented
+12-16 12:34:29.368 E/VLC     ( 9413): [00007178b5074a00/2542] libvlc window: request 0 not implemented
+12-16 12:34:29.368 E/VLC     ( 9413): [00007178b5074a00/2542] libvlc window: request 0 not implemented
+12-16 12:34:29.670 E/VLC     ( 9413): [00007178b5074a00/2542] libvlc window: request 1 not implemented
+12-16 12:34:29.886 E/VLC     ( 9413): [00007178b5074a00/2542] libvlc window: request 1 not implemented
+12-16 12:34:30.212 E/VLC     ( 9413): [00007178b5074a00/2542] libvlc window: request 3 not implemented
+12-16 12:34:33.730 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:35.681 W/System  ( 9413): A resource failed to call Surface.release. 
+12-16 12:34:36.415 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:36.415 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:37.063 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:37.063 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:37.063 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:37.063 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:37.887 E/android.hardware.power.stats@1.0-service-mock(  353): Failed to getEnergyData
+12-16 12:34:39.670 W/ProcessState( 9551): Extra binder thread started, but 0 threads requested. Do not use *startThreadPool when zero threads are requested.
+12-16 12:34:40.765 W/Codec2Client( 9413): query -- param skipped: index = 1342179345.
+12-16 12:34:40.765 W/Codec2Client( 9413): query -- param skipped: index = 2415921170.
+12-16 12:34:40.765 W/Codec2Client( 9413): query -- param skipped: index = 1610614798.
+12-16 12:34:41.340 E/VLC-std ( 9413): Unable to determine our source address: This computer has an invalid IP address: 0.0.0.0
+12-16 12:34:41.343 E/VLC-std ( 9413): Unable to determine our source address: This computer has an invalid IP address: 0.0.0.0
+12-16 12:34:41.855 E/VLC     ( 9413): [00007178f535a480/255a] libvlc decoder: buffer deadlock prevented
+12-16 12:34:42.318 E/VLC     ( 9413): [00007178b506ef40/2564] libvlc window: request 1 not implemented
+12-16 12:34:42.340 E/VLC     ( 9413): [00007178e51dd9a0/2564] libvlc vout display: can't get Subtitles Surface
+12-16 12:34:42.341 E/VLC     ( 9413): [00007178b506ef40/2564] libvlc window: request 1 not implemented
+12-16 12:34:42.449 E/VLC     ( 9413): [00007178b506ef40/2564] libvlc window: request 0 not implemented
+12-16 12:34:42.449 E/VLC     ( 9413): [00007178b506ef40/2564] libvlc window: request 0 not implemented
+12-16 12:34:42.486 E/VLC     ( 9413): [00007178b506ef40/2564] libvlc window: request 1 not implemented
+12-16 12:34:42.512 W/ColorUtils( 9413): expected specified color aspects (2:0:0:0)
+12-16 12:34:42.537 W/Codec2Client( 9413): query -- param skipped: index = 1107298332.
+12-16 12:34:42.544 W/Codec2Client( 9413): query -- param skipped: index = 1342179345.
+12-16 12:34:42.544 W/Codec2Client( 9413): query -- param skipped: index = 2415921170.
+12-16 12:34:42.544 W/Codec2Client( 9413): query -- param skipped: index = 1610614798.
+12-16 12:34:42.544 W/Codec2Client( 9413): query -- param skipped: index = 2684356609.
+12-16 12:34:42.599 E/VLC     ( 9413): [00007178b506ef40/2564] libvlc window: request 1 not implemented
+12-16 12:34:42.622 W/ResourceManagerService(  455): Ignoring request to add new resource entry with value <= 0
+12-16 12:34:42.677 E/GoldfishH264Helper(  349): failed to call decoder function for header
+12-16 12:34:42.680 E/GoldfishH264Helper(  349): error in decodeHeader: 0x200
+12-16 12:34:42.683 E/GoldfishH264Helper(  349): failed to call decoder function for header
+12-16 12:34:42.683 E/GoldfishH264Helper(  349): error in decodeHeader: 0x882
+12-16 12:34:42.683 E/GoldfishH264Helper(  349): could not decode w/h
+12-16 12:34:42.778 E/VLC     ( 9413): [00007178f535a480/2569] libvlc decoder: output: 2130708361 unknown, 704x576 stride 0 0, crop 0 0 0 0
+12-16 12:34:42.844 W/TimedProcessReaper( 1625): Memory state is: 400
+12-16 12:34:42.845 W/TimedProcessReaper( 1625): Killing process to refresh configuration
+12-16 12:34:43.360 W/ActivityManager(  515): Scheduling restart of crashed service com.android.chrome/org.chromium.chrome.browser.customtabs.CustomTabsConnectionService in 1000ms for connection
+12-16 12:34:43.562 E/VLC     ( 9413): [00007178b506ef40/2564] libvlc window: request 3 not implemented
+12-16 12:34:44.742 W/System  ( 9413): A resource failed to call Surface.release. 
+12-16 12:34:45.212 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:46.444 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:46.445 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:46.895 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:46.895 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:48.922 W/ImageReader_JNI(  515): Unable to acquire a buffer item, very likely client tried to acquire more than maxImages buffers
+12-16 12:34:48.962 W/ActivityTaskManager(  515): Current config: {1.0 310mcc260mnc [en_US] ldltr sw393dp w851dp h345dp 220dpi nrml long land finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1170, 540) mAppBounds=Rect(0, 0 - 1170, 507) mMaxBounds=Rect(0, 0 - 1170, 540) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_90} as.3 s.871 fontWeightAdjustment=0} unchanged for IME proc com.google.android.inputmethod.latin
+12-16 12:34:49.009 W/GoogleInputMethodService( 1592): GoogleInputMethodService.onConfigurationChanged():1557 onConfigurationChanged() : NewConfig = {1.0 310mcc260mnc [en_US] ldltr sw393dp w393dp h803dp 220dpi nrml long port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 540, 1170) mAppBounds=Rect(0, 0 - 540, 1137) mMaxBounds=Rect(0, 0 - 540, 1170) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.3 s.871 fontWeightAdjustment=0}
+12-16 12:34:49.058 W/Looper  (  830): Slow dispatch took 100ms wmshell.main h=android.os.Handler c=com.android.wm.shell.common.DisplayChangeController$DisplayChangeWindowControllerImpl$$ExternalSyntheticLambda0@cde78e3 m=0
+12-16 12:34:49.099 W/system_server(  515): Long monitor contention with owner binder:515_16 (2153) at android.window.TaskSnapshot com.android.server.wm.TaskSnapshotCache.getSnapshot(int, int, boolean, boolean)(TaskSnapshotCache.java:68) waiters=2 in int com.android.server.wm.InputManagerCallback.getPointerDisplayId() for 123ms
+12-16 12:34:49.107 W/StyleResolver( 1592): StyleResolver.resolveValue():233 Invalid variable: color_silk_surface_background
+12-16 12:34:49.125 W/SessionManager( 1592): SessionManager.beginSession():53 Try to begin an already begun session [INPUT_SESSION], end it first
+12-16 12:34:49.165 E/SystemServiceRegistry( 1013): No service published for: ethernet
+12-16 12:34:49.165 E/SystemServiceRegistry( 1013): android.os.ServiceManager$ServiceNotFoundException: No service published for: ethernet
+12-16 12:34:49.165 E/SystemServiceRegistry( 1013): 	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+12-16 12:34:49.165 E/SystemServiceRegistry( 1013): 	at android.app.SystemServiceRegistry$136.createService(SystemServiceRegistry.java:1809)
+12-16 12:34:49.165 E/SystemServiceRegistry( 1013): 	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1908)
+12-16 12:34:49.165 E/SystemServiceRegistry( 1013): 	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1585)
+12-16 12:34:49.165 E/SystemServiceRegistry( 1013): 	at android.app.ContextImpl.getSystemService(ContextImpl.java:2120)
+12-16 12:34:49.165 E/SystemServiceRegistry( 1013): 	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:900)
+12-16 12:34:49.165 E/SystemServiceRegistry( 1013): 	at com.android.networkstack.tethering.Tethering.isEthernetSupported(Tethering.java:1590)
+12-16 12:34:49.165 E/SystemServiceRegistry( 1013): 	at com.android.networkstack.tethering.Tethering.makeSupportedDownstreams(Tethering.java:2556)
+12-16 12:34:49.165 E/SystemServiceRegistry( 1013): 	at com.android.networkstack.tethering.Tethering.updateSupportedDownstreams(Tethering.java:2530)
+12-16 12:34:49.165 E/SystemServiceRegistry( 1013): 	at com.android.networkstack.tethering.Tethering.updateConfiguration(Tethering.java:545)
+12-16 12:34:49.165 E/SystemServiceRegistry( 1013): 	at com.android.networkstack.tethering.Tethering.-$$Nest$mupdateConfiguration(Unknown Source:0)
+12-16 12:34:49.165 E/SystemServiceRegistry( 1013): 	at com.android.networkstack.tethering.Tethering$StateReceiver.onReceive(Tethering.java:1192)
+12-16 12:34:49.165 E/SystemServiceRegistry( 1013): 	at android.app.LoadedApk$ReceiverDispatcher$Args.lambda$getRunnable$0$android-app-LoadedApk$ReceiverDispatcher$Args(LoadedApk.java:1790)
+12-16 12:34:49.165 E/SystemServiceRegistry( 1013): 	at android.app.LoadedApk$ReceiverDispatcher$Args$$ExternalSyntheticLambda0.run(Unknown Source:2)
+12-16 12:34:49.165 E/SystemServiceRegistry( 1013): 	at android.os.Handler.handleCallback(Handler.java:942)
+12-16 12:34:49.165 E/SystemServiceRegistry( 1013): 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-16 12:34:49.165 E/SystemServiceRegistry( 1013): 	at android.os.Looper.loopOnce(Looper.java:201)
+12-16 12:34:49.165 E/SystemServiceRegistry( 1013): 	at android.os.Looper.loop(Looper.java:288)
+12-16 12:34:49.165 E/SystemServiceRegistry( 1013): 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-16 12:34:49.229 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22aef0
+12-16 12:34:49.422 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22d590
+12-16 12:34:49.528 W/TransactionTracing(  393): Could not find layer handle 0x741c1e229870
+12-16 12:34:49.649 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22ecd0
+12-16 12:34:49.649 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22ecd0
+12-16 12:34:49.997 W/ImageReader_JNI(  515): Unable to acquire a buffer item, very likely client tried to acquire more than maxImages buffers
+12-16 12:34:50.009 E/VLC     ( 9413): [00007178b506ef40/2564] libvlc window: request 1 not implemented
+12-16 12:34:50.125 W/TransactionTracing(  393): Could not find layer handle 0x741c1e229870
+12-16 12:34:50.125 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22eeb0
+12-16 12:34:50.125 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22f570
+12-16 12:34:50.125 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22dd10
+12-16 12:34:50.125 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22dd70
+12-16 12:34:51.246 W/BroadcastQueue(  515): Background execution not allowed: receiving Intent { act=android.intent.action.DROPBOX_ENTRY_ADDED flg=0x10 (has extras) } to com.google.android.gms/.stats.service.DropBoxEntryAddedReceiver
+12-16 12:34:51.247 W/BroadcastQueue(  515): Background execution not allowed: receiving Intent { act=android.intent.action.DROPBOX_ENTRY_ADDED flg=0x10 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
+12-16 12:34:54.160 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:54.160 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:54.932 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:54.932 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:54.932 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:54.932 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:54.933 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:55.217 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:55.217 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:55.217 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:55.217 W/TransactionTracing(  393): Could not find layer id -1
+12-16 12:34:57.356 W/ColorUtils( 9602): expected specified color aspects (0:0:0:0)
+12-16 12:34:57.380 W/ColorUtils( 9602): expected specified color aspects (0:0:0:0)
+12-16 12:34:57.398 W/Codec2Client( 9602): query -- param skipped: index = 1342179345.
+12-16 12:34:57.398 W/Codec2Client( 9602): query -- param skipped: index = 2415921170.
+12-16 12:34:57.436 W/ResourceManagerService(  455): Ignoring request to add new resource entry with value <= 0
+12-16 12:34:57.548 W/Gralloc4( 9602): allocator 4.x is not supported
+12-16 12:34:57.610 E/C2SoftAvcEnc(  463): Unable to set air params = 0x1ad
+12-16 12:35:06.347 W/healthd (    0): battery l=100 v=5000 t=25.0 h=2 st=2 c=900000 fc=3000000 cc=10 chg=a
+12-16 12:35:09.001 W/inalite.camlink( 9413): Weak pointer dereference blocked for 32 milliseconds.
+12-16 12:35:11.554 W/GraphicBufferSource( 9602): released unpopulated slots: [18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63]
+12-16 12:35:11.580 W/MPEG4Writer( 9602): 0-duration samples found: 1
+12-16 12:35:11.581 W/MPEG4Writer( 9602): 0-duration samples found: 1
+12-16 12:35:11.740 W/ModernMediaScanner( 1777): Failed to visit /data/local/tmp/q.mp4: java.nio.file.AccessDeniedException: /data/local/tmp/q.mp4
+12-16 12:35:11.718 W/com.google.android.providers.media.module( 1777): type=1400 audit(0.0:195): avc: denied { search } for comm=4173796E635461736B202331 name="tmp" dev="dm-34" ino=65538 scontext=u:r:mediaprovider_app:s0:c158,c256,c512,c768 tcontext=u:object_r:shell_data_file:s0 tclass=dir permissive=0 app=com.google.android.providers.media.module
+12-16 12:35:11.718 W/com.google.android.providers.media.module( 1777): type=1400 audit(0.0:196): avc: denied { getattr } for comm=4173796E635461736B202331 path="/data/local/tmp" dev="dm-34" ino=65538 scontext=u:r:mediaprovider_app:s0:c158,c256,c512,c768 tcontext=u:object_r:shell_data_file:s0 tclass=dir permissive=0 app=com.google.android.providers.media.module
+12-16 12:35:11.718 W/com.google.android.providers.media.module( 1777): type=1400 audit(0.0:197): avc: denied { search } for comm=4173796E635461736B202331 name="tmp" dev="dm-34" ino=65538 scontext=u:r:mediaprovider_app:s0:c158,c256,c512,c768 tcontext=u:object_r:shell_data_file:s0 tclass=dir permissive=0 app=com.google.android.providers.media.module
+12-16 12:35:11.718 W/com.google.android.providers.media.module( 1777): type=1400 audit(0.0:198): avc: denied { search } for comm=4173796E635461736B202331 name="tmp" dev="dm-34" ino=65538 scontext=u:r:mediaprovider_app:s0:c158,c256,c512,c768 tcontext=u:object_r:shell_data_file:s0 tclass=dir permissive=0 app=com.google.android.providers.media.module
+12-16 12:35:11.718 W/com.google.android.providers.media.module( 1777): type=1400 audit(0.0:199): avc: denied { search } for comm=4173796E635461736B202331 name="tmp" dev="dm-34" ino=65538 scontext=u:r:mediaprovider_app:s0:c158,c256,c512,c768 tcontext=u:object_r:shell_data_file:s0 tclass=dir permissive=0 app=com.google.android.providers.media.module
+12-16 12:35:11.726 W/com.google.android.providers.media.module( 1777): type=1400 audit(0.0:200): avc: denied { search } for comm=4173796E635461736B202331 name="tmp" dev="dm-34" ino=65538 scontext=u:r:mediaprovider_app:s0:c158,c256,c512,c768 tcontext=u:object_r:shell_data_file:s0 tclass=dir permissive=0 app=com.google.android.providers.media.module
+12-16 12:35:12.019 W/ProcessState(10116): Extra binder thread started, but 0 threads requested. Do not use *startThreadPool when zero threads are requested.
+12-16 12:35:31.161 W/DeviceIdleController(  515): motion timeout went off and device isn't stationary
+12-16 12:35:31.319 W/TapAndPay( 6083): NfcAdapter is null while obtaining CardEmulation instance. [CONTEXT service_id=79 ]
+12-16 12:35:31.319 W/TapAndPay( 6083): java.lang.NullPointerException: NfcAdapter is null
+12-16 12:35:31.319 W/TapAndPay( 6083): 	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:154)
+12-16 12:35:31.319 W/TapAndPay( 6083): 	at cdoy.<init>(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-16 12:35:31.319 W/TapAndPay( 6083): 	at com.google.android.gms.tapandpay.hce.task.TapAndPayAidRegistrationTaskOperation.a(:com.google.android.gms@231818047@23.18.18 (190800-535401451):5)
+12-16 12:35:31.319 W/TapAndPay( 6083): 	at com.google.android.gms.tapandpay.gcmtask.TapAndPayGcmTaskChimeraService.a(:com.google.android.gms@231818047@23.18.18 (190800-535401451):4)
+12-16 12:35:31.319 W/TapAndPay( 6083): 	at avzs.call(:com.google.android.gms@231818047@23.18.18 (190800-535401451):4)
+12-16 12:35:31.319 W/TapAndPay( 6083): 	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+12-16 12:35:31.319 W/TapAndPay( 6083): 	at aced.c(:com.google.android.gms@231818047@23.18.18 (190800-535401451):6)
+12-16 12:35:31.319 W/TapAndPay( 6083): 	at aced.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):7)
+12-16 12:35:31.319 W/TapAndPay( 6083): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1137)
+12-16 12:35:31.319 W/TapAndPay( 6083): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:637)
+12-16 12:35:31.319 W/TapAndPay( 6083): 	at acjn.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-16 12:35:31.319 W/TapAndPay( 6083): 	at java.lang.Thread.run(Thread.java:1012)
+12-16 12:35:31.407 W/id.gms.unstable(10132): Unexpected CPU variant for x86: x86_64.
+12-16 12:35:31.407 W/id.gms.unstable(10132): Known variants: atom, sandybridge, silvermont, kabylake, default
+12-16 12:35:31.607 W/ocess.gservices(10151): Unexpected CPU variant for x86: x86_64.
+12-16 12:35:31.607 W/ocess.gservices(10151): Known variants: atom, sandybridge, silvermont, kabylake, default
+12-16 12:35:32.118 W/ProviderHelper(10132): Unknown dynamite feature providerinstaller.dynamite
+12-16 12:35:32.726 W/libc    (10132): Access denied finding property "persist.adb.tls_server.enable"
+12-16 12:35:32.727 W/libc    (10132): Access denied finding property "service.adb.tls.port"
+12-16 12:35:32.726 W/binder:10132_2(10132): type=1400 audit(0.0:201): avc: denied { read } for name="u:object_r:system_adbd_prop:s0" dev="tmpfs" ino=269 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:system_adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-16 12:35:32.726 W/binder:10132_2(10132): type=1400 audit(0.0:202): avc: denied { read } for name="u:object_r:adbd_prop:s0" dev="tmpfs" ino=61 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-16 12:35:32.975 W/GmsUrlRequestImpl( 6083): Content-Type header is overwritten.
+12-16 12:35:33.099 W/GLSUser ( 6083): [AppCertManager] Exception while requesting key: 
+12-16 12:35:33.099 W/GLSUser ( 6083): java.util.concurrent.ExecutionException: avvw: Parse Proto Exception.
+12-16 12:35:33.099 W/GLSUser ( 6083): 	at dlnv.s(:com.google.android.gms@231818047@23.18.18 (190800-535401451):3)
+12-16 12:35:33.099 W/GLSUser ( 6083): 	at dlnv.get(:com.google.android.gms@231818047@23.18.18 (190800-535401451):7)
+12-16 12:35:33.099 W/GLSUser ( 6083): 	at oub.b(:com.google.android.gms@231818047@23.18.18 (190800-535401451):78)
+12-16 12:35:33.099 W/GLSUser ( 6083): 	at otz.b(:com.google.android.gms@231818047@23.18.18 (190800-535401451):4)
+12-16 12:35:33.099 W/GLSUser ( 6083): 	at otu.a(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-16 12:35:33.099 W/GLSUser ( 6083): 	at otx.a(:com.google.android.gms@231818047@23.18.18 (190800-535401451):6)
+12-16 12:35:33.099 W/GLSUser ( 6083): 	at lzq.call(:com.google.android.gms@231818047@23.18.18 (190800-535401451):14)
+12-16 12:35:33.099 W/GLSUser ( 6083): 	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+12-16 12:35:33.099 W/GLSUser ( 6083): 	at aced.c(:com.google.android.gms@231818047@23.18.18 (190800-535401451):6)
+12-16 12:35:33.099 W/GLSUser ( 6083): 	at aced.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):7)
+12-16 12:35:33.099 W/GLSUser ( 6083): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1137)
+12-16 12:35:33.099 W/GLSUser ( 6083): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:637)
+12-16 12:35:33.099 W/GLSUser ( 6083): 	at acjn.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-16 12:35:33.099 W/GLSUser ( 6083): 	at java.lang.Thread.run(Thread.java:1012)
+12-16 12:35:33.099 W/GLSUser ( 6083): Caused by: avvw: Parse Proto Exception.
+12-16 12:35:33.099 W/GLSUser ( 6083): 	at avwn.f(:com.google.android.gms@231818047@23.18.18 (190800-535401451):5)
+12-16 12:35:33.099 W/GLSUser ( 6083): 	at avxk.onSucceeded(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-16 12:35:33.099 W/GLSUser ( 6083): 	at jf.onSucceeded(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):0)
+12-16 12:35:33.099 W/GLSUser ( 6083): 	at ie.run(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):4)
+12-16 12:35:33.099 W/GLSUser ( 6083): 	... 6 more
+12-16 12:35:33.099 W/GLSUser ( 6083): Caused by: dzfz: Protocol message contained an invalid tag (zero).
+12-16 12:35:33.099 W/GLSUser ( 6083): 	at dzdb.k(:com.google.android.gms@231818047@23.18.18 (190800-535401451):13)
+12-16 12:35:33.099 W/GLSUser ( 6083): 	at dzha.c(:com.google.android.gms@231818047@23.18.18 (190800-535401451):47)
+12-16 12:35:33.099 W/GLSUser ( 6083): 	at dzha.h(:com.google.android.gms@231818047@23.18.18 (190800-535401451):45)
+12-16 12:35:33.099 W/GLSUser ( 6083): 	at dzfd.A(:com.google.android.gms@231818047@23.18.18 (190800-535401451):2)
+12-16 12:35:33.099 W/GLSUser ( 6083): 	at dzex.f(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-16 12:35:33.099 W/GLSUser ( 6083): 	at dzcx.d(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-16 12:35:33.099 W/GLSUser ( 6083): 	at dzcx.c(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-16 12:35:33.099 W/GLSUser ( 6083): 	at dzcx.n(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-16 12:35:33.099 W/GLSUser ( 6083): 	at avwn.h(:com.google.android.gms@231818047@23.18.18 (190800-535401451):7)
+12-16 12:35:33.099 W/GLSUser ( 6083): 	at avwn.f(:com.google.android.gms@231818047@23.18.18 (190800-535401451):1)
+12-16 12:35:33.099 W/GLSUser ( 6083): 	... 9 more
+12-16 12:35:46.520 W/ActivityManager(  515): Scheduling restart of crashed service com.google.android.gms/.chimera.GmsBoundBrokerService in 1000ms for connection
+12-16 12:35:55.938 W/inalite.camlink( 9413): Weak pointer dereference blocked for 11 milliseconds.
+12-16 12:36:06.354 W/healthd (    0): battery l=100 v=5000 t=25.0 h=2 st=2 c=900000 fc=3000000 cc=10 chg=a
+12-16 12:36:23.277 W/C2BqBuffer(  349): last successful dequeue was 6752704 us ago, 0 consecutive failures
+12-16 12:36:23.303 E/VLC     ( 9413): [00007178f535a480/2563] libvlc decoder: Decoder is draining
+12-16 12:36:23.374 W/Codec2Client( 9413): query -- param skipped: index = 1342179345.
+12-16 12:36:23.374 W/Codec2Client( 9413): query -- param skipped: index = 2415921170.
+12-16 12:36:23.374 W/Codec2Client( 9413): query -- param skipped: index = 1610614798.
+12-16 12:36:23.582 W/System  ( 9413): A resource failed to call Surface.release. 
+12-16 12:36:34.502 E/VLC     ( 9413): [00007178b506c4a0/27e7] libvlc demux: Failed to connect with rtsp://10.0.2.2:8554/cam2p
+12-16 12:36:35.005 E/VLC     ( 9413): [00007178c508a0a0/27e7] libvlc stream: Failed to setup RTSP session
+12-16 12:36:35.507 E/VLC     ( 9413): [00007179250e4560/27e7] libvlc input: Your input can't be opened
+12-16 12:36:35.507 E/VLC     ( 9413): [00007179250e4560/27e7] libvlc input: VLC is unable to open the MRL 'rtsp://10.0.2.2:8554/cam2p'. Check the log for details.
+12-16 12:36:37.887 E/android.hardware.power.stats@1.0-service-mock(  353): Failed to getEnergyData
+12-16 12:36:44.685 W/ProcessState(10219): Extra binder thread started, but 0 threads requested. Do not use *startThreadPool when zero threads are requested.
+12-16 12:36:44.840 W/ActivityTaskManager(  515): Force removing ActivityRecord{92c1657 u0 vn.vinalite.camlink/.GiamSatActivity} t15 f}}: app died, no saved state
+12-16 12:36:44.847 W/InputManager-JNI(  515): Input channel object '8beb641 vn.vinalite.camlink/vn.vinalite.camlink.GiamSatActivity (client)' was disposed without first being removed with the input manager!
+12-16 12:36:44.862 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22d470
+12-16 12:36:44.862 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22e850
+12-16 12:36:44.862 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22a410
+12-16 12:36:44.862 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22b430
+12-16 12:36:44.862 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22d470
+12-16 12:36:44.862 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22d470
+12-16 12:36:44.862 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22b430
+12-16 12:36:44.862 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22e850
+12-16 12:36:44.874 W/AppSearchIcing(  515): icing-search-engine.cc:217: Error: 5, Message: Document (com.google.android.googlequicksearchbox$OneSearchZeroStateGoogleSuggestions/default, zp) not found.
+12-16 12:36:44.886 W/ActivityManager(  515): setHasOverlayUi called on unknown pid: 9413
+12-16 12:36:44.893 E/BpTransactionCompletedListener(  393): Failed to transact (-32)
+12-16 12:36:44.923 W/A       ( 1944): Fetch failed. Renderable stream failure reason: USER_SIGNED_OUT
+12-16 12:36:44.923 W/A       ( 1944): DiscoverPrecheckException(precheckFailureReason=com.google.android.apps.search.googleapp.discover.w.a.c@30c0f5e)
+12-16 12:36:44.923 W/A       ( 1944): 	at com.google.android.apps.search.googleapp.discover.w.bb.d(PG:16)
+12-16 12:36:44.923 W/A       ( 1944): 	at com.google.android.apps.search.googleapp.discover.w.ax.invokeSuspend(PG:5)
+12-16 12:36:44.923 W/A       ( 1944): 	at com.google.android.apps.search.googleapp.discover.w.ax.invoke(PG:1)
+12-16 12:36:44.923 W/A       ( 1944): 	at kotlinx.coroutines.f.b.a(PG:1)
+12-16 12:36:44.923 W/A       ( 1944): 	at kotlinx.coroutines.m.a(PG:11)
+12-16 12:36:44.923 W/A       ( 1944): 	at com.google.android.apps.search.googleapp.discover.w.bb.c(PG:2)
+12-16 12:36:44.923 W/A       ( 1944): 	at com.google.android.apps.search.googleapp.discover.v.am.invokeSuspend(PG:5)
+12-16 12:36:44.923 W/A       ( 1944): 	at com.google.android.apps.search.googleapp.discover.v.am.invoke(PG:1)
+12-16 12:36:44.923 W/A       ( 1944): 	at kotlinx.coroutines.f.b.a(PG:1)
+12-16 12:36:44.923 W/A       ( 1944): 	at kotlinx.coroutines.m.a(PG:11)
+12-16 12:36:44.923 W/A       ( 1944): 	at com.google.android.apps.search.googleapp.discover.v.al.invokeSuspend(PG:4)
+12-16 12:36:44.923 W/A       ( 1944): 	at i.c.b.a.a.resumeWith(PG:4)
+12-16 12:36:44.923 W/A       ( 1944): 	at kotlinx.coroutines.bk.run(PG:14)
+12-16 12:36:44.923 W/A       ( 1944): 	at com.google.apps.tiktok.coroutines.f.run(PG:1)
+12-16 12:36:44.923 W/A       ( 1944): 	at com.google.android.libraries.i.ae.run(PG:1)
+12-16 12:36:44.923 W/A       ( 1944): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1137)
+12-16 12:36:44.923 W/A       ( 1944): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:637)
+12-16 12:36:44.923 W/A       ( 1944): 	at com.google.android.libraries.i.k.run(PG:2)
+12-16 12:36:44.923 W/A       ( 1944): 	at com.google.android.libraries.i.p.run(PG:4)
+12-16 12:36:44.923 W/A       ( 1944): 	at java.lang.Thread.run(Thread.java:1012)
+12-16 12:36:44.933 W/A       ( 1944): Failed RenderableStream callback; SubscriptionCallbacks#onError(Throwable) called.
+12-16 12:36:44.933 W/A       ( 1944): com.google.android.apps.search.googleapp.discover.v.i: DiscoverPrecheckException(precheckFailureReason=com.google.android.apps.search.googleapp.discover.w.a.c@30c0f5e)
+12-16 12:36:44.933 W/A       ( 1944): 	at com.google.android.apps.search.googleapp.discover.v.ak.a(PG:1)
+12-16 12:36:44.933 W/A       ( 1944): 	at com.google.android.apps.search.googleapp.discover.v.am.invokeSuspend(PG:17)
+12-16 12:36:44.933 W/A       ( 1944): 	at com.google.android.apps.search.googleapp.discover.v.am.invoke(PG:1)
+12-16 12:36:44.933 W/A       ( 1944): 	at kotlinx.coroutines.f.b.a(PG:1)
+12-16 12:36:44.933 W/A       ( 1944): 	at kotlinx.coroutines.m.a(PG:11)
+12-16 12:36:44.933 W/A       ( 1944): 	at com.google.android.apps.search.googleapp.discover.v.al.invokeSuspend(PG:4)
+12-16 12:36:44.933 W/A       ( 1944): 	at i.c.b.a.a.resumeWith(PG:4)
+12-16 12:36:44.933 W/A       ( 1944): 	at kotlinx.coroutines.bk.run(PG:14)
+12-16 12:36:44.933 W/A       ( 1944): 	at com.google.apps.tiktok.coroutines.f.run(PG:1)
+12-16 12:36:44.933 W/A       ( 1944): 	at com.google.android.libraries.i.ae.run(PG:1)
+12-16 12:36:44.933 W/A       ( 1944): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1137)
+12-16 12:36:44.933 W/A       ( 1944): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:637)
+12-16 12:36:44.933 W/A       ( 1944): 	at com.google.android.libraries.i.k.run(PG:2)
+12-16 12:36:44.933 W/A       ( 1944): 	at com.google.android.libraries.i.p.run(PG:4)
+12-16 12:36:44.933 W/A       ( 1944): 	at java.lang.Thread.run(Thread.java:1012)
+12-16 12:36:44.933 W/A       ( 1944): Caused by: DiscoverPrecheckException(precheckFailureReason=com.google.android.apps.search.googleapp.discover.w.a.c@30c0f5e)
+12-16 12:36:44.933 W/A       ( 1944): 	at com.google.android.apps.search.googleapp.discover.w.bb.d(PG:16)
+12-16 12:36:44.933 W/A       ( 1944): 	at com.google.android.apps.search.googleapp.discover.w.ax.invokeSuspend(PG:5)
+12-16 12:36:44.933 W/A       ( 1944): 	at com.google.android.apps.search.googleapp.discover.w.ax.invoke(PG:1)
+12-16 12:36:44.933 W/A       ( 1944): 	at kotlinx.coroutines.f.b.a(PG:1)
+12-16 12:36:44.933 W/A       ( 1944): 	at kotlinx.coroutines.m.a(PG:11)
+12-16 12:36:44.933 W/A       ( 1944): 	at com.google.android.apps.search.googleapp.discover.w.bb.c(PG:2)
+12-16 12:36:44.933 W/A       ( 1944): 	at com.google.android.apps.search.googleapp.discover.v.am.invokeSuspend(PG:5)
+12-16 12:36:44.933 W/A       ( 1944): 	... 13 more
+12-16 12:36:44.944 W/Parcel  (  830): Expecting binder but got null!
+12-16 12:36:44.952 W/View    ( 1944): requestLayout() improperly called by android.widget.FrameLayout{d47f28 V.E...... ......ID 0,0-540,275 #7f0b0fee app:id/googleapp_discover_header_container} during layout: running second layout pass
+12-16 12:36:44.963 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22ed90
+12-16 12:36:44.963 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22f4b0
+12-16 12:36:45.011 W/inalite.camlink(10234): Unexpected CPU variant for x86: x86_64.
+12-16 12:36:45.011 W/inalite.camlink(10234): Known variants: atom, sandybridge, silvermont, kabylake, default
+12-16 12:36:45.062 E/HwDetectorWithState( 1813): a: 3
+12-16 12:36:45.085 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22d410
+12-16 12:36:45.089 W/ziparchive(10234): Unable to open '/data/app/~~dxMj3VFyfMlnXaFtEYd9QQ==/vn.vinalite.camlink-kwCUfHAVR8VkrCBfK299Rg==/base.dm': No such file or directory
+12-16 12:36:45.089 W/ziparchive(10234): Unable to open '/data/app/~~dxMj3VFyfMlnXaFtEYd9QQ==/vn.vinalite.camlink-kwCUfHAVR8VkrCBfK299Rg==/base.dm': No such file or directory
+12-16 12:36:45.097 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22db30
+12-16 12:36:45.097 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22db30
+12-16 12:36:45.150 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22ad10
+12-16 12:36:45.255 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22b0d0
+12-16 12:36:45.458 W/inalite.camlink(10234): type=1400 audit(0.0:203): avc: granted { execute } for path="/data/data/vn.vinalite.camlink/files/chaquopy/bootstrap-native/x86_64/zlib.so" dev="dm-34" ino=139866 scontext=u:r:untrusted_app:s0:c174,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c174,c256,c512,c768 tclass=file app=vn.vinalite.camlink
+12-16 12:36:45.526 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22d410
+12-16 12:36:45.538 W/inalite.camlink(10234): type=1400 audit(0.0:204): avc: granted { execute } for path="/data/data/vn.vinalite.camlink/files/chaquopy/bootstrap-native/x86_64/java/chaquopy.so" dev="dm-34" ino=139852 scontext=u:r:untrusted_app:s0:c174,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c174,c256,c512,c768 tclass=file app=vn.vinalite.camlink
+12-16 12:36:45.558 W/inalite.camlink(10234): type=1400 audit(0.0:205): avc: granted { execute } for path="/data/data/vn.vinalite.camlink/files/chaquopy/bootstrap-native/x86_64/_ctypes.so" dev="dm-34" ino=139856 scontext=u:r:untrusted_app:s0:c174,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c174,c256,c512,c768 tclass=file app=vn.vinalite.camlink
+12-16 12:36:45.562 W/inalite.camlink(10234): type=1400 audit(0.0:206): avc: granted { execute } for path="/data/data/vn.vinalite.camlink/files/chaquopy/bootstrap-native/x86_64/_struct.so" dev="dm-34" ino=139861 scontext=u:r:untrusted_app:s0:c174,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c174,c256,c512,c768 tclass=file app=vn.vinalite.camlink
+12-16 12:36:45.590 W/inalite.camlink(10234): type=1400 audit(0.0:207): avc: granted { execute } for path="/data/data/vn.vinalite.camlink/files/chaquopy/bootstrap-native/x86_64/_bz2.so" dev="dm-34" ino=139859 scontext=u:r:untrusted_app:s0:c174,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c174,c256,c512,c768 tclass=file app=vn.vinalite.camlink
+12-16 12:36:45.815 W/audit   (    0): audit_lost=102 audit_rate_limit=5 audit_backlog_limit=64
+12-16 12:36:45.845 E/audit   (    0): rate limit exceeded
+12-16 12:36:45.739 W/asset   (10234): seek out of range: want -20, end=22
+12-16 12:36:46.000 W/Parcel  (10234): Expecting binder but got null!
+12-16 12:36:46.084 W/TransactionTracing(  393): Could not find layer handle 0x741c1e229810
+12-16 12:36:46.084 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22d890
+12-16 12:36:46.091 W/OpenGLRenderer(10234): Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-16 12:36:46.157 W/Gralloc4(10234): allocator 4.x is not supported
+12-16 12:36:46.563 W/ziparchive(  515): Unable to open '/data/app/~~dxMj3VFyfMlnXaFtEYd9QQ==/vn.vinalite.camlink-kwCUfHAVR8VkrCBfK299Rg==/base.dm': No such file or directory
+12-16 12:36:46.636 W/InputManager-JNI(  515): Input channel object '88a8e71 Splash Screen vn.vinalite.camlink (client)' was disposed without first being removed with the input manager!
+12-16 12:36:46.644 W/WindowManager(  515): Failed looking up window session=Session{e8b4c96 830:u0a10157} callers=com.android.server.wm.WindowManagerService.windowForClientLocked:6050 com.android.server.wm.Session.setOnBackInvokedCallbackInfo:943 android.view.IWindowSession$Stub.onTransact:1180 
+12-16 12:36:46.644 E/WindowManager(  515): setOnBackInvokedCallback(): No window state for package:com.android.systemui
+12-16 12:36:46.669 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22ed90
+12-16 12:36:46.669 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22dbf0
+12-16 12:36:46.669 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22b5b0
+12-16 12:36:46.669 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22dbf0
+12-16 12:36:46.669 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22b5b0
+12-16 12:36:46.669 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22ed90
+12-16 12:36:46.669 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22b4f0
+12-16 12:36:46.669 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22ed90
+12-16 12:36:46.669 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22b5b0
+12-16 12:36:46.669 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22dbf0
+12-16 12:36:46.669 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22b5b0
+12-16 12:36:46.669 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22dbf0
+12-16 12:36:49.018 W/ProcessState(10270): Extra binder thread started, but 0 threads requested. Do not use *startThreadPool when zero threads are requested.
+12-16 12:36:49.283 W/ActivityTaskManager(  515): Tried to set launchTime (0) < mLastActivityLaunchTime (769743)
+12-16 12:36:49.408 W/Parcel  (10234): Expecting binder but got null!
+12-16 12:36:49.597 W/Parcel  (  515): Expecting binder but got null!
+12-16 12:36:49.604 W/Parcel  (  515): Expecting binder but got null!
+12-16 12:36:49.621 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22f270
+12-16 12:36:49.629 E/OpenGLRenderer(  515): Unable to match the desired swap behavior.
+12-16 12:36:49.674 E/OpenGLRenderer(  515): Unable to match the desired swap behavior.
+12-16 12:36:49.860 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22b910
+12-16 12:37:01.382 W/ProcessState(10287): Extra binder thread started, but 0 threads requested. Do not use *startThreadPool when zero threads are requested.
+12-16 12:37:01.555 W/ActivityTaskManager(  515): Tried to set launchTime (0) < mLastActivityLaunchTime (773988)
+12-16 12:37:01.605 W/ImageReader_JNI(  515): Unable to acquire a buffer item, very likely client tried to acquire more than maxImages buffers
+12-16 12:37:01.659 W/ActivityTaskManager(  515): Current config: {1.0 310mcc260mnc [en_US] ldltr sw393dp w393dp h803dp 220dpi nrml long port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 540, 1170) mAppBounds=Rect(0, 0 - 540, 1137) mMaxBounds=Rect(0, 0 - 540, 1170) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.3 s.907 fontWeightAdjustment=0} unchanged for IME proc com.google.android.inputmethod.latin
+12-16 12:37:01.677 W/GoogleInputMethodService( 1592): GoogleInputMethodService.onConfigurationChanged():1557 onConfigurationChanged() : NewConfig = {1.0 310mcc260mnc [en_US] ldltr sw393dp w851dp h345dp 220dpi nrml long land finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1170, 540) mAppBounds=Rect(0, 0 - 1170, 507) mMaxBounds=Rect(0, 0 - 1170, 540) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_90} as.3 s.907 fontWeightAdjustment=0}
+12-16 12:37:01.703 W/Looper  (  830): Slow dispatch took 63ms wmshell.main h=android.os.Handler c=com.android.wm.shell.common.DisplayChangeController$DisplayChangeWindowControllerImpl$$ExternalSyntheticLambda0@8b9c828 m=0
+12-16 12:37:01.707 E/SystemServiceRegistry( 1013): No service published for: ethernet
+12-16 12:37:01.707 E/SystemServiceRegistry( 1013): android.os.ServiceManager$ServiceNotFoundException: No service published for: ethernet
+12-16 12:37:01.707 E/SystemServiceRegistry( 1013): 	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+12-16 12:37:01.707 E/SystemServiceRegistry( 1013): 	at android.app.SystemServiceRegistry$136.createService(SystemServiceRegistry.java:1809)
+12-16 12:37:01.707 E/SystemServiceRegistry( 1013): 	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1908)
+12-16 12:37:01.707 E/SystemServiceRegistry( 1013): 	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1585)
+12-16 12:37:01.707 E/SystemServiceRegistry( 1013): 	at android.app.ContextImpl.getSystemService(ContextImpl.java:2120)
+12-16 12:37:01.707 E/SystemServiceRegistry( 1013): 	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:900)
+12-16 12:37:01.707 E/SystemServiceRegistry( 1013): 	at com.android.networkstack.tethering.Tethering.isEthernetSupported(Tethering.java:1590)
+12-16 12:37:01.707 E/SystemServiceRegistry( 1013): 	at com.android.networkstack.tethering.Tethering.makeSupportedDownstreams(Tethering.java:2556)
+12-16 12:37:01.707 E/SystemServiceRegistry( 1013): 	at com.android.networkstack.tethering.Tethering.updateSupportedDownstreams(Tethering.java:2530)
+12-16 12:37:01.707 E/SystemServiceRegistry( 1013): 	at com.android.networkstack.tethering.Tethering.updateConfiguration(Tethering.java:545)
+12-16 12:37:01.707 E/SystemServiceRegistry( 1013): 	at com.android.networkstack.tethering.Tethering.-$$Nest$mupdateConfiguration(Unknown Source:0)
+12-16 12:37:01.707 E/SystemServiceRegistry( 1013): 	at com.android.networkstack.tethering.Tethering$StateReceiver.onReceive(Tethering.java:1192)
+12-16 12:37:01.707 E/SystemServiceRegistry( 1013): 	at android.app.LoadedApk$ReceiverDispatcher$Args.lambda$getRunnable$0$android-app-LoadedApk$ReceiverDispatcher$Args(LoadedApk.java:1790)
+12-16 12:37:01.707 E/SystemServiceRegistry( 1013): 	at android.app.LoadedApk$ReceiverDispatcher$Args$$ExternalSyntheticLambda0.run(Unknown Source:2)
+12-16 12:37:01.707 E/SystemServiceRegistry( 1013): 	at android.os.Handler.handleCallback(Handler.java:942)
+12-16 12:37:01.707 E/SystemServiceRegistry( 1013): 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-16 12:37:01.707 E/SystemServiceRegistry( 1013): 	at android.os.Looper.loopOnce(Looper.java:201)
+12-16 12:37:01.707 E/SystemServiceRegistry( 1013): 	at android.os.Looper.loop(Looper.java:288)
+12-16 12:37:01.707 E/SystemServiceRegistry( 1013): 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-16 12:37:01.744 W/StyleResolver( 1592): StyleResolver.resolveValue():233 Invalid variable: color_silk_surface_background
+12-16 12:37:01.746 W/SessionManager( 1592): SessionManager.beginSession():53 Try to begin an already begun session [INPUT_SESSION], end it first
+12-16 12:37:01.747 W/Parcel  (10234): Expecting binder but got null!
+12-16 12:37:01.748 W/WindowManager(  515): Failed looking up window session=Session{87304d5 10234:u0a10174} callers=com.android.server.wm.WindowManagerService.windowForClientLocked:6050 com.android.server.wm.Session.updateRequestedVisibilities:701 android.view.IWindowSession$Stub.onTransact:1075 
+12-16 12:37:02.023 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22e310
+12-16 12:37:02.023 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22c3f0
+12-16 12:37:02.064 W/ImageReader_JNI(  515): Unable to acquire a buffer item, very likely client tried to acquire more than maxImages buffers
+12-16 12:37:02.112 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22d950
+12-16 12:37:02.115 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22f270
+12-16 12:37:02.115 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22c2d0
+12-16 12:37:02.115 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22c2d0
+12-16 12:37:02.115 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22d950
+12-16 12:37:02.116 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22d950
+12-16 12:37:02.246 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22af50
+12-16 12:37:02.246 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22af50
+12-16 12:37:02.246 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22af50
+12-16 12:37:02.256 E/SurfaceSyncer(10234): Failed to find sync for id=0
+12-16 12:37:02.260 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22ef70
+12-16 12:37:02.365 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22d590
+12-16 12:37:02.662 E/VLC-std (10234): Unable to determine our source address: 
+12-16 12:37:02.662 E/VLC-std (10234): This computer has an invalid IP address: 0.0.0.0
+12-16 12:37:02.662 E/VLC-std (10234): 
+12-16 12:37:02.662 E/VLC-std (10234): Unable to determine our source address: 
+12-16 12:37:02.662 E/VLC-std (10234): This computer has an invalid IP address: 0.0.0.0
+12-16 12:37:02.662 E/VLC-std (10234): 
+12-16 12:37:02.730 E/VLC-std (10234): s_glBindAttribLocation: bind attrib 0 name position
+12-16 12:37:02.730 E/VLC-std (10234): s_glBindAttribLocation: bind attrib 1 name color
+12-16 12:37:03.192 E/VLC     (10234): [00007178f5345cc0/2840] libvlc decoder: buffer deadlock prevented
+12-16 12:37:03.269 E/VLC     (10234): [00007178b5079440/284b] libvlc window: request 1 not implemented
+12-16 12:37:03.269 E/VLC     (10234): [00007178e51da160/284b] libvlc vout display: can't get Subtitles Surface
+12-16 12:37:03.270 E/VLC     (10234): [00007178b5079440/284b] libvlc window: request 1 not implemented
+12-16 12:37:03.293 E/VLC     (10234): [00007178b5079440/284b] libvlc window: request 0 not implemented
+12-16 12:37:03.293 E/VLC     (10234): [00007178b5079440/284b] libvlc window: request 0 not implemented
+12-16 12:37:03.294 E/VLC     (10234): [00007178b5079440/284b] libvlc window: request 1 not implemented
+12-16 12:37:03.306 W/ColorUtils(10234): expected specified color aspects (2:0:0:0)
+12-16 12:37:03.309 W/Codec2Client(10234): query -- param skipped: index = 1107298332.
+12-16 12:37:03.310 W/Codec2Client(10234): query -- param skipped: index = 1342179345.
+12-16 12:37:03.310 W/Codec2Client(10234): query -- param skipped: index = 2415921170.
+12-16 12:37:03.310 W/Codec2Client(10234): query -- param skipped: index = 1610614798.
+12-16 12:37:03.310 W/Codec2Client(10234): query -- param skipped: index = 2684356609.
+12-16 12:37:03.317 W/ResourceManagerService(  455): Ignoring request to add new resource entry with value <= 0
+12-16 12:37:03.349 E/GoldfishH264Helper(  349): failed to call decoder function for header
+12-16 12:37:03.349 E/GoldfishH264Helper(  349): error in decodeHeader: 0x200
+12-16 12:37:03.351 E/GoldfishH264Helper(  349): failed to call decoder function for header
+12-16 12:37:03.351 E/GoldfishH264Helper(  349): error in decodeHeader: 0x882
+12-16 12:37:03.351 E/GoldfishH264Helper(  349): could not decode w/h
+12-16 12:37:03.434 E/VLC     (10234): [00007178b5079440/284b] libvlc window: request 1 not implemented
+12-16 12:37:03.436 E/VLC     (10234): [00007178f5345cc0/2854] libvlc decoder: output: 2130708361 unknown, 1280x720 stride 0 0, crop 0 0 0 0
+12-16 12:37:03.713 W/BroadcastQueue(  515): Background execution not allowed: receiving Intent { act=android.intent.action.DROPBOX_ENTRY_ADDED flg=0x10 (has extras) } to com.google.android.gms/.stats.service.DropBoxEntryAddedReceiver
+12-16 12:37:03.713 W/BroadcastQueue(  515): Background execution not allowed: receiving Intent { act=android.intent.action.DROPBOX_ENTRY_ADDED flg=0x10 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
+12-16 12:37:03.801 W/gle.android.gms(10328): Unexpected CPU variant for x86: x86_64.
+12-16 12:37:03.801 W/gle.android.gms(10328): Known variants: atom, sandybridge, silvermont, kabylake, default
+12-16 12:37:03.980 W/ProviderHelper(10328): Unknown dynamite feature providerinstaller.dynamite
+12-16 12:37:04.350 E/VLC     (10234): [00007178b5079440/284b] libvlc window: request 3 not implemented
+12-16 12:37:06.356 W/healthd (    0): battery l=100 v=5000 t=25.0 h=2 st=2 c=900000 fc=3000000 cc=10 chg=a
+12-16 12:37:21.654 W/ProcessState(10369): Extra binder thread started, but 0 threads requested. Do not use *startThreadPool when zero threads are requested.
+12-16 12:37:22.561 W/Parcel  (  515): Expecting binder but got null!
+12-16 12:37:22.564 E/OpenGLRenderer(  515): Unable to match the desired swap behavior.
+12-16 12:37:22.570 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22c210
+12-16 12:37:22.594 W/Parcel  (  515): Expecting binder but got null!
+12-16 12:37:22.602 E/OpenGLRenderer(  515): Unable to match the desired swap behavior.
+12-16 12:37:22.706 E/Surface (10234): freeAllBuffers: 1 buffers were freed while being dequeued!
+12-16 12:37:22.724 E/Surface (10234): getSlotFromBufferLocked: unknown buffer: 0x1
+12-16 12:37:22.724 E/BufferQueueProducer(10234): [SurfaceView[vn.vinalite.camlink/vn.vinalite.camlink.XemLiveActivity]#3(BLAST Consumer)3](id:27fa00000003,api:0,p:-1,c:10234) dequeueBuffer: BufferQueue has no connected producer
+12-16 12:37:22.724 E/EGL_emulation(10234): tid 10315: swapBuffers(792): error 0x300d (EGL_BAD_SURFACE)
+12-16 12:37:22.726 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22b5b0
+12-16 12:37:22.726 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22da70
+12-16 12:37:22.726 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22d590
+12-16 12:37:22.726 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22d4d0
+12-16 12:37:22.726 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22f5d0
+12-16 12:37:22.726 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22f030
+12-16 12:37:22.726 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22d590
+12-16 12:37:22.726 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22b5b0
+12-16 12:37:22.757 W/ActivityTaskManager(  515): Current config: {1.0 310mcc260mnc [en_US] ldltr sw393dp w851dp h345dp 220dpi nrml long land finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1170, 540) mAppBounds=Rect(0, 0 - 1170, 507) mMaxBounds=Rect(0, 0 - 1170, 540) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_90} as.3 s.941 fontWeightAdjustment=0} unchanged for IME proc com.google.android.inputmethod.latin
+12-16 12:37:22.775 E/NdkMediaCodec(10234): untranslated sf error code: -38
+12-16 12:37:22.785 W/Codec2Client(10234): query -- param skipped: index = 1342179345.
+12-16 12:37:22.785 W/Codec2Client(10234): query -- param skipped: index = 2415921170.
+12-16 12:37:22.785 W/Codec2Client(10234): query -- param skipped: index = 1610614798.
+12-16 12:37:22.785 E/EGL_emulation(10234): egl_window_surface_t::swapBuffers called with NULL buffer
+12-16 12:37:22.785 E/EGL_emulation(10234): tid 10315: swapBuffers(775): error 0x300d (EGL_BAD_SURFACE)
+12-16 12:37:22.804 W/GoogleInputMethodService( 1592): GoogleInputMethodService.onConfigurationChanged():1557 onConfigurationChanged() : NewConfig = {1.0 310mcc260mnc [en_US] ldltr sw393dp w393dp h803dp 220dpi nrml long port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 540, 1170) mAppBounds=Rect(0, 0 - 540, 1137) mMaxBounds=Rect(0, 0 - 540, 1170) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.3 s.941 fontWeightAdjustment=0}
+12-16 12:37:22.862 W/Looper  (  830): Slow dispatch took 64ms wmshell.main h=android.os.Handler c=android.window.TaskOrganizer$1$$ExternalSyntheticLambda3@2def9d9 m=0
+12-16 12:37:22.862 W/Looper  (  830): Slow delivery took 52ms wmshell.main h=android.view.Choreographer$FrameHandler c=android.view.Choreographer$FrameDisplayEventReceiver@618e59a m=0
+12-16 12:37:22.865 W/StyleResolver( 1592): StyleResolver.resolveValue():233 Invalid variable: color_silk_surface_background
+12-16 12:37:22.890 W/Looper  (  830): Drained
+12-16 12:37:22.891 W/SessionManager( 1592): SessionManager.beginSession():53 Try to begin an already begun session [INPUT_SESSION], end it first
+12-16 12:37:22.897 E/Surface (10234): freeAllBuffers: 1 buffers were freed while being dequeued!
+12-16 12:37:22.919 E/SystemServiceRegistry( 1013): No service published for: ethernet
+12-16 12:37:22.919 E/SystemServiceRegistry( 1013): android.os.ServiceManager$ServiceNotFoundException: No service published for: ethernet
+12-16 12:37:22.919 E/SystemServiceRegistry( 1013): 	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+12-16 12:37:22.919 E/SystemServiceRegistry( 1013): 	at android.app.SystemServiceRegistry$136.createService(SystemServiceRegistry.java:1809)
+12-16 12:37:22.919 E/SystemServiceRegistry( 1013): 	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1908)
+12-16 12:37:22.919 E/SystemServiceRegistry( 1013): 	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1585)
+12-16 12:37:22.919 E/SystemServiceRegistry( 1013): 	at android.app.ContextImpl.getSystemService(ContextImpl.java:2120)
+12-16 12:37:22.919 E/SystemServiceRegistry( 1013): 	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:900)
+12-16 12:37:22.919 E/SystemServiceRegistry( 1013): 	at com.android.networkstack.tethering.Tethering.isEthernetSupported(Tethering.java:1590)
+12-16 12:37:22.919 E/SystemServiceRegistry( 1013): 	at com.android.networkstack.tethering.Tethering.makeSupportedDownstreams(Tethering.java:2556)
+12-16 12:37:22.919 E/SystemServiceRegistry( 1013): 	at com.android.networkstack.tethering.Tethering.updateSupportedDownstreams(Tethering.java:2530)
+12-16 12:37:22.919 E/SystemServiceRegistry( 1013): 	at com.android.networkstack.tethering.Tethering.updateConfiguration(Tethering.java:545)
+12-16 12:37:22.919 E/SystemServiceRegistry( 1013): 	at com.android.networkstack.tethering.Tethering.-$$Nest$mupdateConfiguration(Unknown Source:0)
+12-16 12:37:22.919 E/SystemServiceRegistry( 1013): 	at com.android.networkstack.tethering.Tethering$StateReceiver.onReceive(Tethering.java:1192)
+12-16 12:37:22.919 E/SystemServiceRegistry( 1013): 	at android.app.LoadedApk$ReceiverDispatcher$Args.lambda$getRunnable$0$android-app-LoadedApk$ReceiverDispatcher$Args(LoadedApk.java:1790)
+12-16 12:37:22.919 E/SystemServiceRegistry( 1013): 	at android.app.LoadedApk$ReceiverDispatcher$Args$$ExternalSyntheticLambda0.run(Unknown Source:2)
+12-16 12:37:22.919 E/SystemServiceRegistry( 1013): 	at android.os.Handler.handleCallback(Handler.java:942)
+12-16 12:37:22.919 E/SystemServiceRegistry( 1013): 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-16 12:37:22.919 E/SystemServiceRegistry( 1013): 	at android.os.Looper.loopOnce(Looper.java:201)
+12-16 12:37:22.919 E/SystemServiceRegistry( 1013): 	at android.os.Looper.loop(Looper.java:288)
+12-16 12:37:22.919 E/SystemServiceRegistry( 1013): 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-16 12:37:22.922 W/InputManager-JNI(  515): Input channel object 'd95b8fe vn.vinalite.camlink/vn.vinalite.camlink.XemLiveActivity (client)' was disposed without first being removed with the input manager!
+12-16 12:37:22.971 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22db30
+12-16 12:37:22.971 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22d9b0
+12-16 12:37:22.971 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22a650
+12-16 12:37:23.094 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22f210
+12-16 12:37:23.094 W/TransactionTracing(  393): Could not find layer handle 0x741c1e227b30
+12-16 12:37:23.623 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22f630
+12-16 12:37:23.623 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22b8b0
+12-16 12:37:24.925 W/BroadcastQueue(  515): Background execution not allowed: receiving Intent { act=android.intent.action.DROPBOX_ENTRY_ADDED flg=0x10 (has extras) } to com.google.android.gms/.stats.service.DropBoxEntryAddedReceiver
+12-16 12:37:24.925 W/BroadcastQueue(  515): Background execution not allowed: receiving Intent { act=android.intent.action.DROPBOX_ENTRY_ADDED flg=0x10 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
+12-16 12:37:26.294 W/ProcessState(10398): Extra binder thread started, but 0 threads requested. Do not use *startThreadPool when zero threads are requested.
+12-16 12:37:26.517 W/ActivityTaskManager(  515): Tried to set launchTime (0) < mLastActivityLaunchTime (786259)
+12-16 12:37:26.560 W/Parcel  (10234): Expecting binder but got null!
+12-16 12:37:26.708 W/Parcel  (  515): Expecting binder but got null!
+12-16 12:37:26.717 E/OpenGLRenderer(  515): Unable to match the desired swap behavior.
+12-16 12:37:26.751 W/Parcel  (  515): Expecting binder but got null!
+12-16 12:37:26.756 E/OpenGLRenderer(  515): Unable to match the desired swap behavior.
+12-16 12:37:26.829 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22ce70
+12-16 12:37:26.829 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22eaf0
+12-16 12:37:26.829 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22b4f0
+12-16 12:37:26.829 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22e070
+12-16 12:37:26.829 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22b9d0
+12-16 12:37:26.829 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22c870
+12-16 12:37:26.910 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22d230
+12-16 12:37:27.894 W/native  (10328): W0000 00:00:1797424647.894288   10420 model-utils.cc:16] No CRC32, most likely an old model; skip CRC32 check
+12-16 12:37:27.895 W/native  (10328): W0000 00:00:1797424647.895024   10420 words-map.cc:36] INVALID_ARGUMENT: Empty URI
+12-16 12:37:27.895 W/native  (10328): W0000 00:00:1797424647.895052   10420 words-map.cc:40] WordsMap was not properly initialized
+12-16 12:37:27.899 E/VLC-std (10234): s_glBindAttribLocation: bind attrib 0 name position
+12-16 12:37:27.899 E/VLC-std (10234): s_glBindAttribLocation: bind attrib 1 name textureCoords
+12-16 12:37:27.899 E/VLC-std (10234): s_glBindAttribLocation: bind attrib 2 name textureDomain
+12-16 12:37:27.899 E/VLC-std (10234): s_glBindAttribLocation: bind attrib 3 name color
+12-16 12:37:28.008 W/Icing   (10328): Package com.google.android.googlequicksearchbox targets Android P and isn't allowed to use AppDataSearch indexing API
+12-16 12:37:28.027 W/Icing   (10328): Package com.google.android.gm targets Android P and isn't allowed to use AppDataSearch indexing API
+12-16 12:37:34.590 W/ProcessState(10438): Extra binder thread started, but 0 threads requested. Do not use *startThreadPool when zero threads are requested.
+12-16 12:37:37.339 W/ProcessState(10448): Extra binder thread started, but 0 threads requested. Do not use *startThreadPool when zero threads are requested.
+12-16 12:37:37.496 W/ActivityTaskManager(  515): Tried to set launchTime (0) < mLastActivityLaunchTime (811221)
+12-16 12:37:37.580 W/Parcel  (10234): Expecting binder but got null!
+12-16 12:37:37.731 E/VLC-std (10234): s_glBindAttribLocation: bind attrib 0 name inPosition
+12-16 12:37:37.731 E/VLC-std (10234): s_glBindAttribLocation: bind attrib 1 name inColor
+12-16 12:37:37.731 E/VLC-std (10234): s_glBindAttribLocation: bind attrib 2 name inCircleEdge
+12-16 12:37:37.782 E/VLC-std (10234): s_glBindAttribLocation: bind attrib 0 name position
+12-16 12:37:37.782 E/VLC-std (10234): s_glBindAttribLocation: bind attrib 1 name color
+12-16 12:37:37.782 E/VLC-std (10234): s_glBindAttribLocation: bind attrib 2 name localCoord
+12-16 12:37:37.860 E/VLC-std (10234): s_glBindAttribLocation: bind attrib 0 name position
+12-16 12:37:37.860 E/VLC-std (10234): s_glBindAttribLocation: bind attrib 1 name color
+12-16 12:37:37.860 E/VLC-std (10234): s_glBindAttribLocation: bind attrib 2 name localCoord
+12-16 12:37:37.991 W/Parcel  (  515): Expecting binder but got null!
+12-16 12:37:38.000 E/OpenGLRenderer(  515): Unable to match the desired swap behavior.
+12-16 12:37:38.037 W/Parcel  (  515): Expecting binder but got null!
+12-16 12:37:38.055 E/OpenGLRenderer(  515): Unable to match the desired swap behavior.
+12-16 12:37:38.100 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22d530
+12-16 12:37:38.100 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22e8b0
+12-16 12:37:38.100 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22f630
+12-16 12:37:38.101 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22e3d0
+12-16 12:37:38.101 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22a8f0
+12-16 12:37:38.101 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22cb10
+12-16 12:37:38.101 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22a8f0
+12-16 12:37:38.101 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22e8b0
+12-16 12:37:38.180 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22dd70
+12-16 12:37:45.580 W/ProcessState(10463): Extra binder thread started, but 0 threads requested. Do not use *startThreadPool when zero threads are requested.
+12-16 12:37:45.725 W/ActivityTaskManager(  515): Force removing ActivityRecord{73e3a3b u0 vn.vinalite.camlink/.CamAiDuAnActivity} t16 f}}: app died, no saved state
+12-16 12:37:45.730 W/InputManager-JNI(  515): Input channel object '795a796 vn.vinalite.camlink/vn.vinalite.camlink.CamAiDuAnActivity (client)' was disposed without first being removed with the input manager!
+12-16 12:37:45.732 W/ActivityTaskManager(  515): Force removing ActivityRecord{97a3445 u0 vn.vinalite.camlink/.ServerAiActivity} t16 f}}: app died, no saved state
+12-16 12:37:45.732 W/InputManager-JNI(  515): Input channel object 'e7ec8a8 vn.vinalite.camlink/vn.vinalite.camlink.ServerAiActivity (client)' was disposed without first being removed with the input manager!
+12-16 12:37:45.733 W/UsageStatsService(  515): Unexpected activity event reported! (vn.vinalite.camlink/vn.vinalite.camlink.ServerAiActivity event : 23 instanceId : 59153596)
+12-16 12:37:45.733 W/ActivityTaskManager(  515): Force removing ActivityRecord{e7bbbb u0 vn.vinalite.camlink/.CanhBaoActivity} t16 f}}: app died, no saved state
+12-16 12:37:45.733 W/InputManager-JNI(  515): Input channel object '3083716 vn.vinalite.camlink/vn.vinalite.camlink.CanhBaoActivity (client)' was disposed without first being removed with the input manager!
+12-16 12:37:45.733 W/UsageStatsService(  515): Unexpected activity event reported! (vn.vinalite.camlink/vn.vinalite.camlink.CanhBaoActivity event : 23 instanceId : 89940042)
+12-16 12:37:45.734 W/ActivityTaskManager(  515): Force removing ActivityRecord{a94437e u0 vn.vinalite.camlink/.CanhBaoActivity} t16 f}}: app died, no saved state
+12-16 12:37:45.734 W/UsageStatsService(  515): Unexpected activity event reported! (vn.vinalite.camlink/vn.vinalite.camlink.CanhBaoActivity event : 23 instanceId : 217641273)
+12-16 12:37:45.734 W/InputManager-JNI(  515): Input channel object '3e3fe78 vn.vinalite.camlink/vn.vinalite.camlink.CanhBaoActivity (client)' was disposed without first being removed with the input manager!
+12-16 12:37:45.745 W/AppSearchIcing(  515): icing-search-engine.cc:217: Error: 5, Message: Document (com.google.android.googlequicksearchbox$OneSearchZeroStateGoogleSuggestions/default, zp) not found.
+12-16 12:37:45.757 W/ActivityManager(  515): setHasOverlayUi called on unknown pid: 10234
+12-16 12:37:45.759 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22ccf0
+12-16 12:37:45.759 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22e130
+12-16 12:37:45.759 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22c1b0
+12-16 12:37:45.759 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22de30
+12-16 12:37:45.759 W/TransactionTracing(  393): Could not find layer handle 0x741c1e2299f0
+12-16 12:37:45.759 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22ecd0
+12-16 12:37:45.759 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22ad10
+12-16 12:37:45.759 W/TransactionTracing(  393): Could not find layer handle 0x741c1e229810
+12-16 12:37:45.759 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22eeb0
+12-16 12:37:45.759 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22c870
+12-16 12:37:45.759 W/TransactionTracing(  393): Could not find layer handle 0x741c1e229810
+12-16 12:37:45.759 W/TransactionTracing(  393): Could not find layer handle 0x741c1e229810
+12-16 12:37:45.759 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22c870
+12-16 12:37:45.759 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22e130
+12-16 12:37:45.760 E/BpTransactionCompletedListener(  393): Failed to transact (-32)
+12-16 12:37:45.778 E/BpTransactionCompletedListener(  393): Failed to transact (-32)
+12-16 12:37:45.808 W/Parcel  (  830): Expecting binder but got null!
+12-16 12:37:45.838 E/HwDetectorWithState( 1813): a: 3
+12-16 12:37:45.893 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22e910
+12-16 12:37:45.911 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22dc50
+12-16 12:37:45.925 W/inalite.camlink(10480): Unexpected CPU variant for x86: x86_64.
+12-16 12:37:45.925 W/inalite.camlink(10480): Known variants: atom, sandybridge, silvermont, kabylake, default
+12-16 12:37:45.929 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22c810
+12-16 12:37:45.929 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22c810
+12-16 12:37:46.029 W/ziparchive(10480): Unable to open '/data/app/~~dxMj3VFyfMlnXaFtEYd9QQ==/vn.vinalite.camlink-kwCUfHAVR8VkrCBfK299Rg==/base.dm': No such file or directory
+12-16 12:37:46.030 W/ziparchive(10480): Unable to open '/data/app/~~dxMj3VFyfMlnXaFtEYd9QQ==/vn.vinalite.camlink-kwCUfHAVR8VkrCBfK299Rg==/base.dm': No such file or directory
+12-16 12:37:46.353 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22ed90
+12-16 12:37:46.353 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22ed90
+12-16 12:37:46.462 W/inalite.camlink(10480): type=1400 audit(0.0:230): avc: granted { execute } for path="/data/data/vn.vinalite.camlink/files/chaquopy/bootstrap-native/x86_64/zlib.so" dev="dm-34" ino=139866 scontext=u:r:untrusted_app:s0:c174,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c174,c256,c512,c768 tclass=file app=vn.vinalite.camlink
+12-16 12:37:46.502 W/inalite.camlink(10480): type=1400 audit(0.0:231): avc: granted { execute } for path="/data/data/vn.vinalite.camlink/files/chaquopy/bootstrap-native/x86_64/java/chaquopy.so" dev="dm-34" ino=139852 scontext=u:r:untrusted_app:s0:c174,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c174,c256,c512,c768 tclass=file app=vn.vinalite.camlink
+12-16 12:37:46.506 W/inalite.camlink(10480): type=1400 audit(0.0:232): avc: granted { execute } for path="/data/data/vn.vinalite.camlink/files/chaquopy/bootstrap-native/x86_64/_ctypes.so" dev="dm-34" ino=139856 scontext=u:r:untrusted_app:s0:c174,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c174,c256,c512,c768 tclass=file app=vn.vinalite.camlink
+12-16 12:37:46.510 W/inalite.camlink(10480): type=1400 audit(0.0:233): avc: granted { execute } for path="/data/data/vn.vinalite.camlink/files/chaquopy/bootstrap-native/x86_64/_struct.so" dev="dm-34" ino=139861 scontext=u:r:untrusted_app:s0:c174,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c174,c256,c512,c768 tclass=file app=vn.vinalite.camlink
+12-16 12:37:46.522 W/inalite.camlink(10480): type=1400 audit(0.0:234): avc: granted { execute } for path="/data/data/vn.vinalite.camlink/files/chaquopy/bootstrap-native/x86_64/_bz2.so" dev="dm-34" ino=139859 scontext=u:r:untrusted_app:s0:c174,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c174,c256,c512,c768 tclass=file app=vn.vinalite.camlink
+12-16 12:37:46.745 W/audit   (    0): audit_lost=124 audit_rate_limit=5 audit_backlog_limit=64
+12-16 12:37:46.754 E/audit   (    0): rate limit exceeded
+12-16 12:37:46.656 W/asset   (10480): seek out of range: want -20, end=22
+12-16 12:37:46.870 W/Parcel  (10480): Expecting binder but got null!
+12-16 12:37:46.941 W/OpenGLRenderer(10480): Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-16 12:37:46.977 W/Gralloc4(10480): allocator 4.x is not supported
+12-16 12:37:47.240 W/ziparchive(  515): Unable to open '/data/app/~~dxMj3VFyfMlnXaFtEYd9QQ==/vn.vinalite.camlink-kwCUfHAVR8VkrCBfK299Rg==/base.dm': No such file or directory
+12-16 12:37:47.287 W/InputManager-JNI(  515): Input channel object 'ac4f8a Splash Screen vn.vinalite.camlink (client)' was disposed without first being removed with the input manager!
+12-16 12:37:47.347 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22bc10
+12-16 12:37:47.347 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22ae90
+12-16 12:37:47.347 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22d830
+12-16 12:37:47.347 W/TransactionTracing(  393): Could not find layer handle 0x741c1e22d6b0
+12-16 12:38:00.876 W/ProcessState(10522): Extra binder thread started, but 0 threads requested. Do not use *startThreadPool when zero threads are requested.

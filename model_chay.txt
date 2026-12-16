@@ -1,0 +1,67 @@
+--------- beginning of main
+12-16 12:33:49.670  9413  9413 I CamAI   : DUNG diem= cach=-1m bam=false
+12-16 12:34:04.226  9413  9413 I CamAI   : PHAT moi
+12-16 12:34:04.398  9413  9413 I CamAI   : PHONGTO bat
+12-16 12:34:09.103  9413  9505 I CamAI   : anh ca khung model 1537ms, ca vong 1542ms [{"lop":"person","do_tin":0.8359375,"x1":453,"y1":288,"x2":499,"y2":456},{"lop":"person","do_tin":0.82421875,"x1":507,"y1":288,"x2":547,"y2":456},{"lop":"bus","do_tin":0.796875,"x1":434,"y1":196,"x2":696,"y2":445}]
+12-16 12:34:11.110  9413  9413 I CamAI   : CANH t=5365 hinh=90 dung=5027
+12-16 12:34:11.755  9413  9505 I CamAI   : anh ca khung model 2046ms, ca vong 2048ms [{"lop":"bus","do_tin":0.5859375,"x1":0,"y1":214,"x2":76,"y2":445}]
+12-16 12:34:12.942  9413  9413 I CamAI   : DONGBO 3.5 hinh/giay, cham them 1800ms, chup 79ms, giu 10 hinh
+12-16 12:34:13.464  9413  9505 I CamAI   : anh ca khung model 1518ms, ca vong 1526ms [{"lop":"bus","do_tin":0.8359375,"x1":6,"y1":200,"x2":258,"y2":449},{"lop":"person","do_tin":0.8125,"x1":64,"y1":288,"x2":104,"y2":456},{"lop":"person","do_tin":0.796875,"x1":8,"y1":286,"x2":55,"y2":457}]
+12-16 12:34:14.802  9413  9505 I CamAI   : anh ca khung model 1140ms, ca vong 1150ms [{"lop":"person","do_tin":0.88671875,"x1":184,"y1":288,"x2":230,"y2":456},{"lop":"bus","do_tin":0.8125,"x1":162,"y1":203,"x2":388,"y2":448},{"lop":"person","do_tin":0.75390625,"x1":241,"y1":286,"x2":281,"y2":457},{"lop":"bus","do_tin":0.73828125,"x1":312,"y1":203,"x2":429,"y2":446}]
+12-16 12:34:16.185  9413  9413 I CamAI   : CANH t=10497 hinh=215 dung=5075
+12-16 12:34:16.423  9413  9505 I CamAI   : anh ca khung model 1558ms, ca vong 1563ms [{"lop":"person","do_tin":0.5,"x1":354,"y1":244,"x2":390,"y2":464},{"lop":"person","do_tin":0.87890625,"x1":358,"y1":288,"x2":406,"y2":456},{"lop":"bus","do_tin":0.84765625,"x1":331,"y1":202,"x2":607,"y2":446},{"lop":"person","do_tin":0.796875,"x1":413,"y1":286,"x2":454,"y2":458}]
+12-16 12:34:17.648  9413  9505 I CamAI   : anh ca khung model 1134ms, ca vong 1157ms [{"lop":"person","do_tin":0.88671875,"x1":605,"y1":286,"x2":652,"y2":457},{"lop":"person","do_tin":0.73828125,"x1":660,"y1":285,"x2":698,"y2":453},{"lop":"bus","do_tin":0.51953125,"x1":589,"y1":200,"x2":699,"y2":452}]
+12-16 12:34:17.948  9413  9413 I CamAI   : DONGBO 4.8 hinh/giay, cham them 1800ms, chup 79ms, giu 10 hinh
+12-16 12:34:19.470  9413  9505 I CamAI   : anh ca khung model 1336ms, ca vong 1351ms [{"lop":"bus","do_tin":0.8125,"x1":0,"y1":198,"x2":189,"y2":443},{"lop":"person","do_tin":0.68359375,"x1":0,"y1":287,"x2":38,"y2":447}]
+12-16 12:34:21.246  9413  9413 I CamAI   : CANH t=15427 hinh=326 dung=5061
+12-16 12:34:22.473  9413  9505 I CamAI   : anh ca khung model 2583ms, ca vong 2594ms [{"lop":"person","do_tin":0.8359375,"x1":171,"y1":286,"x2":218,"y2":457},{"lop":"bus","do_tin":0.8359375,"x1":152,"y1":208,"x2":391,"y2":453},{"lop":"person","do_tin":0.82421875,"x1":227,"y1":286,"x2":268,"y2":457},{"lop":"bus","do_tin":0.78515625,"x1":313,"y1":208,"x2":418,"y2":442},{"lop":"person","do_tin":0.4140625,"x1":387,"y1":308,"x2":419,"y2":459}]
+12-16 12:34:23.003  9413  9413 I CamAI   : DONGBO 4.7 hinh/giay, cham them 1800ms, chup 82ms, giu 9 hinh
+12-16 12:34:24.149  9413  9505 I CamAI   : anh ca khung model 1323ms, ca vong 1331ms [{"lop":"person","do_tin":0.88671875,"x1":556,"y1":286,"x2":603,"y2":457},{"lop":"person","do_tin":0.796875,"x1":609,"y1":283,"x2":652,"y2":455},{"lop":"bus","do_tin":0.625,"x1":530,"y1":198,"x2":700,"y2":458}]
+12-16 12:34:26.289  9413  9413 I CamAI   : CANH t=20419 hinh=460 dung=5043
+12-16 12:34:27.122  9413  9505 I CamAI   : anh ca khung model 2535ms, ca vong 2567ms [{"lop":"bus","do_tin":0.796875,"x1":0,"y1":208,"x2":125,"y2":442}]
+12-16 12:34:27.676  9413  9413 I CamAI   : PHAT moi
+12-16 12:34:28.115  9413  9413 I CamAI   : DONGBO 4.7 hinh/giay, cham them 1800ms, chup 82ms, giu 5 hinh
+12-16 12:34:28.303  9413  9505 I CamAI   : anh ca khung model 871ms, ca vong 873ms [{"lop":"person","do_tin":0.84765625,"x1":315,"y1":288,"x2":361,"y2":456},{"lop":"bus","do_tin":0.5625,"x1":294,"y1":204,"x2":386,"y2":456},{"lop":"person","do_tin":0.8671875,"x1":313,"y1":288,"x2":361,"y2":456},{"lop":"bus","do_tin":0.8359375,"x1":312,"y1":208,"x2":564,"y2":453},{"lop":"person","do_tin":0.76953125,"x1":370,"y1":288,"x2":411,"y2":456}]
+12-16 12:34:30.799  9413  9505 I CamAI   : anh ca khung model 2254ms, ca vong 2257ms [{"lop":"person","do_tin":0.89453125,"x1":382,"y1":286,"x2":429,"y2":457},{"lop":"bus","do_tin":0.8359375,"x1":364,"y1":202,"x2":626,"y2":446},{"lop":"person","do_tin":0.73828125,"x1":439,"y1":288,"x2":479,"y2":456}]
+12-16 12:34:31.148  9413  9505 I CamAI   : QUET lan luot 1192ms, song song 2121ms -> lan luot
+12-16 12:34:32.206  9413  9505 I CamAI   : anh ca khung model 1156ms, ca vong 1162ms []
+12-16 12:34:33.236  9413  9413 I CamAI   : DONGBO 2.0 hinh/giay, cham them 1800ms, chup 89ms, giu 8 hinh
+12-16 12:34:33.315  9413  9505 I CamAI   : anh ca khung model 1034ms, ca vong 1057ms [{"lop":"bus","do_tin":0.78515625,"x1":-1,"y1":130,"x2":94,"y2":276}]
+12-16 12:34:34.515  9413  9505 I CamAI   : anh ca khung model 1135ms, ca vong 1139ms [{"lop":"person","do_tin":0.88671875,"x1":0,"y1":179,"x2":43,"y2":286},{"lop":"bus","do_tin":0.82421875,"x1":1,"y1":125,"x2":222,"y2":275},{"lop":"person","do_tin":0.78515625,"x1":50,"y1":177,"x2":87,"y2":284}]
+12-16 12:34:34.705  9413  9413 I CamAI   : CANH t=5429 hinh=100 dung=5048
+12-16 12:34:36.335  9413  9505 I CamAI   : anh ca khung model 1285ms, ca vong 1291ms [{"lop":"person","do_tin":0.82421875,"x1":244,"y1":179,"x2":287,"y2":286},{"lop":"person","do_tin":0.76953125,"x1":295,"y1":178,"x2":331,"y2":283},{"lop":"bus","do_tin":0.5625,"x1":232,"y1":125,"x2":350,"y2":288},{"lop":"bus","do_tin":0.859375,"x1":284,"y1":128,"x2":468,"y2":278},{"lop":"person","do_tin":0.64453125,"x1":295,"y1":179,"x2":334,"y2":286}]
+12-16 12:34:37.905  9413  9505 I CamAI   : anh ca khung model 1245ms, ca vong 1247ms [{"lop":"person","do_tin":0.89453125,"x1":429,"y1":179,"x2":474,"y2":286},{"lop":"person","do_tin":0.859375,"x1":479,"y1":179,"x2":516,"y2":284},{"lop":"bus","do_tin":0.84765625,"x1":416,"y1":126,"x2":637,"y2":279}]
+12-16 12:34:38.450  9413  9413 I CamAI   : DONGBO 4.6 hinh/giay, cham them 1800ms, chup 75ms, giu 10 hinh
+12-16 12:34:38.987  9413  9505 I CamAI   : anh ca khung model 706ms, ca vong 712ms []
+12-16 12:34:39.784  9413  9413 I CamAI   : CANH t=10468 hinh=226 dung=5079
+12-16 12:34:40.503  9413  9505 I CamAI   : anh ca khung model 1114ms, ca vong 1132ms [{"lop":"bus","do_tin":0.5859375,"x1":1,"y1":127,"x2":108,"y2":279}]
+12-16 12:34:40.807  9413  9413 I CamAI   : PHAT moi
+12-16 12:34:40.965  9413  9505 I CamAI   : anh ca khung model 428ms, ca vong 433ms [{"lop":"bus","do_tin":0.82421875,"x1":5,"y1":127,"x2":233,"y2":283},{"lop":"person","do_tin":0.60546875,"x1":6,"y1":177,"x2":57,"y2":284},{"lop":"person","do_tin":0.45703125,"x1":41,"y1":176,"x2":94,"y2":285}]
+12-16 12:34:41.507  9413  9505 I CamAI   : anh ca khung model 413ms, ca vong 426ms [{"lop":"bus","do_tin":0.796875,"x1":105,"y1":124,"x2":346,"y2":275},{"lop":"person","do_tin":0.5859375,"x1":120,"y1":179,"x2":182,"y2":286},{"lop":"person","do_tin":0.4140625,"x1":143,"y1":177,"x2":202,"y2":284}]
+12-16 12:34:42.154  9413  9505 I CamAI   : anh ca khung model 524ms, ca vong 535ms [{"lop":"bus","do_tin":0.68359375,"x1":145,"y1":125,"x2":386,"y2":279},{"lop":"person","do_tin":0.5625,"x1":208,"y1":178,"x2":252,"y2":278},{"lop":"person","do_tin":0.54296875,"x1":157,"y1":178,"x2":207,"y2":285}]
+12-16 12:34:45.595  9413  9413 I CamAI   : DONGBO 2.8 hinh/giay, cham them 1800ms, chup 86ms, giu 8 hinh
+12-16 12:34:45.822  9413  9505 I CamAI   : anh ca khung model 1873ms, ca vong 1896ms []
+12-16 12:34:47.387  9413  9505 I CamAI   : anh ca khung model 1237ms, ca vong 1240ms [{"lop":"bus","do_tin":0.78515625,"x1":0,"y1":213,"x2":136,"y2":447}]
+12-16 12:34:47.558  9413  9413 I CamAI   : CANH t=5578 hinh=82 dung=5079
+12-16 12:34:49.092  9413  9413 I CamAI   : PHONGTO tat
+12-16 12:34:50.113  9413  9505 I CamAI   : anh ca khung model 2238ms, ca vong 2243ms [{"lop":"bus","do_tin":0.71875,"x1":78,"y1":201,"x2":352,"y2":447},{"lop":"person","do_tin":0.64453125,"x1":103,"y1":287,"x2":165,"y2":455},{"lop":"person","do_tin":0.45703125,"x1":161,"y1":285,"x2":207,"y2":442}]
+12-16 12:34:51.032  9413  9413 I CamAI   : DONGBO 3.3 hinh/giay, cham them 1800ms, chup 81ms, giu 7 hinh
+12-16 12:34:52.373  9413  9505 I CamAI   : anh ca khung model 2184ms, ca vong 2187ms [{"lop":"person","do_tin":0.45703125,"x1":557,"y1":19,"x2":611,"y2":343}]
+12-16 12:34:52.608  9413  9413 I CamAI   : CANH t=10474 hinh=226 dung=5050
+12-16 12:34:53.342  9413  9505 I CamAI   : anh ca khung model 870ms, ca vong 873ms [{"lop":"bus","do_tin":0.73828125,"x1":2,"y1":205,"x2":132,"y2":442}]
+12-16 12:34:54.231  9413  9505 I CamAI   : anh ca khung model 690ms, ca vong 694ms [{"lop":"bus","do_tin":0.71875,"x1":87,"y1":202,"x2":350,"y2":451},{"lop":"person","do_tin":0.68359375,"x1":106,"y1":284,"x2":168,"y2":454},{"lop":"person","do_tin":0.54296875,"x1":162,"y1":282,"x2":213,"y2":441}]
+12-16 12:34:55.485  9413  9505 I CamAI   : anh ca khung model 832ms, ca vong 863ms [{"lop":"person","do_tin":0.60546875,"x1":239,"y1":284,"x2":297,"y2":454},{"lop":"truck","do_tin":0.4140625,"x1":222,"y1":197,"x2":490,"y2":455}]
+12-16 12:34:56.169  9413  9413 I CamAI   : DONGBO 4.7 hinh/giay, cham them 1800ms, chup 69ms, giu 10 hinh
+12-16 12:34:56.405  9413  9505 I CamAI   : anh ca khung model 697ms, ca vong 702ms [{"lop":"bus","do_tin":0.625,"x1":387,"y1":197,"x2":655,"y2":446},{"lop":"person","do_tin":0.5859375,"x1":401,"y1":284,"x2":458,"y2":454},{"lop":"person","do_tin":0.54296875,"x1":459,"y1":282,"x2":508,"y2":441}]
+12-16 12:34:57.588  9413  9505 I CamAI   : anh ca khung model 766ms, ca vong 769ms [{"lop":"person","do_tin":0.48046875,"x1":607,"y1":283,"x2":656,"y2":448},{"lop":"person","do_tin":0.48046875,"x1":551,"y1":284,"x2":607,"y2":454},{"lop":"bus","do_tin":0.4375,"x1":534,"y1":198,"x2":696,"y2":448}]
+12-16 12:34:57.670  9413  9413 I CamAI   : CANH t=15678 hinh=357 dung=5061
+12-16 12:34:59.622  9413  9505 I CamAI   : anh ca khung model 1740ms, ca vong 1746ms []
+12-16 12:35:01.244  9413  9413 I CamAI   : DONGBO 4.5 hinh/giay, cham them 1800ms, chup 91ms, giu 8 hinh
+12-16 12:35:01.569  9413  9505 I CamAI   : anh ca khung model 1392ms, ca vong 1420ms [{"lop":"bus","do_tin":0.625,"x1":70,"y1":199,"x2":338,"y2":452},{"lop":"person","do_tin":0.60546875,"x1":89,"y1":283,"x2":155,"y2":456},{"lop":"person","do_tin":0.48046875,"x1":140,"y1":281,"x2":190,"y2":451}]
+12-16 12:35:02.682  9413  9413 I CamAI   : CANH t=20669 hinh=482 dung=5013
+12-16 12:35:04.391  9413  9505 I CamAI   : anh ca khung model 2550ms, ca vong 2552ms [{"lop":"person","do_tin":0.6640625,"x1":284,"y1":284,"x2":342,"y2":454},{"lop":"bus","do_tin":0.625,"x1":262,"y1":197,"x2":525,"y2":446},{"lop":"person","do_tin":0.54296875,"x1":337,"y1":282,"x2":388,"y2":441}]
+12-16 12:35:06.407  9413  9505 I CamAI   : anh ca khung model 1840ms, ca vong 1842ms []
+12-16 12:35:06.450  9413  9413 I CamAI   : DONGBO 4.0 hinh/giay, cham them 1800ms, chup 95ms, giu 8 hinh
+12-16 12:35:07.783  9413  9413 I CamAI   : CANH t=25727 hinh=604 dung=5101
+12-16 12:35:09.639  9413  9505 I CamAI   : anh ca khung model 2726ms, ca vong 2728ms [{"lop":"bus","do_tin":0.71875,"x1":57,"y1":202,"x2":320,"y2":442},{"lop":"person","do_tin":0.60546875,"x1":70,"y1":284,"x2":127,"y2":454},{"lop":"person","do_tin":0.4140625,"x1":129,"y1":285,"x2":174,"y2":439}]
+12-16 12:35:11.637  9413  9413 I CamAI   : DONGBO 4.2 hinh/giay, cham them 1800ms, chup 82ms, giu 8 hinh
