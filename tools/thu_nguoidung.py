@@ -314,7 +314,7 @@ kt("N28 (LỖI rớt giả — đo 15/12: video chạy mà bộ đếm giờ c�
    "displayedPictures" in _bp and "hinh != hinhCu" in _bp and "Hình đứng im" in _bp)
 
 # N29 (2.30.0): màn ngoài khớp màn trong
-kt("N29a: dải đen hai bên không vào model, vùng vẽ không lấn ra dải đen (ảnh 16:16 ngày 15/12)", "OAnh.tinh(" in _bp and "Bitmap.createBitmap(ca" in _bp)
+kt("N29a: dải đen hai bên không vào model, vùng vẽ không lấn ra dải đen (ảnh 16:16 ngày 15/12)", "OAnh.tinh(" in _bp and "Bitmap.createBitmap(a.bmp, a.o.left" in _bp)
 kt("N29b: màn xem cam vẽ từng làn + mũi tên; đối tượng đúng luật không dán chữ che hình", 'optJSONArray("lan")' in _lv and "muiTen(" in _lv and 'optString("nhan").isEmpty()' in _lv)
 kt("N29c: cam đang trên server thì hỏi trước khi về cam thường; không rút được thì báo lỗi, không báo đã tắt", "Server sẽ thôi canh cam này" in _gs and "Chưa về cam thường được" in _gs)
 kt("N34 (anh Huan 16/12): hai nút cùng hàng, rộng bằng nhau, nút đang dùng sáng lên; hết câu doạ mất làn đã vẽ", "hangNut.addView(nutCamAi" in _gs and "hangNut.addView(nutThuong" in _gs and "đã vẽ sẽ mất" not in _ai and "đã vẽ sẽ mất" not in _da)
