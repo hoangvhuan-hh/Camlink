@@ -21,16 +21,16 @@ ok("máy chủ là thiết bị tin cậy", Q.thiet_bi_tin_cay(MAY_CHU) and Q.qu
 ok("máy thợ chưa có quyền", Q.quyen(MAY_THO) == Q.KHONG)
 
 # 2. Chủ lưu mật khẩu điểm; đọc lại được
-Q.luu_mat_khau("1234", "pl", "2", "admin", "Aa112233@", "admin", "modempass", {"host": "phuly-chuaphapbao"})
+Q.luu_mat_khau("1234", "pl", "2", "admin", "Mau12345@", "admin", "modempass", {"host": "phuly-chuaphapbao"})
 Q.luu_mat_khau("1234", "pl", "10", "admin", "Cam10pass!", "admin", "modempass")
-ok("chủ đọc được mật khẩu", Q.xem_mat_khau(MAY_CHU, "pl", "2", pin="1234")["cam_pw"] == "Aa112233@")
+ok("chủ đọc được mật khẩu", Q.xem_mat_khau(MAY_CHU, "pl", "2", pin="1234")["cam_pw"] == "Mau12345@")
 
 # 3. Sai PIN bị từ chối; mở lại bằng mã khôi phục (mô phỏng mất máy)
 try:
     Q.xem_mat_khau(MAY_CHU, "pl", "2", pin="0000"); ok("sai PIN phải lỗi", False)
 except ValueError:
     ok("sai PIN → từ chối", True)
-ok("mở lại bằng mã khôi phục", Q._doc_ket(Q._lay_khoa_dl(ma_khoi_phuc=ma_kp))["diem"]["pl:2"]["cam_pw"] == "Aa112233@")
+ok("mở lại bằng mã khôi phục", Q._doc_ket(Q._lay_khoa_dl(ma_khoi_phuc=ma_kp))["diem"]["pl:2"]["cam_pw"] == "Mau12345@")
 
 # 4. CHỐT CHẶN: máy thợ KHÔNG đọc được mật khẩu dù có phiên
 ma1 = Q.cap_ma_mot_lan("1234", "pl:2", gio=24)
@@ -79,7 +79,7 @@ Q.xoay_mat_khau("1234", MAY_CHU, "pl", "2", "MoiAa999@",
                 dong_bo_litemark=lambda stt, u, p: lm.update(stt=stt, user=u, pw=p), gom=("cam", "modem"))
 d = Q.xem_mat_khau(MAY_CHU, "pl", "2", pin="1234")
 ok("xoay: vault có mật khẩu mới", d["cam_pw"] == "MoiAa999@")
-ok("xoay: dùng pass CŨ để đổi trên cam", doi[0][1] == "Aa112233@" and doi[0][2] == "MoiAa999@")
+ok("xoay: dùng pass CŨ để đổi trên cam", doi[0][1] == "Mau12345@" and doi[0][2] == "MoiAa999@")
 ok("xoay: LiteMark nhận pass MỚI (liên kết không đứt)", lm == {"stt": "2", "user": "admin", "pw": "MoiAa999@"})
 ok("xoay: tài khoản Xem của khách KHÔNG đổi", d["xem"][0]["pw"] == "Xem@123")
 

@@ -206,3 +206,6 @@ python3 tools/chay_test.py thu_hoiquy     # một bài
 - 16/12/2026 — 2.33.3 cài xong thoát ra không tìm lại được hình: lưới 100 cam xếp theo số điểm, không có "vừa cài", không có ô tìm. Danh sách dài hơn một màn hình phải có ba thứ: cái vừa làm nằm trên đầu, ô tìm gõ vài chữ, và cách sắp xếp người dùng tự chọn được nhớ lại.
 - 16/12/2026 — 2.33.3 bấm "Cài điểm này" từ Giám sát thì app văng: Trang chủ đổi tên file dự án theo tên dự án trong khi màn kia còn giữ mã cũ; bài thử nhánh chỉ kiểm "có nút" nên báo đạt, mở ảnh sau khi bấm mới thấy màn hình chính của điện thoại.
   Bài thử bấm nút phải kiểm thứ hiện ra SAU khi bấm và kiểm app có văng không; đổi mã / tên một thứ thì mã cũ phải còn dẫn tới nó.
+- 16/12/2026 — 2.33.4 điểm 43 TT13 báo "mất điện" trong khi tên miền chưa cam nào giữ (còn ở IP lúc tạo), và cam của nó mang tên miền điểm 42 nên được đếm cho điểm 42: app đã biết dấu hiệu "≥ 3 tên miền chung IP" ở phần dò DDNS nhưng phần kiểm sâu không dùng.
+  Im lặng có nhiều nguyên nhân, chỉ nói "mất điện" khi đã loại được tên miền chưa gắn; cam nằm ở cổng mà điểm đó không có thì đối chiếu điểm cạnh bên.
+- 16/12/2026 — mẫu thật tools/mau/lichsu_hong_tantrieu_0712.json đưa nguyên mật khẩu No-IP và cam lên kho công khai. Mẫu hiện trường phải che tài khoản, mật khẩu TRƯỚC khi vào kho, có bài thử canh (thu_mau_sach).

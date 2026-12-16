@@ -752,6 +752,53 @@ def _gui_ct(log, p):
         pass
 
 
+CHUA_GAN = "TÊN MIỀN CHƯA GẮN LÊN CAM"
+
+
+def soi_ten_mien(da, kqs, tra=None):
+    """16/12 điểm 43 TT13: điểm im lặng mà tên miền vẫn ở IP lúc bên cấp tạo (≥ 3 tên miền dự án chung một IP) = chưa cam nào giữ tên miền đó, KHÔNG phải mất điện.
+    Điểm cạnh bên có cam nằm ở cổng cam thứ m mà điểm đó không có cam thứ m → có thể là cam của điểm này khai nhầm tên miền. Chỉ báo, không tự đổi."""
+    import camlink_litemark as L
+    diem, td = da["diem"], da.get("toa_do") or {}
+    im = [p for p in kqs if p.get("tong") == "MẤT ĐIỆN / MẤT MẠNG CẢ ĐIỂM" and p.get("ip")]
+    if not im:
+        return
+    def ip_cua(d):
+        try:
+            return (tra or socket.gethostbyname)(d)
+        except OSError:
+            return ""
+    ten = sorted({d["domain"] for d in diem.values() if d.get("domain")})
+    with ThreadPoolExecutor(24) as ex:
+        ips = list(ex.map(ip_cua, ten))
+    goi = lambda p: f"điểm {p.get('so_hien') or p['stt']} {p.get('ten', '')}".strip()
+    for p in im:
+        if ips.count(p["ip"]) < 3:
+            continue
+        nguyen = f"{p['domain']} vẫn ở IP lúc bên cấp tạo ({p['ip']}, {ips.count(p['ip'])} tên miền của dự án cùng ở đây) → chưa cam nào cập nhật tên miền này, app không biết IP thật của điểm"
+        viec = [f"Khai tên miền {p['domain']} (kèm tài khoản No-IP của điểm) lên cam 1 của điểm này: đứng tại điểm bấm Cài điểm này."]
+        gan = []
+        for q in kqs:
+            for c in q.get("cam", []):
+                m = C.HTTP.index(c["http"]) + 1 if c.get("http") in C.HTTP else 0
+                if q is p or c.get("muc") != XANH or m < 2 or m <= int(diem[q["stt"]].get("so") or 0) or m > int(diem[p["stt"]].get("so") or 0):
+                    continue
+                if p["stt"] in td and q["stt"] in td:
+                    kc = L._khoang_cach(*map(float, (*td[p["stt"]][:2], *td[q["stt"]][:2])))
+                    if kc <= 1000:
+                        gan.append((kc, q, c, m))
+        if gan:
+            kc, q, c, m = min(gan, key=lambda x: x[0])
+            viec.insert(0, f"Xem hình cam đang nằm ở {goi(q)} ({q['domain']}:{c['http']}, cách {int(kc)} m): cổng này là của cam {m} nên có thể là cam của điểm này đang khai nhầm tên miền. "
+                           f"Đúng thì đổi tên miền trên cam sang {p['domain']}.")
+            c["nhan"] = f"Có hình · có thể là cam {m} của {goi(p)} (khai nhầm tên miền)"
+            c["nguyen_nhan"] = f"{goi(q)} chỉ có {diem[q['stt']].get('so')} cam nhưng cam này ở cổng {c['http']} (cổng của cam {m}), còn {goi(p)} cách {int(kc)} m thì chưa cam nào giữ tên miền"
+            c["viec"], c["sua"] = [f"Nhìn hình xác nhận cam đứng ở đâu. Là {goi(p)} thì đổi tên miền trên cam sang {p['domain']}."], []
+        p["tong"], p["viec"], p["canh_bao"] = CHUA_GAN, viec, []
+        for c in p["cam"]:
+            c["nhan"], c["nguyen_nhan"], c["viec"], c["sua"] = CHUA_GAN, nguyen, viec, []
+
+
 def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=False, bo_qua=None):
     anh_dir = os.path.join(goc, "ketqua")
     os.makedirs(anh_dir, exist_ok=True)
@@ -968,6 +1015,7 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
         if p["cam"] and not (p["muc"] == DO and p["tong"].isupper()):
             p["muc"] = DO if any(c["muc"] == DO for c in p["cam"]) else (VANG if hong else XANH)
             p["tong"] = "ĐẠT" if not hong else f"{len(p['cam']) - len(hong)}/{len(p['cam'])} cam đạt"
+    soi_ten_mien(da, kqs)
     for p in kqs:
         for c in p["cam"]:
             cu_m = tr_cam.get((p["stt"], c["so"]))
