@@ -107,6 +107,14 @@ CAI_THIEU = False      # 2.17.4 — người dùng chọn "Cài N cam trước" 
 
 
 DEM_DO = {}      # 2.17.4 — lần dò ONVIF gần nhất: {ip: số cam KHÁC NHAU trả lời từ IP đó} (cam mới cùng IP xuất xưởng → >1)
+MA_DO = {}       # 2.33.0 — {ip: {mã ONVIF riêng từng cam}} của lần dò gần nhất
+# 2.33.0 (anh Huan 16/12) — SỔ CẤP IP của điểm: {MAC: {"so": 0.., "luc": giờ cấp, "xong": đã thấy cam chạy đúng IP đó}}. Ghi TRƯỚC khi gửi lệnh đổi IP,
+# nên cam còn đang khởi động (hoặc app tắt ngang) thì IP đó vẫn là của nó, không cấp cho cam khác. Core nạp vào và lưu xuống file dự án qua CAP_GHI.
+CAP = {}
+CAP_GHI = None
+CAP_HAN = 15 * 60       # cam đã cấp mà quá 15 phút không thấy lên → coi như hỏng / đã tháo, nhả số cho cam thay thế
+CHO_LEN_IP = 180        # giây chờ chung cho mọi cam vừa đổi IP lên lại (các cam khởi động cùng lúc)
+CHO_CAM_LO = 75         # giây chờ ở IP cũ khi gói dò chung xác nhận vẫn còn cam ở đó (điện thoại còn nhớ địa chỉ của cam vừa đi)
 CHO_CAM_TRUNG = 12      # giây chờ ở IP cũ khi CHƯA biết còn cam (đích LiteMark chưa đủ, dò ONVIF không đếm được)
 CHO_CAM_CHAC = 30       # giây chờ khi dò ONVIF ĐÃ đếm còn cam ở IP đó (chắc chắn có, chỉ chờ mạng nhận ra)
 MAX_CAM = 0             # 2.17.5 — số cam tối đa mỗi điểm của dự án (core nạp trước mỗi lượt); 0 = theo số suất IP/cổng
@@ -151,6 +159,8 @@ def do_onvif(cho=2.5):
         s.close()
     DEM_DO.clear()
     DEM_DO.update({ip: len(v) for ip, v in ma_rieng.items()})
+    MA_DO.clear()
+    MA_DO.update(ma_rieng)
     return kq
 
 
@@ -603,40 +613,105 @@ def _dung(stt, d, gw, buoc, loai, cau, xong=(), cam=(), luat=(), **them):
     return None
 
 
-def _cam_ke_tiep(ip, port, con, cam_goc, dau, da_lay, dang_dung, cho=None):
-    """2.17.4 — chờ ở IP cũ cho cam kế tiếp (cùng IP xuất xưởng) lộ ra, vào cam đó, cấp số trống kế tiếp.
-    Trả (ip, port, ov, tt, số, khoá) hoặc None (không còn cam nào ở IP đó / không vào được)."""
-    het = time.time() + (CHO_CAM_TRUNG if cho is None else cho)
+def _mac(ov):
+    """Mã nhận ra đúng một con cam: MAC; cam không cho đọc MAC thì lấy số serial; không có gì thì ''."""
+    try:
+        m = str(ov.token_mang()[1] or "").strip().lower()
+    except Exception:
+        m = ""
+    if not m:
+        try:
+            sr = str(ov.thong_tin().get("serial") or "").strip()
+            m = "sn:" + sr if sr else ""
+        except Exception:
+            pass
+    return m
+
+
+def _cap_dat(mac, so, xong=False):
+    """Ghi sổ cấp IP (lưu ngay xuống máy). Không đọc được MAC thì chỉ giữ trong lượt này qua da_lay."""
+    if not mac:
+        return
+    for m in [m for m, r in CAP.items() if m != mac and r.get("so") == so]:
+        CAP.pop(m)
+    CAP[mac] = {"so": so, "luc": time.time(), "xong": bool(xong)}
+    if CAP_GHI:
+        try:
+            CAP_GHI(dict(CAP))
+        except Exception as e:
+            log(f"   · chưa lưu được sổ cấp IP: {str(e)[:60]}")
+
+
+def _cap_dang_cho():
+    """Số IP đã cấp cho cam còn đang khởi động (chưa thấy lên, chưa quá hạn): {số: MAC}."""
+    return {r["so"]: m for m, r in CAP.items() if not r.get("xong") and 0 <= time.time() - float(r.get("luc") or 0) < CAP_HAN}
+
+
+def _so_trong(mac, ip, dau, da_lay, dang_dung, tach=False):
+    """Số cấp cho một cam: số đã cấp cho chính nó → số của IP nó đang đứng → số trống kế tiếp. None = hết số."""
+    cho = _cap_dang_cho()
+    r = CAP.get(mac) if mac and not tach else None
+    if r and 0 <= r["so"] < len(HTTP) and r["so"] not in da_lay and (f"{dau}.{IP_TU + r['so']}" not in dang_dung or ip == f"{dau}.{IP_TU + r['so']}"):
+        return r["so"]
+    o = int(ip.rsplit(".", 1)[1]) - IP_TU
+    if not tach and ip.rsplit(".", 1)[0] == dau and 0 <= o < len(HTTP) and o not in da_lay and cho.get(o, mac) == mac:
+        return o
+    return next((k for k in range(len(HTTP)) if k not in da_lay and (k not in cho or cho[k] == mac) and f"{dau}.{IP_TU + k}" not in dang_dung), None)
+
+
+def _cam_ke_tiep(ip, port, con, cam_goc, da_doi, t0=None):
+    """Cam vừa đổi IP đi → chờ cam kế tiếp CÙNG IP CŨ lộ ra rồi vào nó. Cam vừa đổi mà chưa rời đi (cùng MAC) thì không tính.
+    Trả (ip, port, ov, tt, khoá, mac) hoặc None (không còn cam nào ở IP đó / không vào được)."""
+    t0 = t0 or time.time()      # giờ cam trước được lệnh đổi IP
+    het, thay_do, da_kd, tu_choi = max(t0 + (CHO_CAM_CHAC if con > 0 else CHO_CAM_TRUNG), time.time() + 3), False, False, 0
     log(f"   Quét lại {ip} tìm cam kế tiếp" + (f" (dò ONVIF còn {con} cam cùng IP)" if con > 0 else "") + " …")
-    p = None
     while time.time() < het and not DUNG_VI_MAT_MODEM:
         p = next((x for x in dict.fromkeys([port, 80] + PORT_QUET) if mo(ip, x, 0.7)), None)
-        if p:
-            break
-        time.sleep(1.5)
-    if not p:
-        log(f"   {ip}: không còn cam nào trả lời")
-        return None
-    try:
-        if camlink_oryza.da_khai_bao(ip, p) is False:
-            ok_kb, u_kb, tb_kb = camlink_oryza.khai_bao_lan_dau(ip, p, cam_goc[0], cam_goc[1])
-            log(f"   {'✔' if ok_kb else '✖'} {ip}: {tb_kb}")
-    except Exception:
-        pass
-    for u, pw in [cam_goc] + [(x[0], x[1]) for x in CHUM["cam"] if x[1] and (x[0], x[1]) != tuple(cam_goc)][:2]:
-        try:
-            ov = Onvif(ip, p, u, pw)
-            tt = ov.thong_tin()
-        except Exception:
+        if not p:
+            do_onvif(1.0)
+            if DEM_DO.get(ip) and not thay_do:      # gói dò chung không phụ thuộc địa chỉ điện thoại đang nhớ → chắc chắn còn cam ở IP này
+                thay_do, het = True, max(het, t0 + CHO_CAM_LO)
+            time.sleep(1)
             continue
-        o = next((k for k in range(len(HTTP)) if k not in da_lay and f"{dau}.{IP_TU + k}" not in dang_dung), None)
-        if o is None:
-            log(f"   ⚠ Thấy thêm cam {ip}:{p} nhưng đã hết số IP/port app cấp tự động ({len(HTTP)} cam)")
+        try:
+            if camlink_oryza.da_khai_bao(ip, p) is False:
+                ok_kb, u_kb, tb_kb = camlink_oryza.khai_bao_lan_dau(ip, p, cam_goc[0], cam_goc[1])
+                log(f"   {'✔' if ok_kb else '✖'} {ip}: {tb_kb}")
+        except Exception:
+            pass
+        vao = None
+        for u, pw in [cam_goc] + [(x[0], x[1]) for x in CHUM["cam"] if x[1] and (x[0], x[1]) != tuple(cam_goc)][:2]:
+            try:
+                ov = Onvif(ip, p, u, pw)
+                vao = (ip, p, ov, ov.thong_tin(), (u, pw), _mac(ov))
+                break
+            except requests.RequestException:      # cam vừa đi / vừa lên, chưa nói chuyện được → vòng sau thử lại, không tính là sai mật khẩu
+                vao = "mang"
+                break
+            except Exception:
+                continue
+        if vao == "mang":
+            time.sleep(1)
+            continue
+        if vao is None:
+            tu_choi += 1
+            if tu_choi < 2:
+                time.sleep(3)
+                continue
+            VIEC_CON.append(f"Cam {ip}:{p} lộ ra sau khi đổi IP cam trước nhưng TỪ CHỐI mật khẩu cam đã lưu → sửa Pass cam rồi cài lại điểm")
+            log(f"   ✖ Cam {ip}:{p} từ chối mật khẩu cam đã lưu")
             return None
-        log(f"  Cam kế tiếp {ip}:{p} — {tt.get('hang', '')} {tt.get('model', '')} → cấp số {o + 1}")
-        return (ip, p, ov, tt, o, (u, pw))
-    VIEC_CON.append(f"Cam {ip}:{p} lộ ra sau khi đổi IP cam trước nhưng TỪ CHỐI mật khẩu cam đã lưu → sửa Pass cam rồi cài lại điểm")
-    log(f"   ✖ Cam {ip}:{p} từ chối mật khẩu cam đã lưu")
+        if vao[5] and vao[5] in da_doi:      # vẫn là cam vừa đổi: nó chưa chịu sang IP mới
+            if time.time() - t0 > 8:      # quá 8 giây chưa đi mới là lạ; con đi nhanh thì không chờ thêm
+                het = max(het, t0 + CHO_CAM_LO)
+            if not da_kd and time.time() - t0 > 25:
+                da_kd = True
+                log(f"   Cam vừa đổi vẫn ở {ip} → ra lệnh khởi động lại để nhận IP mới")
+                vao[2].khoi_dong()
+            time.sleep(1.5)
+            continue
+        return vao
+    log(f"   {ip}: không còn cam nào trả lời")
     return None
 
 
@@ -665,6 +740,26 @@ def _doi_cong_trong(ov, http, rtsp, dang_dung_cong, loi):
         log(f"   ✔ Dùng cổng {h}/{r} thay cho {http}/{rtsp} — {mo_ta}; modem sẽ mở đúng cổng mới")
         return h, r, mo_ta
     raise RuntimeError(f"cam từ chối cổng {http}/{rtsp} và cả các cổng thay thế đã thử ({str(loi)[:60]})")
+
+
+def _nham_diem(stt, d, cam, gw, xong, ket_qua, tm_cam=None):
+    """2.18.2 — cam tại chỗ đang mang tên miền của điểm KHÁC trong dự án → đang cài nhầm điểm: dừng trước khi ghi bất cứ gì lên cam. True = đã dừng."""
+    global GHI_DE_DDNS
+    ip, port, khoa = cam[0], cam[1], cam[5]
+    if tm_cam is None:
+        tm_cam = ten_mien_tren_cam(nen_tang(ip, port), ip, port, *khoa)
+    tm_app = str(d.get("domain") or "").strip().lower()
+    khac = next((o for o, d2 in PHU_LY.items() if str(o) != str(stt) and tm_cam and str(d2.get("domain") or "").strip().lower() == tm_cam), None) if tm_cam != tm_app else None
+    if khac is None:
+        return False
+    d2 = PHU_LY[khac]
+    GHI_DE_DDNS = False
+    _dung(stt, d, gw, "cau_hinh", "sai_diem",
+          f"Cam ở đây đang mang tên miền {tm_cam} của điểm {d2.get('so_lm') or khac}: {d2.get('ten', '')}, "
+          f"còn bạn đang cài điểm {d.get('so_lm') or stt}: {d['ten']} ({tm_app or 'chưa có tên miền'}). "
+          f"App CHƯA đổi gì trên cam. Chuyển sang cài điểm {d2.get('so_lm') or khac}: {d2.get('ten', '')}.",
+          xong, cam=ket_qua, dung_diem=str(khac), dung_ten=str(d2.get("ten", "")))
+    return True
 
 
 def _cau_khac_dai(ip, port, gw):
@@ -784,6 +879,24 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
                 if ip_d not in tim:
                     log(f"  Dò ONVIF thấy thêm cam {ip_d}:{port_d} (cổng web ngoài dải quét)")
                 tim[ip_d] = port_d
+    trung_san = set()      # 2.33.0: IP app cấp mà có ≥ 2 cam cùng giữ (bản cũ cấp trùng). Dò 2 lần, mã từng cam phải lặp lại y nguyên mới tin
+    for ip_d in [x for x in tim if DEM_DO.get(x, 0) > 1 and x.rsplit(".", 1)[0] == gw.rsplit(".", 1)[0] and 0 <= int(x.rsplit(".", 1)[1]) - IP_TU < len(HTTP)]:
+        truoc = set(MA_DO.get(ip_d) or ())
+        dem0 = dict(DEM_DO)
+        do_onvif()
+        if len(truoc & set(MA_DO.get(ip_d) or ())) > 1:
+            trung_san.add(ip_d)
+            log(f"  ⚠ {len(truoc)} cam đang TRÙNG IP {ip_d} → app tách lại từng con")
+        DEM_DO.clear()
+        DEM_DO.update(dem0)
+    dem_goc = dict(DEM_DO)
+    if not tim and _cap_dang_cho():      # không thấy cam nào nhưng có cam vừa được cấp IP lúc nãy → nó đang khởi động, chờ nó
+        log(f"  Cam đã cấp IP lần trước đang khởi động lại → chờ tối đa {CHO_LEN_IP} giây …")
+        for o_c in sorted(_cap_dang_cho()):
+            ip_c = f"{gw.rsplit('.', 1)[0]}.{IP_TU + o_c}"
+            p_c = next((p for p in dict.fromkeys([80, HTTP[o_c]]) if cho_len(ip_c, p, CHO_LEN_IP / 2)), None)
+            if p_c:
+                tim[ip_c] = p_c
     cams = []
     tien_do(15)
     khoa_cam = {}                       # ip → (user, pass) cam này vào được bằng khoá dự phòng
@@ -907,22 +1020,121 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
     # 2.17.4 — GIỮ SỐ CAM ĐÃ CÓ: cam đang ở .200–.205 giữ đúng số (IP + port) của nó; cam mới lấy số TRỐNG kế tiếp,
     # không lấy IP đang có thiết bị khác dùng → thêm cam vào điểm đã cài không làm trùng IP / lệch port cam cũ.
     dau = gw.rsplit(".", 1)[0]
-    so_cua, da_lay = {}, set()
+    so_cua, da_lay, mac_cua = {}, set(), {}
+    cho_cap = _cap_dang_cho()
+    tung_buoc = len(cams) > 1 or so_file > 1 or bool(cho_cap) or any(dem_goc.get(c[0], 0) > 1 for c in cams)
     for c in cams:
+        mac_cua[c[0]] = _mac(c[2]) if tung_buoc or CAP else ""
         o = int(c[0].rsplit(".", 1)[1]) - IP_TU
-        if 0 <= o < len(HTTP) and o not in da_lay:
+        if 0 <= o < len(HTTP) and o not in da_lay and c[0] not in trung_san:
             so_cua[c[0]], _ = o, da_lay.add(o)
     dang_dung = set(tim) | {gw, may}
     for c in cams:
         if c[0] in so_cua:
             continue
-        o = next((k for k in range(len(HTTP)) if k not in da_lay and f"{dau}.{IP_TU + k}" not in dang_dung), None)
+        o = _so_trong(mac_cua[c[0]], c[0], dau, da_lay, dang_dung, tach=c[0] in trung_san)
         if o is None:
             return _dung(stt, d, gw, "cau_hinh", "loi", f"Điểm có {len(cams)} cam — vượt {len(HTTP)} cam app cấp được IP/port tự động", xong)
         so_cua[c[0]], _ = o, da_lay.add(o)
     cams = sorted([(c[0], c[1], c[2], c[3], so_cua[c[0]], khoa_cam.get(c[0], cam_goc)) for c in cams], key=lambda c: c[4])
-    da_dat_tai = {}      # IP cũ → số cam đã đặt xong từ IP đó (cam cùng IP xuất xưởng)
+    moi_doi = {}         # số cam → MAC: cam vừa đổi IP trong lượt này, còn phải đổi cổng
+    loi_cam = []         # [(loại, câu)] cam hỏng: ghi lại, làm tiếp cam khác, cuối bước mới dừng
     ket_qua, luat = [], []
+    if tung_buoc:
+        # 2.33.0 (ý anh Huan 16/12 12:30) — CẤP IP TỪNG BƯỚC, KHÔNG CHỜ: con nào vào được là giữ số + đổi IP ngay rồi sang con kế tiếp ở IP cũ;
+        # mọi cam khởi động CÙNG LÚC, xong mới chờ chung một lần. Đổi IP trước, đổi cổng sau: cam đã đứng riêng một IP thì không nhầm cam nữa.
+        ngoai = _nham_diem(stt, d, cams[0], gw, xong, ket_qua) if cams else None
+        if ngoai:
+            return None
+        gioi = min(MAX_CAM or len(HTTP), len(HTTP))
+        hang, ds_moi, da_doi, da_dat_tai, xem_lai = list(cams), [], set(), {}, []
+
+        def _them(ip, port, con, t_doi):
+            ke = _cam_ke_tiep(ip, port, con, cam_goc, da_doi - {""}, t_doi)
+            o = _so_trong(ke[5], ip, dau, da_lay, dang_dung) if ke else None
+            if ke and o is None:
+                log(f"   ⚠ Thấy thêm cam {ip}:{ke[1]} nhưng đã hết số IP/port app cấp tự động ({len(HTTP)} cam)")
+            elif ke:
+                da_lay.add(o)
+                mac_cua[ip] = ke[5]
+                log(f"  Cam kế tiếp {ip}:{ke[1]} — {ke[3].get('hang', '')} {ke[3].get('model', '')} → cấp số {o + 1}")
+                hang.insert(0, (ip, ke[1], ke[2], ke[3], o, ke[4]))
+        dem_co = lambda: len(ds_moi) + len(hang) + len(loi_cam) + len([o for o in _cap_dang_cho() if o not in da_lay])
+        while hang or xem_lai:
+            if not hang:      # đã đổi hết cam thấy được mà còn thiếu so với LiteMark → lúc này mới ngó lại từng IP cũ
+                x_l = xem_lai.pop(0)
+                if so_file and dem_co() < so_file and dem_co() < gioi:
+                    _them(*x_l)
+                continue
+            if DUNG_VI_MAT_MODEM:
+                return _dung(stt, d, gw, "cau_hinh", "mat_modem", "Mất kết nối modem quá 2 phút (modem khởi động lại / rớt WiFi) — vào lại WiFi modem rồi cài lại điểm này", xong)
+            ip, port, ov, tt, i, khoa_c = hang.pop(0)
+            ip_moi = f"{dau}.{IP_TU + i}"
+            mac = mac_cua.get(ip) or _mac(ov)
+            if ip == ip_moi:
+                if mac in CAP and not CAP[mac].get("xong"):
+                    moi_doi[i] = mac      # lần trước đã đổi IP, chưa kịp đổi cổng
+                ds_moi.append((ip, port, ov, tt, i, khoa_c))
+                continue
+            log(f"-- Cam {i + 1}: {ip} → {ip_moi}" + (f" (MAC {mac})" if mac else ""))
+            _cap_dat(mac, i)
+            try:
+                token = ov.token_mang()[0]
+                ov.dat_gw_dns(gw)
+                try:
+                    ov.dat_ip(token, ip_moi)
+                except requests.RequestException:
+                    pass      # cam đổi IP ngay nên cắt kết nối trước khi trả lời — có nhận hay không thì lát nữa kiểm ở IP mới
+            except Exception as e:
+                CAP.pop(mac, None)
+                log(f"   ✖ Cam {i + 1}: {e}")
+                ket_qua.append({"so": i + 1, "ip": ip_moi, "http": HTTP[i], "rtsp": RTSP[i], "model": tt["model"], "hang": tt.get("hang", ""), "serial": tt.get("serial", ""), "mac": mac, "ok": False, "ghi": [f"LỖI: {e}"]})
+                loi_cam.append(("loi", f"Cam {i + 1} ({ip}): {e}"))
+                continue
+            moi_doi[i] = mac
+            da_doi.add(mac)
+            ds_moi.append((ip_moi, port, Onvif(ip_moi, port, *khoa_c), tt, i, khoa_c))
+            da_dat_tai[ip] = da_dat_tai.get(ip, 0) + 1
+            con = dem_goc.get(ip, 0) - da_dat_tai[ip]
+            if dem_co() >= gioi:
+                if con > 0:
+                    VIEC_CON.append(f"Điểm có hơn {gioi} cam (dò ONVIF còn {con} cam ở {ip}) — vượt số cam tối đa mỗi điểm của dự án, "
+                                    f"cam dư chưa cài: kiểm lại, cần thì tăng 'Số cam tối đa mỗi điểm'")
+                    log(f"   ⚠ Đã đủ {gioi} cam (tối đa mỗi điểm) mà dò ONVIF còn {con} cam ở {ip} → không cài thêm")
+            elif con > 0:      # gói dò đếm chắc còn cam ở IP này → lấy tiếp ngay
+                _them(ip, port, con, time.time())
+            else:
+                xem_lai.append((ip, port, 0, time.time()))
+        het_cho = time.time() + CHO_LEN_IP
+        for o, m in sorted(_cap_dang_cho().items()):      # cam cấp IP từ lượt trước, lúc quét chưa lên
+            if o in da_lay:
+                continue
+            ip_c = f"{dau}.{IP_TU + o}"
+            log(f"   Cam {o + 1} đã nhận {ip_c} từ lần trước, đang khởi động → chờ …")
+            p_c = None
+            while not p_c and not DUNG_VI_MAT_MODEM and time.time() < het_cho:
+                p_c = next((p for p in dict.fromkeys([80, HTTP[o]] + PORT_QUET) if mo(ip_c, p, 0.7)), None)
+                if not p_c:
+                    time.sleep(1.5)
+            tt_c = None
+            for k_c in [cam_goc] + [(x[0], x[1]) for x in CHUM["cam"] if x[1] and (x[0], x[1]) != tuple(cam_goc)][:2] if p_c else []:
+                try:
+                    ov_c = Onvif(ip_c, p_c, *k_c)
+                    tt_c = ov_c.thong_tin()
+                    break
+                except Exception:
+                    continue
+            da_lay.add(o)
+            if tt_c:
+                moi_doi[o] = m
+                ds_moi.append((ip_c, p_c, ov_c, tt_c, o, k_c))
+            else:
+                ket_qua.append({"so": o + 1, "ip": ip_c, "http": HTTP[o], "rtsp": RTSP[o], "model": "", "mac": m, "ok": False, "ghi": [f"đã nhận IP {ip_c} nhưng chưa lên lại"]})
+                loi_cam.append(("loi", f"Cam {o + 1}: đã nhận IP {ip_c} nhưng chưa lên lại — kiểm nguồn cam (IP này vẫn giữ riêng cho cam đó)"))
+        cams = sorted(ds_moi, key=lambda c: c[4])
+        if moi_doi:
+            log(f"   Đã cấp IP {len(moi_doi)} cam, các cam đang khởi động cùng lúc → chờ lên (tối đa {CHO_LEN_IP} giây) …")
+    het_len = time.time() + CHO_LEN_IP
     khoa_so = {}      # số cam → khoá vào được cam đó
     vt = -1
     CHENH = []
@@ -943,24 +1155,24 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
         log(f"-- Cam {i + 1}: {ip}:{port} → {ip_moi}  HTTP {http}  RTSP {rtsp}")
         kq = {"so": i + 1, "ip": ip_moi, "http": http, "rtsp": rtsp, "model": tt["model"], "hang": tt.get("hang", ""), "serial": tt.get("serial", ""), "ghi": []}
         try:
+            if i in moi_doi:
+                kq["mac"] = moi_doi[i]
+                if not cho_len(ip, port, max(5, het_len - time.time())):
+                    raise RuntimeError(f"đã nhận IP {ip_moi} nhưng chưa lên lại (IP này vẫn giữ riêng cho cam đó)")
             token, mac = ov.token_mang()
             kq["mac"] = mac
+            ma_cam = mac.strip().lower() or _mac(ov)
+            if i in moi_doi and ma_cam and moi_doi[i] and ma_cam != moi_doi[i]:
+                log(f"   ⚠ Ở {ip} là cam {ma_cam}, không phải {moi_doi[i]} → ghi lại đúng cam")
+            _cap_dat(ma_cam, i, ip == ip_moi and i not in moi_doi)
             nt = nen_tang(ip, port)
             if vt == 0:      # DDNS chỉ nhập ở cam số nhỏ nhất của điểm (một modem một tên miền)
                 tm_cam = ten_mien_tren_cam(nt, ip, port, cam_user, cam_pw)
                 tm_app = str(d.get("domain") or "").strip().lower()
                 # 2.18.2 — KIỂM ĐÚNG ĐIỂM: cam tại chỗ đang mang tên miền của một điểm KHÁC trong dự án → đang cài nhầm điểm.
                 # Dừng trước khi ghi bất cứ gì lên cam, không mời ghi đè (kể cả khi đã bấm "ghi tên miền app lên cam").
-                khac = next((o for o, d2 in PHU_LY.items() if str(o) != str(stt) and tm_cam
-                             and str(d2.get("domain") or "").strip().lower() == tm_cam), None) if tm_cam != tm_app else None
-                if khac is not None:
-                    d2 = PHU_LY[khac]
-                    GHI_DE_DDNS = False
-                    return _dung(stt, d, gw, "cau_hinh", "sai_diem",
-                                 f"Cam ở đây đang mang tên miền {tm_cam} của điểm {d2.get('so_lm') or khac}: {d2.get('ten', '')}, "
-                                 f"còn bạn đang cài điểm {d.get('so_lm') or stt}: {d['ten']} ({tm_app or 'chưa có tên miền'}). "
-                                 f"App CHƯA đổi gì trên cam. Chuyển sang cài điểm {d2.get('so_lm') or khac}: {d2.get('ten', '')}.",
-                                 xong, cam=ket_qua, dung_diem=str(khac), dung_ten=str(d2.get("ten", "")))
+                if _nham_diem(stt, d, cams[vt], gw, xong, ket_qua, tm_cam):
+                    return None
                 try:
                     if tm_cam and tm_cam != tm_app and not ghi_de_ddns:
                         # cam (cài tay / cài trước) đang dùng tên miền khác → KHÔNG tự ghi đè, để người dùng chọn sau lượt chạy
@@ -995,7 +1207,7 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
                     ket_qua.append(kq)
                     tu_thu_mau(cam_user, cam_pw)
                     return _dung(stt, d, gw, "cau_hinh", "ddns", f"Cam {i + 1} ({ip}): chưa nhập được DDNS — {e}", xong, cam=ket_qua)
-            if ip == ip_moi and port != http:      # 2.17.6: cam đã ở đúng IP nhưng thợ đặt tay cổng khác (vd PTZ điểm 38: 8088) → cổng chạy tốt thì GIỮ
+            if ip == ip_moi and port != http and i not in moi_doi:      # 2.17.6: cam đã ở đúng IP nhưng thợ đặt tay cổng khác (vd PTZ điểm 38: 8088) → cổng chạy tốt thì GIỮ
                 try:
                     r0 = ov.doc_port().get("RTSP") or rtsp
                 except Exception:
@@ -1008,12 +1220,14 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
             if ip == ip_moi and port == http and mo(ip, rtsp, 1):
                 kq["ok"] = True
                 kq["ghi"].append("Đã đúng sẵn — giữ nguyên, không đổi gì")
+                _cap_dat(ma_cam, i, True)
                 luat += [(f"cam{i + 1}", http, ip_moi), (f"cam{i + 1}_rtsp", rtsp, ip_moi)]
                 log(f"   ✔ Cam {i + 1} đã đúng sẵn (IP {ip_moi}, HTTP {http}, RTSP {rtsp}) — giữ nguyên")
                 ket_qua.append(kq)
                 continue
             tien_do(td0 + td1 * 0.25)
-            ov.dat_gw_dns(gw)
+            if i not in moi_doi:
+                ov.dat_gw_dns(gw)
             loi_port = None
             try:
                 ov.dat_port(http, rtsp)
@@ -1036,8 +1250,9 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
                 raise RuntimeError("cam không mở port HTTP mới")
             ov.port = http
             tien_do(td0 + td1 * 0.5)
-            ov.dat_ip(token, ip_moi)
-            log(f"   đặt IP xong, chờ cam lên {ip_moi}:{http} ...")
+            if i not in moi_doi:
+                ov.dat_ip(token, ip_moi)
+                log(f"   đặt IP xong, chờ cam lên {ip_moi}:{http} ...")
             if not cho_len(ip_moi, http, 120):
                 raise RuntimeError(f"cam không lên lại ở {ip_moi}:{http}")
             tien_do(td0 + td1 * 0.75)
@@ -1082,32 +1297,24 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
             kq["ghi"].append("RTSP mở" if kq["ok"] else f"RTSP {rtsp} chưa mở")
             if not kq["ok"]:
                 ket_qua.append(kq)
-                return _dung(stt, d, gw, "cau_hinh", "rtsp", f"Cam {i + 1} ({ip_moi}): RTSP {rtsp} chưa mở sau khi đổi IP, đã khởi động lại cam vẫn chưa mở "
-                             "— kiểm tra cam (nguồn, cấu hình RTSP trên web cam) rồi cài lại", xong, cam=ket_qua)
+                loi_cam.append(("rtsp", f"Cam {i + 1} ({ip_moi}): RTSP {rtsp} chưa mở sau khi đổi IP, đã khởi động lại cam vẫn chưa mở "
+                                "— kiểm tra cam (nguồn, cấu hình RTSP trên web cam) rồi cài lại"))
+                continue      # 2.33.0: một cam hỏng không chặn các cam còn lại
+            _cap_dat(ma_cam, i, True)
             luat += [(f"cam{i + 1}", http, ip_moi), (f"cam{i + 1}_rtsp", rtsp, ip_moi)]
             log(f"   ✔ Cam {i + 1} xong")
-            if ip != ip_moi:      # 2.17.4 — quy trình thủ công: đổi IP một cam → quét lại IP cũ, còn cam thì đặt tiếp
-                da_dat_tai[ip] = da_dat_tai.get(ip, 0) + 1
-                con = DEM_DO.get(ip, 0) - da_dat_tai[ip]
-                gioi = min(MAX_CAM or len(HTTP), len(HTTP))
-                if len(cams) >= gioi:
-                    if con > 0:
-                        VIEC_CON.append(f"Điểm có hơn {gioi} cam (dò ONVIF còn {con} cam ở {ip}) — vượt số cam tối đa mỗi điểm của dự án, "
-                                        f"cam dư chưa cài: kiểm lại, cần thì tăng 'Số cam tối đa mỗi điểm'")
-                        log(f"   ⚠ Đã đủ {gioi} cam (tối đa mỗi điểm) mà dò ONVIF còn {con} cam ở {ip} → không cài thêm")
-                elif con > 0 or (so_file and len(cams) < so_file):      # đủ đích LiteMark + dò ONVIF hết cam → không chờ thêm giây nào
-                    moi = _cam_ke_tiep(ip, port, con, cam_goc, dau, da_lay, dang_dung, cho=CHO_CAM_CHAC if con > 0 else None)
-                    if moi:
-                        cams.append(moi)
-                        da_lay.add(moi[4])
         except Exception as e:
             kq["ok"] = False
             kq["ghi"].append(f"LỖI: {e}")
             log(f"   ✖ Cam {i + 1}: {e}")
             ket_qua.append(kq)
-            return _dung(stt, d, gw, "cau_hinh", "loi", f"Cam {i + 1} ({ip}): {e}", xong, cam=ket_qua)
+            loi_cam.append(("loi", f"Cam {i + 1} ({ip}): {e}"))
+            continue
         ket_qua.append(kq)
     cam_user, cam_pw = cam_goc
+    ket_qua.sort(key=lambda k: k["so"])
+    if loi_cam:
+        return _dung(stt, d, gw, "cau_hinh", loi_cam[0][0], " · ".join(c for _, c in loi_cam), xong, cam=ket_qua)
     for k in ket_qua:
         if not k.get("ok"):
             VIEC_CON.append(f"Cam {k['so']} ({k['ip']}) chưa đạt: {'; '.join(k['ghi'])[:160]}")

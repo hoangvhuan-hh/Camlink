@@ -1804,6 +1804,15 @@ class MainActivity : Activity() {
     private fun napZip(uri: android.net.Uri) {
         val dich = File(cacheDir, "capnhat.zip")
         contentResolver.openInputStream(uri)?.use { vao -> dich.outputStream().use { vao.copyTo(it) } }
+        // 2.33.0: chọn nhầm file APK (có classes.dex bên trong) → chỉ đúng chỗ cài, không báo lỗi khó hiểu
+        val laApk = try { java.util.zip.ZipFile(dich).use { it.getEntry("AndroidManifest.xml") != null && it.getEntry("classes.dex") != null } } catch (_: Exception) { false }
+        if (laApk) {
+            AlertDialog.Builder(this).setTitle("Đây là file cài app (APK)")
+                .setMessage("File này không nạp ở đây. Mở app «File của bạn» → Tải về → bấm vào file CamLink….apk → Cập nhật.\n\nDữ liệu dự án giữ nguyên, không cần gỡ app cũ.")
+                .setPositiveButton("Mở mục Tải về") { _, _ -> runCatching { startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS)) } }
+                .setNegativeButton("Đóng", null).show()
+            return
+        }
         try {
             val tb = core.callAttr("nap_cap_nhat_zip", dich.absolutePath).toString()
             AlertDialog.Builder(this).setTitle("Cập nhật").setMessage(tb).setPositiveButton("Mở lại app") { _, _ -> khoiDongLai() }.setNegativeButton("Để sau", null).show()

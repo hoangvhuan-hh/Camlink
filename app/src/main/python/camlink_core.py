@@ -1385,6 +1385,16 @@ def tx_luu(ma, ten_du_an, stt, ten_diem_moi):
     return json.dumps({"ma": ma, "stt": stt, "ten": f"{da.get('ten', '')} · {d.get('ten', '')}", "dat": bool(kq.get("dat"))}, ensure_ascii=False)
 
 
+LUOT_TOI_DA = 3
+
+
+def _con_do(da, stt, ls=None):
+    """Lần cài trước còn việc chưa xong (không tính ghi chú phụ) và chưa thấy cam của điểm chạy → chưa phải "đã cài"."""
+    if (da.get("da_xong") or {}).get(stt) or any(c.get("muc") == "xanh" for c in ((ls or {}).get(stt) or {}).get("cam", [])):
+        return False
+    return any(not b.get("xong") and not b.get("ghi_chu") for b in ((da.get("ho_so") or {}).get(stt) or {}).get("bao_cao") or [])
+
+
 def _chay_that(ma, stt, may_ip, gw, log, nguon=""):
     log = _cb(log)
     C.LOG_CB, C.GW = log, gw or None
@@ -1412,7 +1422,26 @@ def _chay_that(ma, stt, may_ip, gw, log, nguon=""):
             + " → lần này chỉ xử lý các việc đó; việc đã xong giữ nguyên.")
     if nguon:
         C.log(f"Khởi động: {nguon}")      # 2.18.2: lượt cài do đâu bắt đầu (tự cài theo GPS / bấm tay / cài lại) — để đọc nhật ký biết ngay
-    C.chay(stt, cd["cam_user"], cd["cam_pw"], cd.get("modem_user", "admin"), cd.get("modem_pw", "admin"))
+    C.CAP.clear()      # 2.33.0: sổ cấp IP theo MAC của điểm, lưu xuống máy ngay lúc cấp
+    C.CAP.update({m: dict(r) for m, r in ((da.get("cap_ip") or {}).get(stt) or {}).items()})
+
+    def _luu_cap(cap):
+        x = _doc_du_an(ma)
+        x.setdefault("cap_ip", {})[stt] = cap
+        _ghi_du_an(ma, x)
+    C.CAP_GHI = _luu_cap
+    co_ghi_de, co_cai_thieu, truoc = C.GHI_DE_DDNS, C.CAI_THIEU, None
+    try:
+        for luot in range(1, LUOT_TOI_DA + 1):      # 2.33.0: còn cam dở vì chưa lên kịp thì app TỰ làm tiếp, không bắt thợ bấm lại
+            C.chay(stt, cd["cam_user"], cd["cam_pw"], cd.get("modem_user", "admin"), cd.get("modem_pw", "admin"))
+            con = (C.DUNG.get("cau"), [k.get("ok") for k in C.KQ_CUOI.get("cam", [])])
+            if C.DUNG.get("buoc") != "cau_hinh" or C.DUNG.get("loai") not in ("loi", "rtsp") or C.MODEM_TU_CHOI or con == truoc or luot == LUOT_TOI_DA:
+                break
+            truoc = con
+            log(f"↻ Còn cam chưa xong → app tự làm tiếp (lượt {luot + 1}/{LUOT_TOI_DA}), không cần bấm lại")
+            C.GHI_DE_DDNS, C.CAI_THIEU = co_ghi_de, co_cai_thieu
+    finally:
+        C.CAP_GHI = None
     for loai, kd in list(C.KHOA_DUNG.items()):      # thiết bị vào được bằng khoá dự phòng → ghi nhớ RIÊNG cho điểm (mặc định giữ nguyên)
         r = da["diem"][stt].setdefault("rieng", {})
         r[loai + "_user"], r[loai + "_pw"] = kd[0], kd[1]
@@ -3493,7 +3522,7 @@ def tu_dong_xet(lat, lng):
         dom = L.gan_ten_mien(da, stt, uv["tu_lay"], ly_do=f"tự chọn theo GPS (cách {uv['ds'][0]['kc']} m)")
         _ghi_du_an(ma, da)
         r.update(ok=True, tu_chon=dom, tu_chon_kc=uv["ds"][0]["kc"], tu_chon_ten=k.get("ten", ""))
-    elif diem_da_cai(da, stt, _lich_su_kiem(ma)):      # đã cài theo sự thật (kể cả điểm cài từ trước / bằng máy khác) → KHÔNG tự cài lại
+    elif diem_da_cai(da, stt, _lich_su_kiem(ma)) and not _con_do(da, stt, _lich_su_kiem(ma)):      # đã cài theo sự thật (kể cả điểm cài từ trước / bằng máy khác) → KHÔNG tự cài lại
         mo_ta = diem_da_cai(da, stt, _lich_su_kiem(ma))
         r["ly_do"] = f"điểm {mo_ta}"
         r["da_cai"] = da.get("da_xong", {}).get(stt) or mo_ta      # app báo "đã cài" rồi tự mở hình, không cài lại
