@@ -46,6 +46,20 @@ sh("am force-stop com.google.android.apps.nexuslauncher; am broadcast -a android
 print(adb("install", "-r", "-g", os.path.join(GOC, "app/build/outputs/apk/debug/app-debug.apk")).decode())
 uid = sh(f"stat -c %u /data/data/{PK}").strip()
 sh(f"mkdir -p {F}"); adb("push", g + "/.", F); sh(f"chown -R {uid}:{uid} {F}; restorecon -R {F}; logcat -c")
+# ---- 2.32.0: khung có DÍNH vào xe không — bản thử mắt giả 0,1 giây/lần (mat_gia.py); video đều, rồi video NGHẼN (mỗi 2,5 giây nghẽn 0,7 giây rồi dồn tới) như cam thật qua 4G
+def do_dinh():
+    subprocess.run("sudo systemctl stop camlink-cam", shell=True); sh(f"am force-stop {PK}"); print(adb("install", "-r", "-g", "/tmp/gia.apk").decode()); sh("logcat -c")
+    sh(f"am start -n {PK}/.GiamSatActivity --es file {F}/kq3.json --es ma thudinh"); time.sleep(20); cham(270, 351); time.sleep(8); sh("input keyevent 4"); time.sleep(12)
+    tot = True
+    for ten in ("deu", "khung"):
+        ng = subprocess.Popen("for i in $(seq 1 9); do sleep 1.8; pkill -STOP -f '[r]tsp://127.0.0.1:8554/cam2 *$'; sleep .7; pkill -CONT -f '[r]tsp://127.0.0.1:8554/cam2 *$'; done", shell=True) if ten == "khung" else None
+        time.sleep(4); sh(f"screenrecord --time-limit 14 --bit-rate 12000000 /data/local/tmp/q_{ten}.mp4"); adb("pull", f"/data/local/tmp/q_{ten}.mp4", f"{KQ}/dinh_{ten}.mp4")
+        if ng: ng.wait()
+        tot &= subprocess.run([sys.executable, os.path.join(GOC, "tools/mayao/do_truot.py"), f"{KQ}/dinh_{ten}.mp4", KQ, ten]).returncode == 0
+    nk = sh("logcat -d -s CamAI:I"); open(f"{KQ}/nhat_ky_dinh.txt", "w").write(nk); print("\n".join(l[-100:] for l in nk.splitlines() if "DONGBO" in l or "CANH" in l))
+    return tot
+dinh = do_dinh(); chup("0_dinh"); sh(f"am force-stop {PK}"); print(adb("install", "-r", "-g", "/tmp/that.apk").decode()); sh("logcat -c")
+if not dinh: sys.exit("✖ TRƯỢT: khung không dính vào xe")
 print(sh(f"am start -n {PK}/.GiamSatActivity --es file {F}/kq.json --es ma {ma}")); time.sleep(25)
 im = chup("1_luoi"); W, H = im.size
 # 2.31.0 — chạm hình cam ở lưới: phóng kín màn hình; Back: về màn điểm, video KHÔNG phải tải lại; chạm hình lần nữa rồi bấm nút Thoát
@@ -118,18 +132,6 @@ sh(f"am start -n {PK}/.CamAiDuAnActivity --es file {F}/kq.json --es ma {ma}"); t
 sh(f"mv {F}/ai_server.json {F}/x.json; am force-stop {PK}; am start -n {PK}/.ServerAiActivity"); time.sleep(15); chup("7_server_chua_noi")
 open(f"{KQ}/model.txt", "w").write("\n".join(sh("logcat -d -s CamAI:I").splitlines()))
 log = sh(f"cat {F}/canhbao_ai/{ma}.json"); open(f"{KQ}/canhbao.json", "w").write(log)
-# ---- 2.32.0: khung có DÍNH vào xe không — bản thử mắt giả 0,1 giây/lần (mat_gia.py); video đều, rồi video NGHẼN (mỗi 2,5 giây nghẽn 0,7 giây rồi dồn tới) như cam thật qua 4G
-def do_dinh():
-    subprocess.run("sudo systemctl stop camlink-cam", shell=True); sh(f"am force-stop {PK}"); print(adb("install", "-r", "-g", "/tmp/gia.apk").decode()); sh("logcat -c")
-    sh(f"am start -n {PK}/.GiamSatActivity --es file {F}/kq3.json --es ma thudinh"); time.sleep(20); cham(W // 2, int(H * .3)); time.sleep(8); sh("input keyevent 4"); time.sleep(12)
-    tot = True
-    for ten in ("deu", "khung"):
-        ng = subprocess.Popen("for i in $(seq 1 9); do sleep 1.8; pkill -STOP -f '[r]tsp://127.0.0.1:8554/cam2 *$'; sleep .7; pkill -CONT -f '[r]tsp://127.0.0.1:8554/cam2 *$'; done", shell=True) if ten == "khung" else None
-        time.sleep(4); sh(f"screenrecord --time-limit 14 --bit-rate 12000000 /data/local/tmp/q_{ten}.mp4"); adb("pull", f"/data/local/tmp/q_{ten}.mp4", f"{KQ}/dinh_{ten}.mp4")
-        if ng: ng.wait()
-        tot &= subprocess.run([sys.executable, os.path.join(GOC, "tools/mayao/do_truot.py"), f"{KQ}/dinh_{ten}.mp4", KQ, ten]).returncode == 0
-    nk = sh("logcat -d -s CamAI:I"); open(f"{KQ}/nhat_ky_dinh.txt", "w").write(nk); print("\n".join(l[-100:] for l in nk.splitlines() if "DONGBO" in l or "CANH" in l))
-    return tot
 open(f"{KQ}/logcat.txt", "w").write(sh("logcat -d -v time *:W")[-200000:]); open(f"{KQ}/loi_cuoi.txt", "w").write(sh(f"cat {F}/loi_cuoi.txt"))
 ds = json.loads(log) if log.strip().startswith("[") else []
 loai = [x["loai"] for x in ds]; print("cảnh báo:", [(x["loai"], bool(x["anh"])) for x in ds])
@@ -137,5 +139,4 @@ srv = json.loads(sh(f"cat {F}/canhbao_ai/thuchay.json") or "[]"); print("cảnh 
 if loai.count("dung_lau") != 1 or not 1 <= loai.count("di_bo") <= 8 or set(loai) != {"dung_lau", "di_bo"} or not all(x["anh"] for x in ds): sys.exit("✖ TRƯỢT: xe buýt đỗ phải báo đúng 1 lần, người dưới lòng đường phải báo, không báo việc khác, có ảnh")
 if "QUET lan luot" not in open(f"{KQ}/model.txt").read() + open(f"{KQ}/model_chay.txt").read(): sys.exit("✖ TRƯỢT: app chưa lần nào đo xong quét lần lượt / song song")
 if not any(x["loai"] == "nguoc_chieu" and x["anh"] for x in srv): sys.exit("✖ TRƯỢT: server bắt xe ngược chiều → app phải kéo về được kèm ảnh")
-if not do_dinh(): sys.exit("✖ TRƯỢT: khung không dính vào xe")
 print("KẾT QUẢ: đạt — Cam AI đi trọn đường trên điện thoại ảo")
