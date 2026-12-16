@@ -55,7 +55,7 @@ sh(f"mkdir -p {F}"); adb("push", g + "/.", F); sh(f"chown -R {uid}:{uid} {F}; re
 # ---- 2.32.0: khung có DÍNH vào xe không — bản thử mắt giả 0,1 giây/lần (mat_gia.py); video đều, rồi video NGHẼN (mỗi 2,5 giây nghẽn 0,7 giây rồi dồn tới) như cam thật qua 4G
 def do_dinh():
     subprocess.run("sudo systemctl stop camlink-cam", shell=True); sh(f"am force-stop {PK}"); print(adb("install", "-r", "-g", "/tmp/gia.apk").decode()); sh("logcat -c")
-    sh(f"am start -n {PK}/.GiamSatActivity --es file {F}/kq3.json --es ma thudinh"); time.sleep(20); cham(270, 351); time.sleep(8); sh("input keyevent 4"); time.sleep(12)
+    sh(f"am start -n {PK}/.GiamSatActivity --es file {F}/kq3.json --es ma thudinh"); time.sleep(20); cham(270, 468); time.sleep(8); sh("input keyevent 4"); time.sleep(12)
     tot = True
     for ten in ("deu", "khung"):
         ng = subprocess.Popen("for i in $(seq 1 9); do sleep 1.8; pkill -STOP -f '[r]tsp://127.0.0.1:8554/cam2 *$'; sleep .7; pkill -CONT -f '[r]tsp://127.0.0.1:8554/cam2 *$'; done", shell=True) if ten == "khung" else None
@@ -97,7 +97,7 @@ def doi(dk, ten, giay=40):
         if dk(): print("✓", ten); return
         time.sleep(2)
     chup("loi_phong_to"); sys.exit("✖ TRƯỢT: " + ten)
-cham(W // 2, int(H * .3)); t0 = time.time()
+cham(W // 2, int(H * .4)); t0 = time.time()
 doi(dang_to, "chạm cam ở lưới → phóng kín màn hình, có nút Thoát"); time.sleep(15); a = chup("1b_phong_to"); n0 = so_phat()
 sh("input keyevent 4"); doi(lambda: not dang_to(), "Back → về màn của điểm, không nhảy ra lưới"); time.sleep(4); chup("1c_thoat_ra")
 cham(W // 2, int(H * .25)); doi(dang_to, "chạm hình ở màn điểm → phóng to"); time.sleep(6); chup("1d_phong_to_lan_2"); khop("1d_phong_to_lan_2", .5, .98)
@@ -122,7 +122,7 @@ if n:
     sh("input keyevent 4"); time.sleep(5); chup("4_quay_lai")
 # ---- xe CHẠY: quay màn hình, đo khung trắng so với vạch hồng giữa xe
 sh(f"am force-stop {PK}; logcat -c"); sh(f"am start -n {PK}/.GiamSatActivity --es file {F}/kq2.json --es ma thuchay"); time.sleep(20)
-cham(W // 2, int(H * .3)); doi(dang_to, "cam có luồng phụ → phóng to"); time.sleep(20); chup("6b_phong_to_704x576"); khop("6b_phong_to_704x576", 0, 1)
+cham(W // 2, int(H * .4)); doi(dang_to, "cam có luồng phụ → phóng to"); time.sleep(20); chup("6b_phong_to_704x576"); khop("6b_phong_to_704x576", 0, 1)
 cham(*NUT_HD); time.sleep(12); chup("6c_phong_to_hd"); khop("6c_phong_to_hd", 0, 1); cham(*NUT_HD); time.sleep(8); sh("input keyevent 4"); time.sleep(8)
 sh("screenrecord --time-limit 14 --bit-rate 12000000 /data/local/tmp/q.mp4"); adb("pull", "/data/local/tmp/q.mp4", f"{KQ}/xe_chay.mp4"); chup("6_xe_chay")
 open(f"{KQ}/model_chay.txt", "w").write("\n".join(sh("logcat -d -s CamAI:I").splitlines()))

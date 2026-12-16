@@ -641,8 +641,11 @@ class GiamSatActivity : Activity() {
             setOnClickListener { startActivity(Intent(this@GiamSatActivity, CanhBaoActivity::class.java).putExtra("ma", ma)) }
         })
         goc.addView(chu("Xanh = trả lời trong lần đo gần nhất (30 giây/lần) · video luồng phụ ở ô đang hiện · chạm hình cam để xem kín màn hình, chạm tên điểm để mở điểm", 10f, false, "#9AA8B5").apply { setPadding(dp(4), 0, dp(4), dp(6)) })
-        if (ma.isNotEmpty()) goc.addView(Button(this).apply { text = "🔎 Tìm điểm (số, TT…, tên miền)"; isAllCaps = false; textSize = 14f; setOnClickListener { timDiem() } })
-        goc.addView(chu("⇅ Sắp xếp: " + (if (moiTruoc()) "Mới cài trước" else "Theo số điểm") + " ▾", 13f, true, "#8FC7FF").apply { setPadding(dp(4), dp(8), dp(4), dp(6)); setOnClickListener { chonSapXep() } })
+        goc.addView(LinearLayout(this).apply {      // một hàng: tìm điểm + sắp xếp
+            fun nut(t: String, lam: () -> Unit) = addView(Button(this@GiamSatActivity).apply { text = t; isAllCaps = false; textSize = 13f; setOnClickListener { lam() } }, LinearLayout.LayoutParams(0, -2, 1f))
+            if (ma.isNotEmpty()) nut("🔎 Tìm điểm") { timDiem() }
+            nut("⇅ " + (if (moiTruoc()) "Mới cài trước" else "Theo số điểm")) { chonSapXep() }
+        })
         val rong = (coMan().first / resources.displayMetrics.density).toInt() - 16
         for (p in diemList()) {
             val k = LinearLayout(this)
