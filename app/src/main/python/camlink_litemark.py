@@ -181,7 +181,31 @@ def _ten_rieng(t):
     return "" if not c or re.fullmatch(r"(diem|ghim|cam|camera|vi tri)?\s*\d*", c) else c
 
 
-def dong_bo_an_toan(da, ds):
+def so_cam_ghim(g):
+    """(số cam, trong đó cam biển số) của một ghim LiteMark. so_camera ĐÃ GỒM cam biển số ("2 cam: 2 cam biển số" → 2 / 2) — không cộng hai số."""
+    so, bs = int(g.get("so_camera") or 0), int(g.get("so_camera_bs") or 0)
+    return max(so, bs), bs
+
+
+def sua_dem_trung(da, st, g, thay):
+    """2.33.2 — bản cũ lưu số cam = tổng + biển số. Chỉ sửa đúng dấu vết đó (số đang lưu nằm giữa số đúng và số cộng trùng), không hạ dưới số cam đang thật sự thấy (`thay`).
+    Số người dùng sửa tay ở ngoài khoảng đó giữ nguyên. Trả True nếu đã sửa."""
+    d = da["diem"][st]
+    so, bs = so_cam_ghim(g)
+    cu = int(d.get("so") or 0)
+    if not bs or not so or d.get("so_tay") or not so < cu <= int(g.get("so_camera") or 0) + bs:
+        return False
+    moi = max(so, thay)
+    if moi >= cu:
+        return False
+    d.setdefault("hieu_chinh", []).append({"luc": time.strftime("%d/%m/%Y %H:%M"), "ly_do": "LiteMark: số cam đã gồm cam biển số, bản cũ cộng hai lần", "cu": cu, "moi": moi})
+    d["so"], d["bs"], d["lm_so"] = moi, bs, so
+    if d.get("so_thuc"):
+        d["so_thuc"] = moi
+    return True
+
+
+def dong_bo_an_toan(da, ds, thay=None):
     """2.32.2 — dự án nhận từ LiteMark: cập nhật tên, vị trí, số ghim cho từng điểm. Sửa thẳng vào da, trả báo cáo.
     KHÔNG ghép theo số ghim (LiteMark đánh số lại là trật). Thứ tự tin: mã cố định của ghim → mã TT → tên → chỗ cũ ≤ 30 m. Mỗi ghim một điểm.
     Không đụng tên miền, user/pass, hồ sơ cài. Không xoá điểm nào. Ghép được dưới một nửa số điểm → coi như sai công trình, không đổi gì."""
@@ -222,7 +246,7 @@ def dong_bo_an_toan(da, ds):
             lay(s, i)
     if len(ghep) * 2 < min(len(dm), len(ds)) or not ghep:
         raise RuntimeError(f"Danh sách ghim LiteMark chỉ khớp {len(ghep)}/{len(dm)} điểm → có vẻ nhầm công trình, giữ nguyên dữ liệu trên máy")
-    bc = {"khop": len(ghep), "doi_ten": [], "doi_vi_tri": [], "them": [], "khong_thay": [], "nghi": [], "doi": False}
+    bc = {"giam_cam": [], "khop": len(ghep), "doi_ten": [], "doi_vi_tri": [], "them": [], "khong_thay": [], "nghi": [], "doi": False}
     truoc = json.dumps([da.get("toa_do"), dm], sort_keys=True, ensure_ascii=False)
     for s, i in ghep.items():
         g, d = ds[i], dm[s]
@@ -239,7 +263,11 @@ def dong_bo_an_toan(da, ds):
         d["lm_chac"], d["lm_kc"], d["lm_ten"], d["lm_anh"] = True, 0, g.get("ten") or "", g.get("anh_dai_dien", d.get("lm_anh", ""))
         if g.get("id"):
             d["lm_id"] = str(g["id"])
-        so = int(g.get("so_camera") or 0) + int(g.get("so_camera_bs") or 0)      # 2.33.1: tổng cam dự án theo LiteMark hiện tại
+        if sua_dem_trung(da, s, g, int((thay or {}).get(s) or 0)):
+            bc["giam_cam"].append(s)
+        so, _ = so_cam_ghim(g)      # 2.33.1: tổng cam dự án theo LiteMark hiện tại
+        if int(d.get("lm_so") or 0) == int(g.get("so_camera") or 0) + int(g.get("so_camera_bs") or 0) and so > 0:
+            d["lm_so"] = so      # mốc LiteMark lần trước cũng bị cộng trùng → đưa về đúng, không coi là LiteMark vừa đổi số
         if so > 0 and so != int(d.get("lm_so") or 0):      # chỉ khi LiteMark ĐỔI số: số người dùng chốt tay / đếm thực tế trong app thì giữ
             d["lm_so"] = so
             d["so"] = max(so, int(d.get("so_thuc") or 0))
@@ -249,10 +277,10 @@ def dong_bo_an_toan(da, ds):
         if i in dung:
             continue
         so += 1
-        cam, bs = int(g.get("so_camera") or 0), int(g.get("so_camera_bs") or 0)
+        cam, bs = so_cam_ghim(g)
         mien = str(g.get("tm_domain") or "").lower()
-        dm[str(so)] = {"ten": g.get("ten") or f"Điểm {g['stt']}", "domain": "" if mien in co_mien else mien, "u": "", "p": "", "so": cam + bs, "bs": bs, "map": "", "lm_stt": str(g["stt"]), "so_lm": str(g["stt"]),
-                       "lm_tay": str(g["stt"]), "lm_chac": True, "lm_ten": g.get("ten", ""), "lm_anh": g.get("anh_dai_dien", ""), "lm_so": cam + bs, **({"lm_id": str(g["id"])} if g.get("id") else {})}
+        dm[str(so)] = {"ten": g.get("ten") or f"Điểm {g['stt']}", "domain": "" if mien in co_mien else mien, "u": "", "p": "", "so": cam, "bs": bs, "map": "", "lm_stt": str(g["stt"]), "so_lm": str(g["stt"]),
+                       "lm_tay": str(g["stt"]), "lm_chac": True, "lm_ten": g.get("ten", ""), "lm_anh": g.get("anh_dai_dien", ""), "lm_so": cam, **({"lm_id": str(g["id"])} if g.get("id") else {})}
         da["toa_do"][str(so)] = vt(g)
         da["toa_do_goc"][str(so)] = vt(g)
         bc["them"].append(dm[str(so)]["ten"])
@@ -269,7 +297,7 @@ def dong_bo_an_toan(da, ds):
 
 def ke_dong_bo(bc):
     """Báo cáo đồng bộ thành từng dòng cho người đọc."""
-    return ([f"Đổi tên: {x}" for x in bc["doi_ten"]] + [f"Đổi vị trí: {x}" for x in bc["doi_vi_tri"]] + [f"Thêm điểm mới: {x}" for x in bc["them"]]
+    return (([f"Sửa số cam {len(bc['giam_cam'])} điểm: trước đây cộng cam biển số hai lần"] if bc.get("giam_cam") else []) + [f"Đổi tên: {x}" for x in bc["doi_ten"]] + [f"Đổi vị trí: {x}" for x in bc["doi_vi_tri"]] + [f"Thêm điểm mới: {x}" for x in bc["them"]]
             + [f"{x}: không còn trên LiteMark, CamLink vẫn giữ điểm này" for x in bc["khong_thay"]] + [f"Tên miền cần xem: {x}" for x in bc["nghi"]])
 
 
@@ -297,7 +325,7 @@ def _so_ghim_hien(da, so_cu, ghim):
     return None
 
 
-def dong_bo_ghim(ma, da, log=print):
+def dong_bo_ghim(ma, da, log=print, thay=None):
     """Lấy ghim LiteMark về: ghép theo vị trí, dùng toạ độ ghim làm toạ độ chính; giữ toạ độ Excel ở toa_do_goc để đối chiếu."""
     lk = lien_ket(ma)
     if not lk.get("id"):
@@ -307,7 +335,7 @@ def dong_bo_ghim(ma, da, log=print):
     if not ghim:
         raise RuntimeError("Công trình LiteMark chưa có ghim nào")
     if da.get("nguon") == "litemark":
-        bc = dong_bo_an_toan(da, list(ghim.values()))
+        bc = dong_bo_an_toan(da, list(ghim.values()), thay)
         ghi_chu = ke_dong_bo(bc)
         da["litemark"].update(id=lk["id"], ten=kq.get("ten") or lk.get("ten", ""), luc_dong_bo=time.strftime("%d/%m/%Y %H:%M"), so_ghim=len(ghim), ghi_chu=ghi_chu, bao_cao=bc,
                               bang_ghep=[f"{d.get('ten', '')[:34]} ↔ ghim LM {d.get('lm_stt')}" for d in da["diem"].values()])
@@ -628,8 +656,7 @@ def so_cam_moi(da, stt, log=print):
     if g is None:
         log(f"   ⚠ Không ghép được điểm {stt} với ghim LiteMark nào (mã «{ma or '—'}») → dùng số cam đang lưu")
         return None
-    so = int(g.get("so_camera") or 0) + int(g.get("so_camera_bs") or 0)
-    return so, g
+    return so_cam_ghim(g)[0], g
 
 
 def ghim_moi_cua(da, stt, ds):
@@ -663,10 +690,10 @@ def tao_du_an_tu_lm(id_ct, ten_ct, log=print):
     diem, toa_do = {}, {}
     for g in kq.get("diem", []):
         stt = str(g.get("stt"))
-        so, bs = int(g.get("so_camera") or 0), int(g.get("so_camera_bs") or 0)
+        so, bs = so_cam_ghim(g)
         diem[stt] = {"ten": g.get("ten") or f"Điểm {stt}", "domain": (g.get("tm_domain") or "").lower(), "u": "", "p": "",
-                     "so": so + bs, "bs": bs, "map": "", "lm_stt": stt, "lm_chac": True, "lm_tay": stt, "lm_ten": g.get("ten", ""),
-                     "lm_anh": g.get("anh_dai_dien", ""), "lm_so": so + bs}
+                     "so": so, "bs": bs, "map": "", "lm_stt": stt, "lm_chac": True, "lm_tay": stt, "lm_ten": g.get("ten", ""),
+                     "lm_anh": g.get("anh_dai_dien", ""), "lm_so": so}
         if g.get("lat") and g.get("lng"):
             toa_do[stt] = [float(g["lat"]), float(g["lng"])]
     if not diem:

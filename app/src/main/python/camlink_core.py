@@ -464,6 +464,7 @@ def chot_so_cam(ma, stt, n):
         da = _doc_du_an(ma)
         if str(stt) in da.get("diem", {}):
             da["diem"][str(stt)]["so"] = int(n)
+            da["diem"][str(stt)]["so_tay"] = True
             _ghi_du_an(ma, da)
     except (OSError, ValueError):
         pass
@@ -506,6 +507,8 @@ def lam_moi_so_cam(ma, stt, log=print):
     d = da["diem"][stt]
     cu = int(d.get("so") or 0)
     if so > 0:
+        if L.sua_dem_trung(da, stt, g, _cam_dang_thay(da, ma).get(stt, 0)):
+            so = int(d["so"])
         d["so"] = d["lm_so"] = so
     d["lm_stt"] = d["so_lm"] = str(g.get("stt"))
     _ghi_du_an(ma, da)
@@ -514,6 +517,48 @@ def lam_moi_so_cam(ma, stt, log=print):
 
 
 _SO_LM_LUC = {}      # lần gần nhất hỏi LiteMark số ghim của từng dự án (trong bộ nhớ)
+
+
+def _cam_dang_thay(da, ma):
+    """{điểm: số cam thật sự thấy} — cam app đã cài (đếm theo MAC) hoặc đang trả lời ở lần kiểm gần nhất."""
+    ls, ra = _lich_su_kiem(ma), {}
+    for s in da.get("diem", {}):
+        hs = ((da.get("ho_so") or {}).get(s) or {}).get("cam") or []
+        ra[s] = max(len({c.get("mac") or f"#{c.get('so')}" for c in hs if c.get("ok") is not False}), sum(1 for c in (ls.get(s) or {}).get("cam", []) if c.get("muc") == "xanh"))
+    return ra
+
+
+def _xong_vi_dem_trung(da, ds):
+    """Điểm cài trọn rồi mà chỉ còn tồn "đủ số cam" vì app đếm dư → nay là đã xong."""
+    for s in ds or []:
+        hs = (da.get("ho_so") or {}).get(s) or {}
+        ton = [b for b in hs.get("bao_cao") or [] if not b.get("xong") and not b.get("ghi_chu")]
+        cam = hs.get("cam") or []
+        if ton and all(b.get("ngan") == "Đủ số cam" for b in ton) and len(cam) >= int(da["diem"][s].get("so") or 0) and all(c.get("ok") is not False for c in cam):
+            for b in ton:
+                b["xong"], b["ly_do"] = True, ""
+            hs["viec_con"] = [v for v in hs.get("viec_con") or [] if "thiếu" not in v]
+            da.setdefault("da_xong", {})[s] = hs.get("luc") or time.strftime("%d/%m %H:%M")
+
+
+def _bo_o_cam_du(ma, da, ds):
+    """Bỏ khỏi kết quả kiểm gần nhất các ô cam vượt số cam thật của điểm mà chưa lần nào trả lời."""
+    if not ds:
+        return
+    import camlink_tuxa as T
+
+    def sua(ls):
+        for p in list(ls.get("diem") or []) + list((ls.get("ngoai_luot") or {}).values()):
+            s = str(p.get("stt"))
+            if s not in ds:
+                continue
+            n = int(da["diem"][s].get("so") or 0)
+            p["cam"] = [c for c in p.get("cam") or [] if int(c.get("so") or 0) <= n or c.get("muc") == "xanh"]
+            hong = [c for c in p["cam"] if c.get("muc") != "xanh"]
+            p["so"] = len(p["cam"])
+            p["muc"] = "do" if any(c.get("muc") == "do" for c in hong) else ("vang" if hong else "xanh")
+            p["tong"] = "ĐẠT" if not hong else f"{len(p['cam']) - len(hong)}/{len(p['cam'])} cam đạt"
+    T.sua_lich_su(GOC, ma, sua)
 
 
 def lam_moi_so_ghim(ma, log=print, ep=False):
@@ -535,14 +580,16 @@ def lam_moi_so_ghim(ma, log=print, ep=False):
         _SO_LM_LUC[ma] = _t.time()
         so_cu = {s: str(d.get("so_lm") or "") for s, d in da["diem"].items()}
         try:
-            bc = L.dong_bo_an_toan(da, ds)
+            bc = L.dong_bo_an_toan(da, ds, _cam_dang_thay(da, ma))
         except RuntimeError as e:
             log(f"⚠ {e}")
             return 0
         doi = sum(1 for s, d in da["diem"].items() if str(d.get("so_lm") or "") != so_cu.get(s))
         if doi or bc["doi"]:
             da["so_lm_luc"] = _t.time()
+            _xong_vi_dem_trung(da, bc.get("giam_cam"))
             _ghi_du_an(ma, da)
+            _bo_o_cam_du(ma, da, bc.get("giam_cam"))
             L.doi_hang_doi(ma, da)
             for c in L.ke_dong_bo(bc):
                 log("🔗 " + c)
@@ -1972,8 +2019,11 @@ def lm_dong_bo(ma, log):
     import camlink_litemark as L
     log = _cb(log)
     da = _doc_du_an(ma)
-    da, ghi_chu = L.dong_bo_ghim(ma, da, log)
+    da, ghi_chu = L.dong_bo_ghim(ma, da, log, _cam_dang_thay(da, ma))
+    giam = (da["litemark"].get("bao_cao") or {}).get("giam_cam")
+    _xong_vi_dem_trung(da, giam)
     _ghi_du_an(ma, da)
+    _bo_o_cam_du(ma, da, giam)
     L.doi_hang_doi(ma, da)
     L.gui_bu(ma, log)
     bc = da["litemark"].get("bao_cao") or {}
@@ -2360,6 +2410,7 @@ def ten_sua(viec):
 def sua_so_cam(ma, stt, n):
     da = _doc_du_an(ma)
     da["diem"][stt]["so_thuc"] = int(n)
+    da["diem"][stt]["so_tay"] = True
     _ghi_du_an(ma, da)
     return f"Điểm {stt}: đã ghi {n} cam thực tế"
 
