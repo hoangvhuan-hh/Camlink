@@ -185,3 +185,5 @@ python3 tools/chay_test.py thu_hoiquy     # một bài
   Sửa: chiếu hình chậm một nhịp, hộp lấy từ chính khung hình đang chiếu (DongBo), vận tốc tính theo giờ phim. Hai thứ phải khớp nhau trên màn hình thì gắn chung một mốc, đừng để mỗi thứ chạy theo một đồng hồ; và bài thử video phải có cảnh khựng rồi dồn.
 - 16/12/2026 — 2.32.1 luật GW 4433 → 443: app đã mở cửa vào modem từ 2.13 (cổng 8098) nhưng thợ vẫn thêm tay luật riêng, và điểm cài tay có luật đó thì app báo "chưa có cửa".
   Việc app làm ngầm phải theo đúng quy ước thợ đang dùng (tên luật, cổng), và thứ thợ đã làm tay thì app phải tự nhận ra mà dùng, không bắt làm lại.
+- 16/12/2026 — 2.32.1 học từ modem anh Huan thêm tay (iGate XSW050): 05/12 tôi ghi XSW050 dùng trang login.js như AX3000 chỉ dựa vào ảnh TEM; ảnh trang thật cho thấy nó là trang `content.asp` khác hẳn. Và bộ dò trang luôn điền Index 0 → thêm luật là ghi đè luật cũ.
+  Nhìn tem chỉ biết tên máy và mật khẩu, không biết giao diện. Mọi lệnh ghi lên bảng có sẵn phải đọc bảng trước, lấy dòng trống; đọc không ra thì dừng chứ không ghi.
