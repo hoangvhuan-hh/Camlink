@@ -36,6 +36,14 @@ x = K._doc_du_an(ma); x["diem"]["4"].update(domain="tt-chogan-xang26.ddns.net");
 tim = lambda q: [r["stt"] for r in json.loads(K.tim_diem(ma, q))]
 kt("T1: gõ số điểm, mã TT, chữ có dấu / không dấu trong tên miền đều ra", tim("4")[0] == "4" and tim("tt04") == ["4"] and tim("chợ gần xăng") == ["4"] and tim("xang26") == ["4"], tim("chợ gần xăng"))
 kt("T2: để trống = đủ mọi điểm, mới cài lên đầu; điểm không còn trên LiteMark không hiện", tim("")[:2] == ["5", "3"] and "1" not in tim("") and len(tim("")) == 4, tim(""))
+# điện thoại ảo 16/12: Giám sát đang mở dự án, Trang chủ đổi tên file dự án theo tên → bấm "Cài điểm này" là app văng
+K._ghi_du_an("ten-cu", {"ten": "Dự án đổi tên", "diem": {"1": {"ten": "TT01", "so": 1}}}); K.ds_du_an()
+try:
+    x = K._doc_du_an("ten-cu"); x["diem"]["1"]["domain"] = "a.invalid"; K._ghi_du_an("ten-cu", x); ok = K.ten_diem("ten-cu", "1")
+    moi = [m for m, d in K._cac_du_an().items() if d["ten"] == "Dự án đổi tên"]
+    kt("D1: mã dự án cũ vẫn đọc / ghi đúng vào file mới, không đẻ ra bản thứ hai", len(moi) == 1 and moi[0] != "ten-cu" and K._doc_du_an(moi[0])["diem"]["1"].get("domain") == "a.invalid", moi)
+except FileNotFoundError as e:
+    kt("D1: mã dự án cũ vẫn đọc / ghi đúng vào file mới", False, e)
 J = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/java/vn/vinalite/camlink/")
 m, g = (open(J + f + ".kt", encoding="utf-8").read() for f in ("MainActivity", "GiamSatActivity"))
 kt("M1: Giám sát mặc định mới cài trước, có nút đổi sang theo số điểm, nhớ lựa chọn", "Mới cài trước" in g and "Theo số điểm" in g and '"gs_sap"' in g and '"cai_luc"' in g)

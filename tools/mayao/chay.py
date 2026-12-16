@@ -36,7 +36,7 @@ K._ghi_du_an("thudung", {"ten": "Thu cho dung", "diem": {"1": {"ten": "Diem xa",
 open(os.path.join(g, "kq4.json"), "w").write(json.dumps({"du_an": "Thu cho dung", "diem": [{"stt": x, "ten": n, "domain": "10.0.2.2", "muc": "xanh", "tong": "ĐẠT", "cam": [{"so": 1, "http": 8080, "rtsp": 8554, "muc": "xanh", "nhan": "Đạt", "live": "rtsp://10.0.2.2:8554/cam"}]} for x, n in (("1", "Diem xa"), ("2", "Diem dang dung"))]}))
 K.luu_cai_dat("admin", "Thu@12345", "admin", "Thu@12345")      # 2.33.1: thẻ Trang chủ — dự án 48 điểm 117 cam, cài xong 17 điểm 41 cam
 SO = [2, 3] * 21 + [2] * 6
-K._ghi_du_an("cam-an-ninh-tan-trieu-2", {"ten": "Cam an ninh tân triều 2", "diem": {str(i + 1): {"ten": f"TT{i + 1:02d}", "domain": f"t{i}.invalid", "so": n} for i, n in enumerate(SO)}, "toa_do": {}, "da_xong": {str(i): "15/12 09:00" for i in range(1, 18)}})
+K._ghi_du_an("cam-an-ninh-tan-trieu-2", {"ten": "Cam an ninh tân triều 2", "diem": {str(i + 1): {"ten": f"TT{i + 1:02d}", "domain": f"t{i}.invalid", "so": n} for i, n in enumerate(SO)}, "toa_do": {}, "da_xong": {str(i): "15/12 09:00" for i in range(1, 18)}, "cai_luc": {"17": time.time()}})
 K.chon_du_an("cam-an-ninh-tan-trieu-2")
 KHOA = "khoa-bi-mat-32-ky-tu-cho-bai-thu"      # server canh cam thật chạy trên máy CI (mayao.yml), điện thoại ảo thấy nó ở 10.0.2.2
 MS = S.ma_noi("127.0.0.1", 8443, KHOA)
@@ -159,6 +159,7 @@ sh("uiautomator dump /data/local/tmp/u.xml"); u = sh("cat /data/local/tmp/u.xml"
 o = _r.search(r'text="(?:Cài điểm này|CÀI ĐIỂM NÀY)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', u)
 if o: x1, y1, x2, y2 = map(int, o.groups()); cham((x1 + x2) // 2, (y1 + y2) // 2); time.sleep(25); chup("9_bam_cai")
 print("chưa cài:", hoi, bool(o))
+if sh(f"cat {F}/loi_cuoi.txt").strip().startswith("CamLink"): sys.exit("✖ TRƯỢT: app văng giữa chừng\n" + sh(f"cat {F}/loi_cuoi.txt"))
 if not hoi or not o: sys.exit("✖ TRƯỢT: đứng ở điểm chưa cài mà không có nút Cài điểm này")
 def bam_chu(mau):
     sh("uiautomator dump /data/local/tmp/u.xml"); o = _r.search(r'text="[^"]*' + mau + r'[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', sh("cat /data/local/tmp/u.xml"), _r.I)

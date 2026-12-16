@@ -97,7 +97,21 @@ class _DuAn(dict):
     luc_doc = None
 
 
+def _ma_that(ma):
+    """Trang chủ gộp / đổi tên file dự án theo tên dự án (ds_du_an) trong khi màn khác còn giữ mã cũ → mã cũ dẫn tới file mới."""
+    d = _thu_muc_du_an()
+    if os.path.exists(os.path.join(d, ma + ".json")) or not os.path.exists(os.path.join(d, ma + ".json.cu")):
+        return ma
+    try:
+        with open(os.path.join(d, ma + ".json.cu"), encoding="utf-8") as f:
+            moi = _ma(_ten_tu_file(json.load(f).get("ten", "") + ".xlsx"))
+        return moi if os.path.exists(os.path.join(d, moi + ".json")) else ma
+    except (OSError, ValueError):
+        return ma
+
+
 def _doc_du_an(ma):
+    ma = _ma_that(ma)
     with _KHOA_DA, open(os.path.join(_thu_muc_du_an(), ma + ".json"), encoding="utf-8") as f:
         tho = f.read()
     da = _DuAn(json.loads(tho))
@@ -207,6 +221,7 @@ def _so_cam_theo_ho_so(da):
 
 def _ghi_du_an(ma, da):
     """Chỗ ghi file dự án DUY NHẤT: khoá · trộn với phần người khác vừa ghi · không để mất tên miền · sao lưu · ghi tạm rồi thay nguyên khối."""
+    ma = _ma_that(ma)
     f = os.path.join(_thu_muc_du_an(), ma + ".json")
     with _KHOA_DA:
         tho = None

@@ -204,3 +204,5 @@ python3 tools/chay_test.py thu_hoiquy     # một bài
 - 16/12/2026 — 2.33.3 mở app là tự dò DDNS, "Chỗ tôi đứng" tự lấy hình / cho cài luôn: app có đủ tên miền + cách gõ cổng từ 2.17.7 nhưng chỉ dùng trong hộp chọn điểm quét, còn Trang chủ và Giám sát hiện số của hôm qua và bắt người dùng tự đi quét; đứng đúng điểm thì chỉ báo một dòng "chưa được quét".
   Việc app tự làm được (dò, lấy hình) thì làm lúc mở màn, đừng in câu chỉ đường cho người dùng đi bấm; dò nhẹ trước (chạm cổng), chỉ vào cam ở chỗ mới lên.
 - 16/12/2026 — 2.33.3 cài xong thoát ra không tìm lại được hình: lưới 100 cam xếp theo số điểm, không có "vừa cài", không có ô tìm. Danh sách dài hơn một màn hình phải có ba thứ: cái vừa làm nằm trên đầu, ô tìm gõ vài chữ, và cách sắp xếp người dùng tự chọn được nhớ lại.
+- 16/12/2026 — 2.33.3 bấm "Cài điểm này" từ Giám sát thì app văng: Trang chủ đổi tên file dự án theo tên dự án trong khi màn kia còn giữ mã cũ; bài thử nhánh chỉ kiểm "có nút" nên báo đạt, mở ảnh sau khi bấm mới thấy màn hình chính của điện thoại.
+  Bài thử bấm nút phải kiểm thứ hiện ra SAU khi bấm và kiểm app có văng không; đổi mã / tên một thứ thì mã cũ phải còn dẫn tới nó.
