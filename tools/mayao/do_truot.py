@@ -12,7 +12,9 @@ ket = []; anh = []
 for i, f in enumerate(k):
     v = f[tren:duoi].astype(int)
     hong = (v[..., 0] > 170) & (v[..., 2] > 170) & (v[..., 1] < 110); ch = hong.sum(0)
-    xam = (abs(v[..., 0] - 196) < 26) & (abs(v[..., 1] - 204) < 26) & (abs(v[..., 2] - 211) < 26)
+    # nét xám của khung có thể nằm lệch nửa điểm ảnh nên nhạt đi: so với cột cách 3 điểm ở PHÍA NGOÀI, sáng hơn nền và gần như không màu
+    sang = v.sum(2) / 3; nhat = v.max(2) - v.min(2) < 34; ng = np.minimum(np.roll(sang, 3, 1), np.roll(sang, -3, 1))
+    xam = nhat & (sang > 105) & (sang - ng > 30)
     # cạnh đứng của khung: cột có đoạn xám LIỀN dài nhất
     dai = np.zeros(W, int); chay = np.zeros(W, int)
     for r in xam: chay = (chay + 1) * r; dai = np.maximum(dai, chay)

@@ -62,8 +62,11 @@ class LopVeAI(ctx: Context, private val oHinh: () -> RectF?) : View(ctx) {
     }
 
     private var soVe = 0; private var moc = 0L
+    /** Số khung hình thật sự chiếu ra mỗi giây (5 giây gần nhất); 0 = chưa đo. */
+    var hinhGiay = 0; private set
     private fun ghiNhip(nay: Long) {      // 5 giây một dòng nhật ký để đo: bao nhiêu khung hình/giây, hình chậm thêm bao nhiêu, chụp một khung tốn bao lâu
         soVe++; if (nay - moc < 5000) return
+        hinhGiay = if (moc > 0 && nay - moc < 8000) Math.round(soVe * 1000f / (nay - moc)) else 0
         if (moc > 0) android.util.Log.i("CamAI", "DONGBO ${"%.1f".format(soVe * 1000.0 / (nay - moc))} hinh/giay, cham them ${db.chamThem()}ms, chup ${ton.toInt()}ms, giu ${anh.size} hinh")
         moc = nay; soVe = 0
     }

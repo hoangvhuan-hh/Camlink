@@ -272,7 +272,7 @@ class GiamSatActivity : Activity() {
                         if (t - a.chuLuc >= 500) {
                             a.chuLuc = t
                             val giay = (t - a.nhip.peekFirst()!!) / 1000.0
-                            val toc = if (a.nhip.size >= 3 && giay > 0) " · quét ${String.format(java.util.Locale.GERMANY, "%.1f", (a.nhip.size - 1) / giay)} lần/giây" else ""
+                            val toc = if (a.nhip.size >= 3 && giay > 0) " · quét ${String.format(java.util.Locale.GERMANY, "%.1f", (a.nhip.size - 1) / giay)} lần/giây" + (if (a.lop.hinhGiay > 0) " · hình ${a.lop.hinhGiay}/giây" else "") else ""
                             aiTT["${a.stt}:${a.so}"]?.text = k.optString("cau") + toc + (if (a.cham >= 5) " · máy yếu nên quét gọn, dễ sót xe nhỏ" else "")
                         }
                     }
