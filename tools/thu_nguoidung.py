@@ -307,7 +307,8 @@ kt("N27d: app cắt đúng ô quét của vùng canh trước khi đưa vào mod
 
 kt("N27e: máy yếu (quét một lần lâu hơn 150 mili giây) thì nghỉ giữa hai lần quét, không để AI chiếm hết máy làm giật video", "fun nghi(" in _gs and "nghi(cho, System.currentTimeMillis() - chup)" in _gs)
 
-kt("N27g: trên hình đang chiếu không có xe thì không vẽ khung xám (phim 15/12: xe đã đi mà khung còn đứng đó); đo mất dấu ở thu_ai_dinh D3", 'theoHinh == null && muc == "xam") continue' in _lv)
+kt("N27g: trên hình đang chiếu không có xe thì không vẽ khung xám (phim 15/12: xe đã đi mà khung còn đứng đó); đo mất dấu ở thu_ai_dinh D3", 'theoHinh == null && (muc == "xam" ||' in _lv)
+kt("N27g2: mắt giả của bài thử không lọt vào bản phát hành", "nhanManhThat" not in open(os.path.join(_kdir, "NhanDang.kt"), encoding="utf-8").read() and "mat_gia" not in open(os.path.join(_kdir, "../../../../../../../.github/workflows/build.yml"), encoding="utf-8").read())
 kt("N27f: nhiều đối tượng sát nhau thì nhãn không đè lên nhau (dời lên, hết chỗ thì bỏ nhãn, giữ khung)", "RectF.intersects" in _lv and "daCoNhan" in _lv)
 
 kt("N28 (LỖI rớt giả — đo 15/12: video chạy mà bộ đếm giờ của trình phát đứng ở 0 → app tự ngắt ở giây 15): chỉ coi là đứng hình khi SỐ KHUNG ĐÃ CHIẾU cũng không tăng",

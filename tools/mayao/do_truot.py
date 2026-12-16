@@ -24,8 +24,13 @@ if anh:
     o = Image.new("RGB", (anh[0].width * 3, anh[0].height * 2))
     for i, a in enumerate(anh): o.paste(a, ((i % 3) * a.width, (i // 3) * a.height))
     o.save(f"{kq}/7_xe_chay_6_khung{'_khung' if ten == 'khung' else ''}.png")
-if not co: print("ĐO TRƯỢT: không thấy khung trong phim"); sys.exit()
+thay = [r for r in ket if r[1] is not None and W * .25 < r[1] < W * .75]
+if not co: sys.exit(f"ĐO TRƯỢT ({ten}): không thấy khung trong phim")
 rong = np.median([r[3] for r in co]); lech = [(r[2] - r[1]) / rong for r in co]
 doi = [abs(b[2] - a[2]) / rong for a, b in zip(co, co[1:]) if b[0] - a[0] < .04]; xe = [abs(b[1] - a[1]) / rong for a, b in zip(co, co[1:]) if b[0] - a[0] < .04]
 s = f"ĐO TRƯỢT ({ten}): {np.mean(np.abs(lech) <= .25):.0%} số khung phim có khung nằm trên xe (lệch ≤ 25%) · {len(co)} khung phim · lệch khung–xe trung vị {np.median(np.abs(np.array(lech) - np.median(lech))):.0%}, lệch cố định {np.median(lech):+.0%} bề rộng xe · bước khung lớn nhất {max(doi):.0%} (chính video nhảy {max(xe):.0%}) · khung đứng yên {np.mean(np.array(doi) < .002):.0%} số khung phim (video đứng yên {np.mean(np.array(xe) < .002):.0%})"
 print(s); open(f"{kq}/do_truot_{ten}.txt", "w").write(s)
+
+hinh = sum(1 for a, b in zip(thay, thay[1:]) if abs(b[1] - a[1]) > 1) / (len(thay) / 30 or 1)
+print(f"   xe ở giữa hình {len(thay)} khung phim, có khung bám {len(co)} ({len(co) / len(thay):.0%}) · hình đổi ~{hinh:.0f} lần/giây")
+sys.exit(0 if len(co) >= 40 and len(co) >= .9 * len(thay) and np.mean(np.abs(lech) <= .25) >= .9 else 1)

@@ -28,7 +28,12 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p kq
-          gradle :app:assembleDebug -Pmayao=1 --no-daemon 2>&1 | tee kq/build.log
+          gradle :app:assembleDebug -Pmayao=1 2>&1 | tee kq/build.log
+          cp app/build/outputs/apk/debug/app-debug.apk /tmp/that.apk
+          python3 tools/mayao/mat_gia.py      # bản thử thứ hai: mắt giả chạy nhanh như máy thật, để đo khung có dính vào xe không
+          gradle :app:assembleDebug -Pmayao=1 2>&1 | tail -n 5
+          cp app/build/outputs/apk/debug/app-debug.apk /tmp/gia.apk; cp /tmp/that.apk app/build/outputs/apk/debug/app-debug.apk
+          gradle --stop; git checkout app/src/main/java/vn/vinalite/camlink/NhanDang.kt
       - name: Cam gia (RTSP + web)
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg

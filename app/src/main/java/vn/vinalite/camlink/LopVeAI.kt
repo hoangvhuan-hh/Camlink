@@ -164,7 +164,8 @@ class LopVeAI(ctx: Context, private val oHinh: () -> RectF?) : View(ctx) {
                 if (!t.optBoolean("hien", true)) continue
                 val hj = t.getJSONArray("hop")
                 val theoHinh = hopLuc?.invoke(t.optInt("id"))
-                if (hopLuc != null && theoHinh == null && muc == "xam") continue      // trên hình đang chiếu không có nó; đang đếm giây (vàng/đỏ) mà model hụt thì giữ chỗ cũ
+                // trên hình đang chiếu không có nó thì không vẽ; riêng thứ đang ĐỖ mà đếm giây / đã báo (vàng, đỏ) thì giữ chỗ khi model hụt. Xe chạy mất rồi mà giữ là thành khung ma (phim 16/12)
+                if (hopLuc != null && theoHinh == null && (muc == "xam" || t.optJSONArray("v")?.let { q -> (0 until q.length()).any { j -> q.getDouble(j) != 0.0 } } == true)) continue
                 val h = theoHinh ?: FloatArray(4) { q -> hj.getDouble(q).toFloat() }
                 val mt = mau(muc)
                 net.color = mt; net.strokeWidth = (if (muc == "xam") 1.2f else 2.5f) * dp

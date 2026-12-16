@@ -29,6 +29,9 @@ open(os.path.join(g, "kq.json"), "w").write(json.dumps({"diem": [{"stt": "1", "t
     "cam": [{"so": 1, "http": 8080, "rtsp": 8554, "muc": "xanh", "nhan": "Đạt", "live": "rtsp://10.0.2.2:8554/cam"}]}]}))
 K._ghi_du_an("thuchay", {"ten": "Thu xe chay", "diem": {"1": {"ten": "Xe chay", "domain": "10.0.2.2", "so": 1}}})
 K.ai_luu("thuchay", "1", 1, V.tao("duong", [{"loai": "nguoc_chieu"}, {"loai": "dung_lau"}], [{"vung": [[0, .2], [1, .2], [1, 1], [0, 1]], "huong": [[.8, .6], [.2, .6]]}]))      # xe chạy sang phải, làn chỉ sang trái
+K._ghi_du_an("thudinh", {"ten": "Thu dinh", "diem": {"1": {"ten": "Xe dinh", "domain": "10.0.2.2", "so": 1}}})
+K.ai_luu("thudinh", "1", 1, V.tao("duong", [{"loai": "dung_lau"}], [{"vung": [[0, .2], [1, .2], [1, 1], [0, 1]], "huong": [[.2, .95], [.8, .95]]}]))
+open(os.path.join(g, "kq3.json"), "w").write(json.dumps({"diem": [{"stt": "1", "ten": "Xe dinh", "domain": "10.0.2.2", "muc": "xanh", "tong": "ĐẠT", "cam": [{"so": 1, "http": 8080, "rtsp": 8554, "muc": "xanh", "nhan": "Đạt", "live": "rtsp://10.0.2.2:8554/cam2"}]}]}))
 KHOA = "khoa-bi-mat-32-ky-tu-cho-bai-thu"      # server canh cam thật chạy trên máy CI (mayao.yml), điện thoại ảo thấy nó ở 10.0.2.2
 MS = S.ma_noi("127.0.0.1", 8443, KHOA)
 print("server:", S.goi(MS, "POST", "/cam", {"cho_phep": True, "cam": [{"ma": "thuchay|1|1", "ten": "Cam 1", "diem": "Xe chay", "rtsp": "rtsp://127.0.0.1:8554/cam2", "luat": K.ai_doc("thuchay", "1", 1)}]}))
@@ -95,12 +98,6 @@ cham(W // 2, int(H * .3)); doi(dang_to, "cam có luồng phụ → phóng to"); 
 cham(*NUT_HD); time.sleep(12); chup("6c_phong_to_hd"); khop("6c_phong_to_hd", 0, 1); cham(*NUT_HD); time.sleep(8); sh("input keyevent 4"); time.sleep(8)
 sh("screenrecord --time-limit 14 --bit-rate 12000000 /data/local/tmp/q.mp4"); adb("pull", "/data/local/tmp/q.mp4", f"{KQ}/xe_chay.mp4"); chup("6_xe_chay")
 open(f"{KQ}/model_chay.txt", "w").write("\n".join(sh("logcat -d -s CamAI:I").splitlines()))
-subprocess.run([sys.executable, os.path.join(GOC, "tools/mayao/do_truot.py"), f"{KQ}/xe_chay.mp4", KQ])
-# 2.32.0 — cùng cảnh đó nhưng đường truyền KHỰNG (mỗi 2,5 giây nghẽn 0,7 giây rồi dồn tới) như cam thật qua 4G: khung vẫn phải nằm trên xe
-nghen = subprocess.Popen("for i in $(seq 1 12); do sleep 1.8; pkill -STOP -f '[r]tsp://127.0.0.1:8554/cam2'; sleep .7; pkill -CONT -f '[r]tsp://127.0.0.1:8554/cam2'; done", shell=True)
-time.sleep(6); sh("screenrecord --time-limit 14 --bit-rate 12000000 /data/local/tmp/q2.mp4"); adb("pull", "/data/local/tmp/q2.mp4", f"{KQ}/xe_khung.mp4"); nghen.wait()
-subprocess.run([sys.executable, os.path.join(GOC, "tools/mayao/do_truot.py"), f"{KQ}/xe_khung.mp4", KQ, "khung"])
-print("\n".join([l[-110:] for l in sh("logcat -d -s CamAI:I").splitlines() if "DONGBO" in l][-6:]))
 if "DONGBO" not in nhat_ky(): sys.exit("✖ TRƯỢT: hình không đi qua lớp đồng bộ")
 subprocess.run("sudo systemctl start camlink-cam", shell=True); time.sleep(60)      # tự canh tiếp cam cũ, không cần app bật lại
 # cam mất hình THẬT: tạm dừng máy phát luồng (kết nối còn, hình không tới) → app phải báo rớt
@@ -121,6 +118,18 @@ sh(f"am start -n {PK}/.CamAiDuAnActivity --es file {F}/kq.json --es ma {ma}"); t
 sh(f"mv {F}/ai_server.json {F}/x.json; am force-stop {PK}; am start -n {PK}/.ServerAiActivity"); time.sleep(15); chup("7_server_chua_noi")
 open(f"{KQ}/model.txt", "w").write("\n".join(sh("logcat -d -s CamAI:I").splitlines()))
 log = sh(f"cat {F}/canhbao_ai/{ma}.json"); open(f"{KQ}/canhbao.json", "w").write(log)
+# ---- 2.32.0: khung có DÍNH vào xe không — bản thử mắt giả 0,1 giây/lần (mat_gia.py); video đều, rồi video NGHẼN (mỗi 2,5 giây nghẽn 0,7 giây rồi dồn tới) như cam thật qua 4G
+def do_dinh():
+    subprocess.run("sudo systemctl stop camlink-cam", shell=True); sh(f"am force-stop {PK}"); print(adb("install", "-r", "-g", "/tmp/gia.apk").decode()); sh("logcat -c")
+    sh(f"am start -n {PK}/.GiamSatActivity --es file {F}/kq3.json --es ma thudinh"); time.sleep(20); cham(W // 2, int(H * .3)); time.sleep(8); sh("input keyevent 4"); time.sleep(12)
+    tot = True
+    for ten in ("deu", "khung"):
+        ng = subprocess.Popen("for i in $(seq 1 9); do sleep 1.8; pkill -STOP -f '[r]tsp://127.0.0.1:8554/cam2 *$'; sleep .7; pkill -CONT -f '[r]tsp://127.0.0.1:8554/cam2 *$'; done", shell=True) if ten == "khung" else None
+        time.sleep(4); sh(f"screenrecord --time-limit 14 --bit-rate 12000000 /data/local/tmp/q_{ten}.mp4"); adb("pull", f"/data/local/tmp/q_{ten}.mp4", f"{KQ}/dinh_{ten}.mp4")
+        if ng: ng.wait()
+        tot &= subprocess.run([sys.executable, os.path.join(GOC, "tools/mayao/do_truot.py"), f"{KQ}/dinh_{ten}.mp4", KQ, ten]).returncode == 0
+    nk = sh("logcat -d -s CamAI:I"); open(f"{KQ}/nhat_ky_dinh.txt", "w").write(nk); print("\n".join(l[-100:] for l in nk.splitlines() if "DONGBO" in l or "CANH" in l))
+    return tot
 open(f"{KQ}/logcat.txt", "w").write(sh("logcat -d -v time *:W")[-200000:]); open(f"{KQ}/loi_cuoi.txt", "w").write(sh(f"cat {F}/loi_cuoi.txt"))
 ds = json.loads(log) if log.strip().startswith("[") else []
 loai = [x["loai"] for x in ds]; print("cảnh báo:", [(x["loai"], bool(x["anh"])) for x in ds])
@@ -128,4 +137,5 @@ srv = json.loads(sh(f"cat {F}/canhbao_ai/thuchay.json") or "[]"); print("cảnh 
 if loai.count("dung_lau") != 1 or not 1 <= loai.count("di_bo") <= 8 or set(loai) != {"dung_lau", "di_bo"} or not all(x["anh"] for x in ds): sys.exit("✖ TRƯỢT: xe buýt đỗ phải báo đúng 1 lần, người dưới lòng đường phải báo, không báo việc khác, có ảnh")
 if "QUET lan luot" not in open(f"{KQ}/model.txt").read() + open(f"{KQ}/model_chay.txt").read(): sys.exit("✖ TRƯỢT: app chưa lần nào đo xong quét lần lượt / song song")
 if not any(x["loai"] == "nguoc_chieu" and x["anh"] for x in srv): sys.exit("✖ TRƯỢT: server bắt xe ngược chiều → app phải kéo về được kèm ảnh")
+if not do_dinh(): sys.exit("✖ TRƯỢT: khung không dính vào xe")
 print("KẾT QUẢ: đạt — Cam AI đi trọn đường trên điện thoại ảo")
