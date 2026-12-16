@@ -195,3 +195,5 @@ python3 tools/chay_test.py thu_hoiquy     # một bài
   Cấp phát thứ gì thì ghi sổ theo mã bền của người nhận (MAC) TRƯỚC khi ra lệnh; việc phải chờ thì ra lệnh hết rồi chờ chung một lần (ý anh Huan); cam giả phải có độ trễ khởi động dài hơn giờ chờ của app, và đo "bấm mấy lần mới xong" chứ không chỉ "một lượt có chạy".
 - 16/12/2026 — 2.33.1 Trang chủ "67/117 cam đang lên": cộng 3 dự án lại, và mẫu số chỉ là cam của những điểm có trong lần kiểm gần nhất chứ không phải tổng cam dự án.
   Con số to nhất trên màn hình phải trả lời đúng câu người dùng đang hỏi (dự án này xong bao nhiêu %), mẫu số lấy từ kế hoạch (LiteMark / file) chứ không từ phần đã đo; hai dự án khác nhau không cộng chung.
+- 16/12/2026 — 2.33.0 không ra được bản: tôi sửa "bao nhiêu cam bấy nhiêu luật HTTPS" rồi chỉ chạy 2 bài liên quan mà đẩy thẳng `main`, ba bài khác đếm luật modem bị đỏ → mất một lượt dựng 20 phút trong lúc anh Huan đang chờ ngoài điểm.
+  Sửa thứ ghi lên modem / cam thì chạy đủ các bài đi trọn chuỗi cài (buoc, caitron, nhieucam, motluot, suamodem) trên nhánh trước khi vào `main`, dù chỉ sửa hai dòng.

@@ -229,7 +229,7 @@ C.chay("44", "admin", HE_THONG, "admin", "ThoVnpt#44")
 d, k = dung(), C.KQ_CUOI
 kt("B2: không còn dừng, cam 'đã đúng sẵn — giữ nguyên', DDNS không ghi lại", not d and k["cam"][0]["ok"] and DDNS_GHI == ["tt-thu-2.ddns.net"]
    and any("đã đúng sẵn (IP" in l for l in nk))
-kt("B2: modem có đủ 2 luật mở port của cam", sorted((int(x.split("|")[1]), x.split("|")[6]) for x in Modem.nat if "|8098|" not in x) == [(554, "127.0.8.200"), (8080, "127.0.8.200")])
+kt("B2: modem có đủ 2 luật mở port của cam + luật HTTPS 443", sorted((int(x.split("|")[1]), x.split("|")[6]) for x in Modem.nat if "|8098|" not in x) == [(443, "127.0.8.200"), (554, "127.0.8.200"), (8080, "127.0.8.200")])
 
 kt("B8: điểm KHÔNG được tính 'đã cài xong' khi lượt dừng ở modem (trước đây chữ 'thử No-IP: ĐẠT' làm app tưởng đã cài)",
    not CORE.da_cai_xong({"cam": [{"ok": True}]}, {"buoc": "modem"}) and CORE.da_cai_xong(C.KQ_CUOI, C.DUNG))
@@ -301,7 +301,7 @@ Modem.pw = "admin"
 C.chay("44", "admin", HE_THONG, "admin", HE_THONG)
 k = C.KQ_CUOI
 kt("B9: modem còn mật khẩu trên tem (admin/admin) → vào được, không dừng, mở đủ 2 luật cam",
-   not dung() and k["cam"][0]["ok"] and sorted(int(x.split("|")[1]) for x in Modem.nat if "|8098|" not in x) == [554, 8080])
+   not dung() and k["cam"][0]["ok"] and sorted(int(x.split("|")[1]) for x in Modem.nat if "|8098|" not in x) == [443, 554, 8080])
 kt("B9: chỉ thử đúng 2 khoá (đã lưu → trên tem), modem không khoá; nhật ký GIỮ tên AX3000 và thêm iGate ('VNPT AX3000 / iGate'), ghi rõ vào bằng mật khẩu trên tem",
    Modem.lan <= 3 and not Modem.khoa and any("VNPT AX3000 / iGate" in l and "tem" in l and "✔" in l for l in nk))
 

@@ -215,7 +215,7 @@ C.chay("44", "admin", HE_THONG, "admin", HE_THONG); time.sleep(1)
 nat_ptz = [x for x in Modem.nat if "127.0.8.203" in x]
 kt(f"N14: PTZ từ chối 8083 → tự sang cổng trống, cài đủ 4 cam — {ip_cam()} · NAT cam4: {[x.split('|')[1] for x in nat_ptz]}",
    not dung() and ptz.ip == "127.0.8.203" and ptz.http not in (8080, 8081, 8082, 8083) and song()
-   and sorted(int(x.split("|")[1]) for x in nat_ptz) == sorted([ptz.http, ptz.rtsp]) and nk_co("8083"))
+   and sorted(int(x.split("|")[1]) for x in nat_ptz) == sorted([ptz.http, ptz.rtsp, 4434]) and nk_co("8083"))
 
 # N15: điểm 38 hiện tại — 3 cam đúng sẵn + PTZ thợ đã đặt tay .203 / 8088 → cài lại: PTZ GIỮ 8088, không đặt về 8083
 for c in CAM: c.tat()

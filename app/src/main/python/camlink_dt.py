@@ -1578,7 +1578,8 @@ def https_cam(ket_qua, user, pw, log=None, khoa=None):
                     log(f"   · Cam {i + 1} không đổi được cổng HTTPS ({str(e)[:60]}) → giữ {dang}")
                 if not (cho_len(ip, k["http"], 90) and cho_len(ip, k["rtsp"], 60)):
                     VIEC_CON.append(f"Cam {i + 1} ({ip}): sau khi đổi cổng HTTPS chưa thấy lên lại {k['http']}/{k['rtsp']} → bấm Kiểm lại")
-            log(f"   ✔ Cam {i + 1} HTTPS: {can} → {ip}:{dang}")
+            if mo(ip, dang, 2):      # chỉ ghi ✔ khi trang HTTPS trả lời thật
+                log(f"   ✔ Cam {i + 1} HTTPS: {can} → {ip}:{dang}")
             k["https"] = can
             ra.append((f"Cam{i + 1}", can, ip, dang))
         except Exception as e:
