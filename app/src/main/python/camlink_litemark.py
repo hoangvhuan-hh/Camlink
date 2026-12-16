@@ -248,8 +248,13 @@ def dong_bo_an_toan(da, ds, thay=None):
         raise RuntimeError(f"Danh sách ghim LiteMark chỉ khớp {len(ghep)}/{len(dm)} điểm → có vẻ nhầm công trình, giữ nguyên dữ liệu trên máy")
     bc = {"giam_cam": [], "khop": len(ghep), "doi_ten": [], "doi_vi_tri": [], "them": [], "khong_thay": [], "nghi": [], "doi": False}
     truoc = json.dumps([da.get("toa_do"), dm], sort_keys=True, ensure_ascii=False)
+    for s, d in dm.items():      # 2.33.3: điểm không còn trên LiteMark → giữ dữ liệu nhưng không tính vào tiến độ
+        if s not in ghep and (d.get("lm_stt") or d.get("lm_mat")):
+            d["lm_mat"] = True
     for s, i in ghep.items():
         g, d = ds[i], dm[s]
+        d.pop("lm_mat", None)
+        d["lm_hien"] = so_cam_ghim(g)[0]      # số cam hồ sơ LiteMark hiện tại, kể cả 0 (chưa ghi)
         ten = str(g.get("ten") or "").strip()
         if ten and ten != d.get("ten"):
             bc["doi_ten"].append(f"{d.get('ten', '')} → {ten}")
@@ -280,7 +285,7 @@ def dong_bo_an_toan(da, ds, thay=None):
         cam, bs = so_cam_ghim(g)
         mien = str(g.get("tm_domain") or "").lower()
         dm[str(so)] = {"ten": g.get("ten") or f"Điểm {g['stt']}", "domain": "" if mien in co_mien else mien, "u": "", "p": "", "so": cam, "bs": bs, "map": "", "lm_stt": str(g["stt"]), "so_lm": str(g["stt"]),
-                       "lm_tay": str(g["stt"]), "lm_chac": True, "lm_ten": g.get("ten", ""), "lm_anh": g.get("anh_dai_dien", ""), "lm_so": cam, **({"lm_id": str(g["id"])} if g.get("id") else {})}
+                       "lm_tay": str(g["stt"]), "lm_chac": True, "lm_ten": g.get("ten", ""), "lm_anh": g.get("anh_dai_dien", ""), "lm_so": cam, "lm_hien": cam, **({"lm_id": str(g["id"])} if g.get("id") else {})}
         da["toa_do"][str(so)] = vt(g)
         da["toa_do_goc"][str(so)] = vt(g)
         bc["them"].append(dm[str(so)]["ten"])

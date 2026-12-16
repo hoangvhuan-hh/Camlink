@@ -219,6 +219,7 @@ class MainActivity : Activity() {
         dungDoHoa()
         datGiaoDien(getSharedPreferences("camlink", MODE_PRIVATE).getBoolean("do_hoa", true), luu = false)
         xuLyLink(intent)
+        nhanLenhCai(intent)
     }
 
     private fun datTrangThai(chu: String, mau: String) {
@@ -792,7 +793,19 @@ class MainActivity : Activity() {
         startActivity(Intent(this, TuXaActivity::class.java).putExtra("nhan_ct", ct).putExtra("nhan_ten", u.getQueryParameter("ten") ?: ""))
     }
 
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); xuLyLink(intent) }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); xuLyLink(intent); nhanLenhCai(intent) }
+
+    /** 2.33.3: màn Giám sát bấm "Cài điểm này" ở chỗ đang đứng → vào thẳng bước xác nhận cài của đúng điểm đó. */
+    private fun nhanLenhCai(i: Intent?) {
+        val ma = i?.getStringExtra("cai_ma") ?: return
+        val stt = i.getStringExtra("cai_stt") ?: return
+        i.removeExtra("cai_ma")
+        ui.post {
+            if (isFinishing || ban() || !sanSang()) return@post
+            val m = i.getIntExtra("cai_m", -1)
+            xacNhanCai(ma, stt, m, if (m > 150) "Đang cách điểm $m m. Kiểm tra đúng điểm." else null)
+        }
+    }
 
     /** Điểm (dự án nhận từ LiteMark) chưa có tên miền → chọn tên miền TẠI CỘT trước khi cài. */
     private val soatLuc = HashMap<String, Long>()
@@ -2231,10 +2244,12 @@ class MainActivity : Activity() {
             dhThe.addView(chu("Tới điểm: vào WiFi modem rồi bấm Cài điểm này.", 13f, M_MO), lpDoc(tren = 8))
             return
         }
-        val lon = android.text.SpannableString("$xong/$tong cam đã cài · $pt%")
+        val lon = android.text.SpannableString("$xong/$tong cam đã cài · $pt% ›")
         lon.setSpan(android.text.style.ForegroundColorSpan(Color.parseColor(M_XANH)), 0, xong.toString().length, 0)
         lon.setSpan(android.text.style.RelativeSizeSpan(0.55f), "$xong/$tong".length, lon.length, 0)
-        dhThe.addView(chu(lon, 34f, M_CHU, dam = true))
+        val soTo = chu(lon, 34f, M_CHU, dam = true)
+        soTo.setOnClickListener { chiTietTienDo(ma) }
+        dhThe.addView(soTo)
         val thanh = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
         thanh.max = tong; thanh.progress = xong
         thanh.progressTintList = android.content.res.ColorStateList.valueOf(Color.parseColor(M_XANH))
@@ -2257,6 +2272,27 @@ class MainActivity : Activity() {
         if (j.optInt("chua_ghi_so") > 0) dhThe.addView(chu("${j.optInt("chua_ghi_so")} điểm chưa ghi số cam nên chưa tính vào tổng", 12f, M_MO), lpDoc(tren = 8))
         dhThe.setOnClickListener { moDiemLoi(ma) }
         if (loi > 0) dhChamGS.visibility = android.view.View.VISIBLE
+    }
+
+    /** 2.33.3: a/b gồm những điểm nào, dựa vào đâu. Bấm một điểm để sửa số cam đã cài. */
+    private fun chiTietTienDo(ma: String) {
+        val ds = try { org.json.JSONArray(core.callAttr("chi_tiet_tien_do", ma).toString()) } catch (e: Exception) { nhatKy.ghi("⚠ " + (e.message ?: "")); return }
+        val dong = Array<CharSequence>(ds.length()) {
+            val r = ds.getJSONObject(it); val cai = r.optInt("cai"); val tong = r.optInt("tong"); val cc = r.optString("can_cu")
+            if (r.optBoolean("mat")) "⚪ ${r.optString("ten")}: không còn trên LiteMark, không tính" + (if (cai > 0) " (từng cài $cai cam)" else "")
+            else (if (r.optBoolean("chua_ghi")) "⚠" else if (cai >= tong) "✅" else if (cai > 0) "🟡" else "⬜") + " ${r.optString("so_hien")} · ${r.optString("ten")}: " +
+                (if (r.optBoolean("chua_ghi")) "LiteMark chưa ghi số cam" else "$cai/$tong") + (if (cc.isNotEmpty()) "\n$cc" else "")
+        }
+        AlertDialog.Builder(this).setTitle("Cam đã cài từng điểm (bấm để sửa)")
+            .setItems(dong) { _, i ->
+                val r = ds.getJSONObject(i); val tong = r.optInt("tong")
+                if (r.optBoolean("mat") || tong == 0) { chiTietTienDo(ma); return@setItems }
+                AlertDialog.Builder(this).setTitle("${r.optString("ten")}: đã cài mấy cam?")
+                    .setItems(Array<CharSequence>(tong + 1) { "$it/$tong cam" }) { _, n ->
+                        try { core.callAttr("dat_da_cai", ma, r.optString("stt"), n) } catch (e: Exception) { nhatKy.ghi("⚠ " + (e.message ?: "")) }
+                        lamMoiTrangChu(); chiTietTienDo(ma)
+                    }.setNegativeButton("Đóng", null).show()
+            }.setNegativeButton("Đóng", null).show()
     }
 
     private fun doiDuAnTrangChu(j: org.json.JSONObject) {

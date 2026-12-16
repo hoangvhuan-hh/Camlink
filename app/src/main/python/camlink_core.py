@@ -441,7 +441,7 @@ def dang_dung(ds_ma, lat, lng, toi_da=300):
             continue
         for k, td in (da.get("toa_do") or {}).items():
             d = (da.get("diem") or {}).get(k)
-            if not d or not td:
+            if not d or not td or d.get("lm_mat"):      # điểm không còn trên LiteMark: không kéo về
                 continue
             m = C.khoang_cach((float(lat), float(lng)), td)
             if m <= toi_da and (gan is None or m < gan[0]):
@@ -450,7 +450,26 @@ def dang_dung(ds_ma, lat, lng, toi_da=300):
     if not gan:
         return "{}"
     m, ma, k, da = gan
-    return json.dumps({"ma": ma, "stt": k, "ten": da["diem"][k].get("ten", ""), "so": str(da["diem"][k].get("so_lm") or k), "m": int(m)}, ensure_ascii=False)
+    ke = []      # 2.33.3: điểm sát bên (TT07 – TT08 cách 31 m) để người dùng đổi khi GPS lệch
+    for x, td in (da.get("toa_do") or {}).items():
+        d = da["diem"].get(x)
+        if d and td and x != k and not d.get("lm_mat") and not d.get("chung"):
+            kc = C.khoang_cach((float(lat), float(lng)), td)
+            if kc <= min(m + 60, 150):
+                ke.append({"stt": x, "ten": d.get("ten", ""), "so": str(d.get("so_lm") or x), "m": int(kc)})
+    ke.sort(key=lambda x: x["m"])
+    return json.dumps(dict(_the_diem(ma, da, k), m=int(m), gan=ke[:3]), ensure_ascii=False)
+
+
+def _the_diem(ma, da, k):
+    d = da["diem"][k]
+    r = next((r for r in _tien_do_tung_diem(ma, da, _lich_su_kiem(ma)) if r["stt"] == k), {})
+    return {"ma": ma, "stt": k, "ten": d.get("ten", ""), "so": str(d.get("so_lm") or k), "domain": d.get("domain", ""), "cai": r.get("cai", 0), "tong": r.get("tong", 0)}
+
+
+def the_diem(ma, stt):
+    """Thông tin một điểm cho hộp 'Chỗ tôi đứng' khi người dùng đổi sang điểm sát bên."""
+    return json.dumps(dict(_the_diem(str(ma), _doc_du_an(str(ma)), str(stt)), m=-1, gan=[]), ensure_ascii=False)
 
 
 def da_cai_xong(kq, dung):
@@ -1510,6 +1529,10 @@ def _chay_that(ma, stt, may_ip, gw, log, nguon=""):
                                            "sua_tu_xa": k.get("sua_tu_xa") or {},
                                            "cam": [{"so": c["so"], "ip": c["ip"], "mac": c.get("mac", ""),
                                                     "model": c.get("model", ""), "ok": bool(c.get("ok"))} for c in k.get("cam", [])]}
+        ok = [c["so"] for c in k.get("cam", []) if c.get("ok")]
+        if ok:
+            _ghi_cam_ok(da, stt, ok, f"app cài {time.strftime('%d/%m')}")
+            (da.get("cai_tay") or {}).pop(stt, None)
         # Số cam của điểm theo SỰ THẬT vừa đếm tại chỗ: file/ghim ghi ít hơn (vd "0 cam") thì nâng lên, để Giám sát / Kiểm tra từ xa
         # hiện đủ cam. Không tự GIẢM (cam có thể đang mất điện) — giảm thì người dùng sửa tay.
         x_d = da["diem"][stt]
@@ -1791,6 +1814,7 @@ def bang_chung(ma, stt, log):
         json.dump(kq, fh, ensure_ascii=False)
     n = sum(1 for c in kq["cam"] if c["ngoai"])
     C.log(f"   → Xem được từ ngoài: {n}/{len(kq['cam'])} cam")
+    _nho_cam_len(ma, [{"stt": stt, "cam": [{"so": c["so"], "muc": "xanh"} for c in kq["cam"] if c["ngoai"]]}])
     ho_so_tu_dong(ma)      # cam lên → hồ sơ hệ thống tự cập nhật
     return json.dumps(kq, ensure_ascii=False)
 
@@ -1971,6 +1995,7 @@ def tuxa_kiem(ma, log, nhanh=True, chon=None):
             kq["litemark"]["da_gui"] = L.goi_canh_bao(ma, kq, PHIEN_BAN_LOI, log, da)
         except Exception as e:
             log(f"⚠ LiteMark: {e}")
+    _nho_cam_len(ma, kq.get("diem", []))
     gan_so_hien(ma, kq)
     kq["so_diem_tm"] = sum(1 for d in da.get("diem", {}).values() if d.get("domain") and not (d.get("chung") or {}).get("stt"))   # 2.17.7 tiêu đề Giám sát
     ho_so_tu_dong(ma)      # sau mỗi lượt kiểm tra từ xa: hồ sơ hệ thống tự cập nhật (người dùng không phải bấm tạo)
@@ -2356,12 +2381,34 @@ def tuxa_kiem_diem(ma, stt, log):
     kq = T.kiem_du_an(GOC, _doc_du_an(ma), ma, C.doc_cai_dat(), log, chi_diem=[stt], tu_sua=False)
     p = kq["diem"][0]
     # cập nhật điểm này vào lịch sử để lần kiểm nhanh sau không lấy lại kết quả cũ sai
+    def _thay(ls):
+        if any(str(x.get("stt")) == str(p["stt"]) for x in ls.get("diem", [])):
+            ls["diem"] = [p if str(x.get("stt")) == str(p["stt"]) else x for x in ls["diem"]]
+        else:      # 2.33.3: điểm chưa nằm trong lần quét gần nhất (vừa cài xong) → vẫn giữ kết quả, trước đây bị bỏ
+            ls.setdefault("diem", []).append(p)
+            (ls.get("ngoai_luot") or {}).pop(str(p["stt"]), None)
     try:
-        T.sua_lich_su(GOC, ma, lambda ls: ls.update(diem=[p if x.get("stt") == p["stt"] else x for x in ls.get("diem", [])]))
+        T.sua_lich_su(GOC, ma, _thay)
     except (OSError, ValueError, KeyError):
         pass
+    _nho_cam_len(ma, [p])
     ho_so_tu_dong(ma)
     return json.dumps(p, ensure_ascii=False)
+
+
+def _nho_cam_len(ma, ds):
+    """Cam trả lời khi kiểm từ xa = đã cấu hình → ghi sổ, mai mất điện vẫn tính đã cài."""
+    moi = {str(p.get("stt")): [c.get("so") for c in p.get("cam", []) if c.get("muc") == "xanh" and c.get("so")] for p in ds}
+    try:
+        da = _doc_du_an(ma)
+        cu = json.dumps(da.get("cam_ok"), sort_keys=True)
+        for s, n in moi.items():
+            if n and s in da.get("diem", {}):
+                _ghi_cam_ok(da, s, n, f"thấy lên {time.strftime('%d/%m')}")
+        if json.dumps(da.get("cam_ok"), sort_keys=True) != cu:
+            _ghi_du_an(ma, da)
+    except (OSError, ValueError):
+        pass
 
 
 def tuxa_gan_nhat(ma):
@@ -2497,10 +2544,9 @@ def diem_loi_tat_ca():
                 kq = json.load(fh)
         except (OSError, ValueError):
             continue
-        for p in kq.get("diem") or []:
-            if p.get("muc") != "xanh":
-                out.append({"ma": ma, "du_an": ten, "stt": str(p.get("stt")), "ten": p.get("ten", ""), "muc": p.get("muc", ""),
-                            "tong": p.get("tong", ""), "luc": str(kq.get("luc", ""))})
+        for p in _diem_loi_that(ma, _doc_du_an(ma), _lich_su_kiem(ma), kq.get("diem") or []):
+            out.append({"ma": ma, "du_an": ten, "stt": str(p.get("stt")), "ten": p.get("ten", ""), "muc": p.get("muc", ""),
+                        "tong": p.get("tong", ""), "luc": str(kq.get("luc", ""))})
     out.sort(key=lambda x: 0 if x["muc"] == "do" else 1)
     return json.dumps(out, ensure_ascii=False)
 
@@ -3019,41 +3065,116 @@ def qt_doi_pin(pin_cu, pin_moi):
 
 
 # ------------------------------------------------------------------ 2.4: tổng quan cho màn hình chính đồ hoạ
-def _cam_da_cai(da, k, ls, tong):
-    """Số cam ĐÃ CÀI của một điểm: app cài đạt · hoặc đang lên · hoặc từng thấy (cài tay). Cam đã cài mà đang rớt vẫn là đã cài."""
-    hs = ((da.get("ho_so") or {}).get(k) or {}).get("cam") or []
-    if (da.get("da_xong") or {}).get(k):
-        n = len(hs) or tong
-    else:
-        bc = ((da.get("ho_so") or {}).get(k) or {}).get("bao_cao") or []
-        n = max(sum(1 for c in hs if c.get("ok")), sum(1 for b in bc if b.get("xong") and re.fullmatch(r"Cam \d+", str(b.get("ngan") or ""))))
-    ma_cam = ((da.get("vet") or {}).get(k) or {}).get("mac") or []
-    la_mac = sum(1 for m in ma_cam if re.fullmatch(r"([0-9A-F]{2}[:-]){5}[0-9A-F]{2}", str(m).upper()))      # một cam có thể bị ghi cả serial lẫn MAC → không cộng hai loại
-    return min(tong, max(n, la_mac, len(ma_cam) - la_mac, sum(1 for c in (ls.get(k) or {}).get("cam", []) if c.get("muc") == "xanh")))
+def _o_cam_da_cai(ma, da, k, ls):
+    """{số cam: căn cứ} — những cam của điểm ĐÃ CẤU HÌNH. Cam đã cài mà nay mất điện / mất mạng vẫn là đã cài nên chỉ cộng thêm, không trừ."""
+    ra = {}
+    hs = (da.get("ho_so") or {}).get(k) or {}
+    xong = (da.get("da_xong") or {}).get(k)
+    for c in hs.get("cam") or []:
+        if c.get("ok") or (xong and c.get("ok") is not False):
+            ra.setdefault(int(c.get("so") or 0), f"app cài {str(hs.get('luc') or '')[:5]}".strip())
+    for b in hs.get("bao_cao") or []:
+        m = re.fullmatch(r"Cam (\d+)", str(b.get("ngan") or ""))
+        if m and b.get("xong"):
+            ra.setdefault(int(m.group(1)), f"app cài {str(hs.get('luc') or '')[:5]}".strip())
+    for so, cu in ((da.get("cam_ok") or {}).get(k) or {}).items():
+        ra.setdefault(int(so), cu)
+    p = ls.get(k) or {}
+    for c in p.get("cam", []):
+        if c.get("muc") == "xanh":
+            ra.setdefault(int(c.get("so") or 0), "thấy lên khi kiểm từ xa")
+    try:      # lần xem qua tên miền gần nhất của điểm (sau khi cài / Sơ đồ)
+        with open(_file_so_do(ma, k), encoding="utf-8") as fh:
+            sd = json.load(fh)
+        if str(sd.get("domain") or "").lower() == str(da["diem"][k].get("domain") or "").lower() != "":
+            for c in sd.get("cam") or []:
+                if c.get("ngoai"):
+                    ra.setdefault(int(c.get("so") or 0), "đã xem được qua tên miền")
+    except (OSError, ValueError, KeyError):
+        pass
+    ra.pop(0, None)
+    return ra
+
+
+def _ghi_cam_ok(da, stt, cac_so, can_cu):
+    """Sổ cam đã cấu hình của từng điểm: chỉ thêm. Lượt cài / lần kiểm sau có hỏng cũng không xoá."""
+    so = da.setdefault("cam_ok", {}).setdefault(str(stt), {})
+    for n in cac_so:
+        so.setdefault(str(int(n)), can_cu)
+
+
+def _tien_do_tung_diem(ma, da, ls):
+    """[{stt, so_hien, ten, tong, cai, can_cu, mat, chua_ghi}] — MỘT nguồn cho số a/b ở Trang chủ và danh sách từng điểm."""
+    ra = []
+    lm = da.get("nguon") == "litemark"
+    for k, d in da.get("diem", {}).items():
+        ch = _chung(d)
+        o = _o_cam_da_cai(ma, da, str(ch["stt"]) if ch else k, ls)
+        cua_ghim_khac = {int(n) for n in _cam_chung(da, k)}
+        if ch:      # ghim dùng chung modem: cam của nó mang số riêng trên modem điểm kia
+            if not lm or "lm_hien" not in d:
+                continue      # dự án theo file: đã tính gộp ở điểm đặt modem
+            o = {n: v for n, v in o.items() if n in {int(x) for x in ch.get("cam") or []}}
+        if lm and "lm_hien" in d:
+            tong = int((d.get("so") if d.get("so_tay") else d["lm_hien"]) or 0)      # người dùng chốt tay số cam trong app thì theo người dùng
+            if not ch:
+                o = {n: v for n, v in o.items() if n not in cua_ghim_khac}
+        else:
+            tong = max([int(d.get("so") or 0)] + list(cua_ghim_khac))
+        cai, can_cu = len(o), " · ".join(dict.fromkeys(o.values()))
+        if not cai and not o and (da.get("da_xong") or {}).get(k) and not ((da.get("ho_so") or {}).get(k) or {}).get("cam"):
+            cai, can_cu = tong, "đánh dấu đã cài"
+        vet = ((da.get("vet") or {}).get(k) or {}).get("mac") or []
+        la_mac = sum(1 for m in vet if re.fullmatch(r"([0-9A-F]{2}[:-]){5}[0-9A-F]{2}", str(m).upper()))      # một cam có thể bị ghi cả serial lẫn MAC → không cộng hai loại
+        if not ch and max(la_mac, len(vet) - la_mac) > cai:
+            cai, can_cu = max(la_mac, len(vet) - la_mac), (can_cu + " · " if can_cu else "") + "từng thấy cam trả lời"
+        tay = (da.get("cai_tay") or {}).get(k)
+        if tay is not None:
+            cai, can_cu = int(tay), "sửa tay"
+        mat = bool(lm and d.get("lm_mat"))
+        ra.append({"stt": k, "so_hien": _so_hien(d, k), "ten": d.get("ten", ""), "tong": tong, "cai": cai if mat else min(tong, cai), "thay": cai, "can_cu": can_cu, "mat": mat, "chua_ghi": not tong and not mat})
+    return ra
+
+
+def chi_tiet_tien_do(ma):
+    """Danh sách từng điểm cho người dùng soát số a/b. Điểm chưa đủ lên trước, điểm không còn trên LiteMark xuống cuối."""
+    ds = _tien_do_tung_diem(str(ma), _doc_du_an(str(ma)), _lich_su_kiem(str(ma)))
+    ds.sort(key=lambda r: (r["mat"], int(r["so_hien"]) if str(r["so_hien"]).isdigit() else 9999))
+    return json.dumps(ds, ensure_ascii=False)
+
+
+def dat_da_cai(ma, stt, n):
+    """Người dùng sửa tay số cam đã cài của một điểm (cam thợ cài tay mà app chưa từng thấy)."""
+    da = _doc_du_an(str(ma))
+    da.setdefault("cai_tay", {})[str(stt)] = max(0, int(n))
+    _ghi_du_an(str(ma), da)
+    return True
+
+
+def _diem_loi_that(ma, da, ls, diem):
+    """Điểm lỗi = ĐÃ CÀI mà lần kiểm gần nhất không đạt. Điểm chưa cài thì chưa phải lỗi; điểm không còn trên LiteMark không tính."""
+    if da.get("nguon") != "litemark":
+        return [p for p in diem if p.get("muc") != "xanh"]
+    co = {r["stt"] for r in _tien_do_tung_diem(ma, da, ls) if r["thay"] and not r["mat"]}
+    return [p for p in diem if p.get("muc") != "xanh" and str(p.get("stt")) in co]
 
 
 def tien_do_du_an(ma):
-    """2.33.1 (anh Huan 16/12) — tiến độ của ĐÚNG MỘT dự án: cam đã cài / tổng cam của dự án (theo LiteMark / file, kể cả điểm chưa tới). Chỉ đọc máy, không chạm mạng."""
-    da = _doc_du_an(str(ma))
-    diem, ls = da.get("diem", {}), _lich_su_kiem(str(ma))
-    tong = xong = 0
-    for k in diem:
-        if _chung(diem[k]):      # ghim dùng chung modem: cam của nó đã tính ở điểm đặt modem
-            continue
-        n = max([int(diem[k].get("so") or 0)] + list(_cam_chung(da, k)))
-        tong += n
-        xong += _cam_da_cai(da, k, ls, n)
-    kq = [p for k, p in ls.items() if k in diem]
+    """2.33.1 (anh Huan 16/12) — tiến độ của ĐÚNG MỘT dự án: a = cam đã cấu hình / b = tổng cam theo hồ sơ LiteMark (hoặc file). Chỉ đọc máy, không chạm mạng."""
+    ma = str(ma)
+    da, ls = _doc_du_an(ma), _lich_su_kiem(ma)
+    ds = [r for r in _tien_do_tung_diem(ma, da, ls) if not r["mat"]]
+    tong, xong = sum(r["tong"] for r in ds), sum(r["cai"] for r in ds)
     import camlink_tuxa as T
     try:
-        with open(T._f_lich_su(GOC, str(ma)), encoding="utf-8") as fh:
+        with open(T._f_lich_su(GOC, ma), encoding="utf-8") as fh:
             gan = json.load(fh).get("diem") or []
     except (OSError, ValueError):
         gan = []
-    return json.dumps({"ma": str(ma), "ten": da.get("ten", ""), "tong": tong, "da_cai": xong, "pt": xong * 100 // tong if tong else 0, "diem": len(diem),
-                       "chua_ghi_so": sum(1 for d in diem.values() if not _chung(d) and not int(d.get("so") or 0)),
-                       "dang_len": sum(1 for p in kq for c in p.get("cam", []) if c.get("muc") == "xanh"), "diem_loi": sum(1 for p in gan if p.get("muc") != "xanh"),
-                       "luc": (ls.get("_luc") or {}).get("luc", "")}, ensure_ascii=False)
+    return json.dumps({"ma": ma, "ten": da.get("ten", ""), "tong": tong, "da_cai": xong, "pt": xong * 100 // tong if tong else 0, "diem": len(ds),
+                       "chua_ghi_so": sum(1 for r in ds if r["chua_ghi"]), "diem_mat": sum(1 for d in da.get("diem", {}).values() if d.get("lm_mat")),
+                       "dang_len": sum(1 for k, p in ls.items() if k in da.get("diem", {}) for c in p.get("cam", []) if c.get("muc") == "xanh"),
+                       "diem_loi": len(_diem_loi_that(ma, da, ls, gan)), "luc": (ls.get("_luc") or {}).get("luc", "")}, ensure_ascii=False)
 
 
 def _f_du_an_chinh():

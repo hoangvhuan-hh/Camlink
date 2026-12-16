@@ -92,11 +92,59 @@ class GiamSatActivity : Activity() {
             android.util.Log.i("CamAI", "DUNG diem=$stt cach=${g.optInt("m", -1)}m bam=$bam")
             val p = if (stt.isEmpty()) null else diemList().firstOrNull { it.optString("stt") == stt }
             when {
-                p != null -> { moDiem(p); Toast.makeText(this, "📍 Đang đứng tại điểm ${soHien(p)} · cách ${g.optInt("m")} m", Toast.LENGTH_LONG).show() }
-                stt.isNotEmpty() -> Toast.makeText(this, "📍 Đang đứng tại điểm ${g.optString("so")} · ${g.optString("ten")}, điểm này chưa được quét. Vào Kiểm tra từ xa để quét.", Toast.LENGTH_LONG).show()
+                p != null && coCamLen(p) -> { moDiem(p); Toast.makeText(this, "📍 Đang đứng tại điểm ${soHien(p)} · cách ${g.optInt("m")} m", Toast.LENGTH_LONG).show() }
+                p != null && !bam -> moDiem(p)
+                stt.isNotEmpty() && (bam || g.optInt("m") <= 150) -> layHinhDiem(g)
                 bam -> Toast.makeText(this, "Quanh đây 300 m không có điểm nào của dự án này.", Toast.LENGTH_LONG).show()
             }
         }
+    }
+
+    private fun coCamLen(p: JSONObject): Boolean { val cs = p.optJSONArray("cam") ?: return false; return (0 until cs.length()).any { cs.getJSONObject(it).let { c -> c.optString("muc") == "xanh" && c.optString("live").isNotEmpty() } } }
+
+    /** 2.33.3 (anh Huan 16/12 17:51): đứng ở điểm chưa có hình trong lưới → tự vào cam qua tên miền lấy hình rồi mở điểm. Không có hình thì cho cài luôn. */
+    private fun layHinhDiem(g: JSONObject) {
+        if (isFinishing) return
+        val stt = g.optString("stt")
+        if (g.optString("domain").isEmpty()) { hoiCai(g); return }
+        var bo = false
+        val cho = AlertDialog.Builder(this).setTitle("📍 Điểm ${g.optString("so")} · ${g.optString("ten")}").setMessage("Đang vào cam lấy hình…")
+            .setNegativeButton("Bỏ qua") { _, _ -> bo = true }.setOnCancelListener { bo = true }.show()
+        Thread {
+            val moi = try { JSONObject(core().callAttr("tuxa_kiem_diem", ma, stt, null).toString()) } catch (e: Exception) { android.util.Log.w("CamAI", "lay hinh loi", e); null }
+            runOnUiThread {
+                if (isFinishing || bo) return@runOnUiThread
+                runCatching { cho.dismiss() }
+                android.util.Log.i("CamAI", "LAYHINH diem=$stt len=${moi != null && coCamLen(moi)}")
+                if (moi == null || !coCamLen(moi)) { hoiCai(g); return@runOnUiThread }
+                val ds = kq.optJSONArray("diem") ?: JSONArray().also { kq.put("diem", it) }
+                val i = (0 until ds.length()).firstOrNull { ds.getJSONObject(it).optString("stt") == stt }
+                moi.put("so_hien", g.optString("so"))
+                if (i == null) ds.put(moi) else ds.put(i, moi)
+                try { File(intent.getStringExtra("file")!!).writeText(kq.toString()) } catch (_: Exception) {}
+                veLuoi(); moDiem(moi)
+            }
+        }.start()
+    }
+
+    private fun hoiCai(g: JSONObject) {
+        val cai = g.optInt("cai"); val tong = g.optInt("tong"); val gan = g.optJSONArray("gan") ?: JSONArray()
+        android.util.Log.i("CamAI", "HOICAI diem=${g.optString("stt")}")
+        val b = AlertDialog.Builder(this).setTitle("📍 Điểm ${g.optString("so")} · ${g.optString("ten")}")
+            .setMessage((if (cai > 0) "Đã cài $cai/$tong cam nhưng hiện chưa lấy được hình." else "Chưa cài, chưa có hình" + (if (tong > 0) " ($tong cam)." else "."))
+                + (if (g.optInt("m") >= 0) "\nCách chỗ đứng ${g.optInt("m")} m." else ""))
+            .setPositiveButton("Cài điểm này") { _, _ ->
+                startActivity(android.content.Intent(this, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .putExtra("cai_ma", ma).putExtra("cai_stt", g.optString("stt")).putExtra("cai_m", g.optInt("m", -1)))
+            }.setNegativeButton("Đóng", null)
+        if (gan.length() > 0) b.setNeutralButton("Điểm sát bên") { _, _ ->
+            AlertDialog.Builder(this).setTitle("Đang đứng ở điểm nào?")
+                .setItems(Array<CharSequence>(gan.length()) { gan.getJSONObject(it).let { x -> "${x.optString("so")} · ${x.optString("ten")} · ${x.optInt("m")} m" } }) { _, i ->
+                    val x = gan.getJSONObject(i); val p = diemList().firstOrNull { it.optString("stt") == x.optString("stt") }
+                    if (p != null && coCamLen(p)) moDiem(p) else try { layHinhDiem(JSONObject(core().callAttr("the_diem", ma, x.optString("stt")).toString()).put("m", x.optInt("m"))) } catch (_: Exception) {}
+                }.setNegativeButton("Đóng", null).show()
+        }
+        b.show()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {

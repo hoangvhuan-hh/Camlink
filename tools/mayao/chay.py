@@ -32,7 +32,7 @@ K.ai_luu("thuchay", "1", 1, V.tao("duong", [{"loai": "nguoc_chieu"}, {"loai": "d
 K._ghi_du_an("thudinh", {"ten": "Thu dinh", "diem": {"1": {"ten": "Xe dinh", "domain": "10.0.2.2", "so": 1}}})
 K.ai_luu("thudinh", "1", 1, V.tao("duong", [{"loai": "dung_lau"}], [{"vung": [[0, .2], [1, .2], [1, 1], [0, 1]], "huong": [[.2, .95], [.8, .95]]}]))
 open(os.path.join(g, "kq3.json"), "w").write(json.dumps({"diem": [{"stt": "1", "ten": "Xe dinh", "domain": "10.0.2.2", "muc": "xanh", "tong": "ĐẠT", "cam": [{"so": 1, "http": 8080, "rtsp": 8554, "muc": "xanh", "nhan": "Đạt", "live": "rtsp://10.0.2.2:8554/cam2"}]}]}))
-K._ghi_du_an("thudung", {"ten": "Thu cho dung", "diem": {"1": {"ten": "Diem xa", "domain": "10.0.2.2", "so": 1}, "2": {"ten": "Diem dang dung", "domain": "10.0.2.2", "so": 1}}, "toa_do": {"1": [10.95, 106.80], "2": [10.96, 106.80]}})
+K._ghi_du_an("thudung", {"ten": "Thu cho dung", "diem": {"1": {"ten": "Diem xa", "domain": "10.0.2.2", "so": 1}, "2": {"ten": "Diem dang dung", "domain": "10.0.2.2", "so": 1}, "3": {"ten": "TT07 chua cai", "so": 2}}, "toa_do": {"1": [10.95, 106.80], "2": [10.96, 106.80], "3": [10.97, 106.80]}})
 open(os.path.join(g, "kq4.json"), "w").write(json.dumps({"du_an": "Thu cho dung", "diem": [{"stt": x, "ten": n, "domain": "10.0.2.2", "muc": "xanh", "tong": "ĐẠT", "cam": [{"so": 1, "http": 8080, "rtsp": 8554, "muc": "xanh", "nhan": "Đạt", "live": "rtsp://10.0.2.2:8554/cam"}]} for x, n in (("1", "Diem xa"), ("2", "Diem dang dung"))]}))
 K.luu_cai_dat("admin", "Thu@12345", "admin", "Thu@12345")      # 2.33.1: thẻ Trang chủ — dự án 48 điểm 117 cam, cài xong 17 điểm 41 cam
 SO = [2, 3] * 21 + [2] * 6
@@ -153,6 +153,13 @@ srv = json.loads(sh(f"cat {F}/canhbao_ai/thuchay.json") or "[]"); print("cảnh 
 if loai.count("dung_lau") != 1 or not 1 <= loai.count("di_bo") <= 8 or set(loai) != {"dung_lau", "di_bo"} or not all(x["anh"] for x in ds): sys.exit("✖ TRƯỢT: xe buýt đỗ phải báo đúng 1 lần, người dưới lòng đường phải báo, không báo việc khác, có ảnh")
 if "QUET lan luot" not in open(f"{KQ}/model.txt").read() + open(f"{KQ}/model_chay.txt").read(): sys.exit("✖ TRƯỢT: app chưa lần nào đo xong quét lần lượt / song song")
 if not any(x["loai"] == "nguoc_chieu" and x["anh"] for x in srv): sys.exit("✖ TRƯỢT: server bắt xe ngược chiều → app phải kéo về được kèm ảnh")
+# 2.33.3 — đứng ở điểm CHƯA CÀI: phải hiện hộp có nút "Cài điểm này", bấm là sang đúng bước xác nhận cài
+dung_o(10.9701, "9_chua_cai"); hoi = "HOICAI diem=3" in sh("logcat -d -s CamAI:I")
+sh("uiautomator dump /data/local/tmp/u.xml"); u = sh("cat /data/local/tmp/u.xml"); import re as _r
+o = _r.search(r'text="(?:Cài điểm này|CÀI ĐIỂM NÀY)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', u)
+if o: x1, y1, x2, y2 = map(int, o.groups()); cham((x1 + x2) // 2, (y1 + y2) // 2); time.sleep(25); chup("9_bam_cai")
+print("chưa cài:", hoi, bool(o))
+if not hoi or not o: sys.exit("✖ TRƯỢT: đứng ở điểm chưa cài mà không có nút Cài điểm này")
 # Trang chủ để CUỐI: mở nó là app đặt lại tên file dự án theo tên dự án
-sh(f"am force-stop {PK}; am start -n {PK}/.MainActivity"); time.sleep(25); chup("8_trang_chu"); cham(120, 235); time.sleep(3); chup("8_trang_chu_doi")
+sh(f"am force-stop {PK}; am start -n {PK}/.MainActivity"); time.sleep(25); chup("8_trang_chu"); cham(120, 235); time.sleep(3); chup("8_trang_chu_doi"); sh("input keyevent 4"); time.sleep(2); cham(150, 272); time.sleep(3); chup("8_tung_diem")
 print("KẾT QUẢ: đạt — Cam AI đi trọn đường trên điện thoại ảo")

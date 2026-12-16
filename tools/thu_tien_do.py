@@ -36,7 +36,7 @@ os.remove(os.path.join(K._thu_muc_du_an(), "phu-ly.json")); kt("C4: dự án đ�
 # tổng theo LiteMark hiện tại
 g = [{"stt": i, "id": f"g{i}", "ten": f"TT0{i}", "lat": 10.9 + i / 100, "lng": 106.8, "so_camera": s} for i, s in enumerate((4, 4, 4, 2, 2, 3), 1)]
 tao("tan-trieu-2", "Tân Triều 2", {str(i): d(f"TT0{i}", s, lm_so=s) for i, s in enumerate((4, 4, 4, 2, 2, 1), 1)}, nguon="litemark", litemark={"id": "x"})
-da = K._doc_du_an("tan-trieu-2"); da["diem"]["4"]["so"] = 1; L.dong_bo_an_toan(da, g); K._ghi_du_an("tan-trieu-2", da)
+da = K._doc_du_an("tan-trieu-2"); da["diem"]["4"].update(so=1, so_tay=True); L.dong_bo_an_toan(da, g); K._ghi_du_an("tan-trieu-2", da)
 r = json.loads(K.tien_do_du_an("tan-trieu-2")); kt("S1: LiteMark thêm cam ở TT06 (1 → 3) → tổng tăng theo; điểm anh đã chốt số cam tay (TT04) giữ nguyên", r["tong"] == 4 + 4 + 4 + 1 + 2 + 3, r)
 m = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/java/vn/vinalite/camlink/MainActivity.kt"), encoding="utf-8").read()
 v = m[m.index("private fun lamMoiTrangChu"):]; v = v[:v.index("private var dhLoc")]

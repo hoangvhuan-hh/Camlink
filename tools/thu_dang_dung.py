@@ -22,4 +22,12 @@ kt("V6: mở Giám sát là dò vị trí; người dùng đã chạm màn hình
 kt("V7: nút 'Chỗ tôi đứng' để dò lại khi đã sang điểm khác", "📍 Chỗ tôi đứng" in gs and "toiChoDung(true)" in gs)
 kt("V8: nhiều dự án → chỉ hỏi khi không đứng ở điểm nào", '"dang_dung"' in mn and "Giám sát dự án nào?" in mn)
 kt("V9: đang chạy xe thì không tin vị trí cũ quá 20 giây", "20_000" in vt)
+# 2.33.3 — anh Huan 17:51: bấm "Chỗ tôi đứng" → tự kéo về điểm đó và xổ hình nếu đã cài; chưa có hình thì cho cài luôn (đừng chỉ báo một dòng chữ)
+K._ghi_du_an("bh", {"ten": "Bình Hoà", "nguon": "litemark", "diem": {"7": {"ten": "TT07", "so": 2, "lm_hien": 2, "so_lm": "24", "domain": "tt07.ddns.net"}, "8": {"ten": "TT08", "so": 1, "lm_hien": 1, "so_lm": "23"}, "40": {"ten": "TT40 cũ", "so": 3, "lm_mat": True}},
+    "cam_ok": {"7": {"1": "app cài 16/12"}}, "toa_do": {"7": [10.98150, 106.79910], "8": [10.98130, 106.79930], "40": [10.98151, 106.79910]}})
+r = g(["bh"], 10.98151, 106.79910); kt("V10: trả đủ để màn hình tự quyết: có tên miền chưa, đã cài mấy / mấy cam", (r["stt"], r["so"], r["domain"], r["cai"], r["tong"]) == ("7", "24", "tt07.ddns.net", 1, 2), r)
+kt("V11: điểm không còn trên LiteMark thì không kéo về, dù sát hơn", r["ten"] == "TT07", r)
+kt("V12: hai điểm sát nhau (TT07, TT08 cách 31 m) → đưa điểm kia để đổi, GPS lệch không cài nhầm", [x["stt"] for x in r["gan"]] == ["8"] and r["gan"][0]["so"] == "23", r)
+kt("V13: điểm chưa có trong lưới → tự vào cam lấy hình rồi mở điểm; không có hình thì có nút Cài", all(x in gs for x in ("layHinhDiem", "Cài điểm này", '"cai_stt"')) and "điểm này chưa được quét" not in gs)
+kt("V14: nút Cài đưa thẳng sang lượt cài đúng điểm, không hỏi chọn lại", '"cai_stt"' in mn and "nhanLenhCai" in mn)
 print(f"\nKẾT QUẢ: {dat} mục đạt — thu_dang_dung · chưa thử GPS trên điện thoại thật")
