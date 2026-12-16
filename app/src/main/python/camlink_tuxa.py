@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 import camlink_dt as C
 import camlink_oryza
 
-PORT_QUET = ([80, 81, 82, 85, 88, 443, 7547, 8888, 9000, 10080] + list(range(8000, 8011)) + list(range(8080, 8110)))  # cổng web cam/modem hay dùng
+PORT_QUET = ([80, 81, 82, 85, 88, 443, 4431, 4433, 7547, 8888, 9000, 10080] + list(range(8000, 8011)) + list(range(8080, 8110)))  # cổng web cam/modem hay dùng
 RTSP_CHUNG = [554, 5541, 5542, 5543]
 
 XANH, VANG, DO = "xanh", "vang", "do"
@@ -165,7 +165,7 @@ def _thu_ip_du_phong(kq, d, cd):
                  ["nhap_lai_ddns"] if c["http"] == dau else [], "Tên miền hỏng — cam còn sống qua IP")
         kq["du_phong"] = {"ip": ip, "http": dau, "cam": [c["http"] for c, _ in dung], "ip_ten_mien": kq.get("ip", "")}
         if dp.get("web_modem") and cham_tg(ip, dp["web_modem"])[0] == "mo":
-            kq["web_modem"] = f"http://{ip}:{dp['web_modem']}"
+            kq["web_modem"] = C.link_modem(ip, dp["web_modem"])
         kq["muc"] = DO if any(c["muc"] == DO for c in cams) else VANG
         kq["tong"] = f"TÊN MIỀN HỎNG — {len(dung)}/{len(cams)} cam còn sống qua IP dự phòng"
         kq["viec"] = [f"Điểm vẫn chạy ở IP {ip} (MAC cam trùng hồ sơ điểm). Tên miền {dom} "
@@ -248,13 +248,16 @@ def _kiem_diem_goc(stt, d, cd, anh_dir, ma, ho_so=None):
     with ThreadPoolExecutor(min(8, len(mo) or 1)) as _ex:      # phân loại cam/web SONG SONG (trước đây co() từng port nối tiếp)
         la = dict(zip(mo, _ex.map(_la_cam, mo)))
     cam_port = [x for x in mo if la[x]]
-    web_khac = [x for x in mo if not la[x]]
+    https_cam = set((ho_so or {}).get("https") or []) | ({443, 4431} if 4431 in mo else set())      # 2.32.1: 443, 4431… là trang HTTPS của cam, không phải trang modem
+    web_khac = [x for x in mo if not la[x] and x not in https_cam]
     if web_khac:
         x = web_khac[0]
-        kq["web_modem"] = f"{'https' if x == 443 else 'http'}://{dom}:{x}"
+        kq["web_modem"] = C.link_modem(dom, x)
     wm = int((ho_so or {}).get("web_modem") or 0)      # port quản trị modem app đã mở lúc cài
+    if not wm and C.PORT_GW in web_khac:      # 2.32.1: điểm cài tay, thợ tự thêm luật GW 4433 → app dùng luôn cửa này
+        wm = kq["cua_modem"] = C.PORT_GW
     if wm and wm in web_khac:
-        kq["web_modem"] = f"http://{dom}:{wm}"
+        kq["web_modem"] = C.link_modem(dom, wm)
     kq["quet"] = {"cam_port": cam_port, "web_khac": web_khac, "so_quet": len(cam_port)}
     kq["so_quet"] = len(cam_port)
     song = any(r[0] != "im_lang" for r in ket.values())
@@ -1400,7 +1403,10 @@ def sua_tat_ca(goc, da, ma, kq, cd, log=print, chi_diem=None):
     """Gom MỌI vấn đề trong kết quả kiểm tra → chạy hết các cách sửa app làm được → kiểm tra lại →
     báo cáo từng vấn đề: HOÀN THÀNH, hoặc CHƯA kèm nguyên nhân + giải pháp."""
     diem = da["diem"]
-    hs_all = da.get("ho_so") or {}
+    hs_all = dict(da.get("ho_so") or {})
+    for p in kq["diem"]:      # cửa modem thợ thêm tay, app thấy lúc kiểm tra
+        if p.get("cua_modem") and not co_cua(hs_all.get(p["stt"])):
+            hs_all[p["stt"]] = dict(hs_all.get(p["stt"]) or {}, web_modem=p["cua_modem"])
     duoc = lambda stt, v: v in CHAY_DUOC or v in VIEC_MODEM      # việc trên modem: điểm chưa có cửa thì sua() tự nói rõ, không đăng nhập mò
     muc_sua, dong_diem = [], set()
     for p in kq["diem"]:

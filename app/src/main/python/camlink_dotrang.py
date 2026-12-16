@@ -24,7 +24,7 @@ AI_URL = ""            # máy chủ AI của VINA LITE (trống = chưa bật AI
 AI_BUOC_TOI_DA = 15
 TRANG_TOI_DA = 40
 CHO = 6
-CHO_GIU = ("{user}", "{pw}", "{port}", "{ip}", "{ten}")
+CHO_GIU = ("{user}", "{pw}", "{port}", "{ip}", "{ten}", "{trong}", "{so}")
 NGUY_HIEM = re.compile(r"logout|log_out|signout|dangxuat|dang_xuat|đăng xuất|reboot|restart|khoi_dong|khởi động|reset|restore|factory|"
                        r"upgrade|firmware|nang_cap|nâng cấp|delete|xoa|xoá|xóa", re.I)
 KHOA_NAT = re.compile(r"nat|virtual|forward|port ?map|chuyển tiếp|chuyen_?tiep|chuyentiep|máy chủ ảo|ung_dung|application|advanced|nâng cao|nang_?cao", re.I)
@@ -60,13 +60,14 @@ class _Form(HTMLParser):
             self.forms.append(self._f)
         elif tag in ("input", "select", "textarea") and self._f is not None:
             o = {"name": a.get("name") or "", "type": (a.get("type") or ("select" if tag == "select" else "text")).lower(),
-                 "value": a.get("value") or "", "nhan": self._chu.strip()[-40:], "opts": []}
+                 "value": a.get("value") or "", "nhan": self._chu.strip()[-40:], "opts": [], "chu": []}
             self._f["o"].append(o)
             if tag == "select":
                 self._sel = o
             self._chu = ""
         elif tag == "option" and self._sel is not None:
             self._sel["opts"].append(a.get("value"))
+            self._sel["chu"].append("")
         elif tag == "a" and a.get("href"):
             self._lk = a["href"]
 
@@ -83,6 +84,8 @@ class _Form(HTMLParser):
             self.title += d
         if self._sel is not None and self._sel["opts"] and self._sel["opts"][-1] is None:
             self._sel["opts"][-1] = d.strip()
+        if self._sel is not None and self._sel["chu"]:
+            self._sel["chu"][-1] += d
         self._chu += " " + d
 
 
@@ -156,9 +159,21 @@ class ThaoTac:
             return False
         return _da_vao(self.s, self.goc, self.hs.get("kiem_dang_nhap") or self.hs.get("doc_nat", {}).get("duong", "/"))
 
-    def them_nat(self, ten, port, ip):
-        gt = {"user": self.user, "pw": self.pw, "port": port, "ip": ip, "ten": ten}
+    def them_nat(self, ten, port, ip, port_trong=None):
+        gt = {"user": self.user, "pw": self.pw, "port": port, "ip": ip, "ten": ten, "trong": port_trong or port}
         try:
+            # 2.32.1: đọc bảng TRƯỚC — luật đã có thì thôi, cổng đang trỏ máy khác thì không đụng, trang chọn Index thì lấy Index TRỐNG (iGate XSW050: lưu là ghi đè Index đang chọn)
+            hang = _bang_luat(_chu(self.s.get(urljoin(self.goc, self.hs["doc_nat"]["duong"]), timeout=CHO)))
+            for _, cong, may in hang:
+                if cong and cong[0] <= int(port) <= cong[1]:
+                    return (True, f"modem đã có luật {port} → {ip}") if may == ip else (False, f"port {port} trên modem đang trỏ về {may} → app không ghi đè")
+            if any("{so}" in v for b in self.hs.get("them_nat", []) for v in b.get("du_lieu", {}).values()):
+                if any(so is None for so, _, _ in hang):
+                    return False, "không đọc được Index của bảng mở port trên modem → app không thêm để khỏi ghi đè luật cũ"
+                trong = [i for i in range(SO_INDEX) if i not in {so for so, _, _ in hang}]
+                if not trong:
+                    return False, "bảng mở port trên modem đã đầy"
+                gt["so"] = trong[0]
             for b in self.hs.get("them_nat", []):
                 self._chay(b, gt)
             t = self.s.get(urljoin(self.goc, self.hs["doc_nat"]["duong"]), timeout=CHO).text
@@ -176,6 +191,22 @@ class ThaoTac:
                 self._chay(b, {})
         except requests.RequestException:
             pass
+
+
+SO_INDEX = 16      # số dòng bảng mở port của iGate XSW050 (ảnh 16/12); modem đầy thì báo, không ghi đè
+
+
+def _bang_luat(html):
+    """Các dòng luật đang có: [(index | None, (cổng ngoài đầu, cuối) | None, IP)]."""
+    ra = []
+    for h in re.findall(r"<tr[^>]*>(.*?)(?=<tr[\s>]|</table|$)", html or "", re.S | re.I):
+        o = [re.sub(r"<[^>]+>", " ", x).strip() for x in re.split(r"<t[dh][^>]*>", h, flags=re.I)[1:]]
+        ip = next((i for i, x in enumerate(o) if re.fullmatch(r"\d+\.\d+\.\d+\.\d+", x)), None)
+        if ip is None:
+            continue
+        cong = next((m for m in (re.fullmatch(r"(\d{1,5})(?:\s*[-:~]\s*(\d{1,5}))?", x) for x in o[(1 if len(o) > ip > 1 else 0):ip]) if m), None)
+        ra.append((int(o[0]) if o[0].isdigit() and ip > 1 else None, (int(cong.group(1)), int(cong.group(2) or cong.group(1))) if cong else None, o[ip]))
+    return ra
 
 
 def _ten_khop(html):
@@ -258,15 +289,23 @@ def do_tim(gw, ds_khoa, log):
         return None, "chua_biet", f"đã đăng nhập nhưng đi {len(da)} trang không thấy form mở port (NAT / Virtual Server / Chuyển tiếp cổng)"
     _, trang_nat, fm, o_ip, o_ng = max(ung, key=lambda x: x[0])
     du = {o_ng["name"]: "{port}", o_ip["name"]: "{ip}"}
-    o_tr = _o(dict(fm, o=[o for o in fm["o"] if o is not o_ng]), r"int|trong|lan|private|local|port|cong|cổng")
+    con_lai = dict(fm, o=[o for o in fm["o"] if o is not o_ng and o is not o_ip])
+    o_tr = _o(con_lai, r"int|trong|lan|private|local") or _o(con_lai, r"port|cong|cổng")
     if o_tr and o_tr["name"] not in du:
-        du[o_tr["name"]] = "{port}"
-    o_ten = _o(dict(fm, o=[o for o in fm["o"] if o["name"] not in du]), r"name|ten|tên|service|desc")
+        du[o_tr["name"]] = "{trong}"
+    for o in fm["o"]:      # modem bắt điền dải cổng (đầu – cuối): các ô cổng còn lại cũng phải điền
+        if o["type"] in ("text", "number", "") and o["name"] and o["name"] not in du and re.search(r"port|cong|cổng", o["name"] + " " + o["nhan"][-32:], re.I):
+            du[o["name"]] = "{trong}" if re.search(r"local|int|trong|lan|private", o["name"] + " " + o["nhan"][-32:], re.I) else "{port}"
+    o_ten = _o(dict(fm, o=[o for o in fm["o"] if o["name"] not in du]), r"name|ten|tên|service|desc|application")
     if o_ten:
         du[o_ten["name"]] = "{ten}"
     for o in fm["o"]:
         if o["type"] == "select" and o["name"]:
-            du[o["name"]] = next((v for v in o["opts"] if v and v.upper() == "TCP"), (o["opts"] or [""])[0] or "")
+            if len(o["opts"]) >= 4 and all(str(v).strip().isdigit() for v in o["opts"]) and re.search(r"index|idx|rule|stt|entry", o["name"] + " " + o["nhan"][-25:], re.I):
+                du[o["name"]] = "{so}"
+                continue
+            net = next((v for v, c in zip(o["opts"], o["chu"]) if "INTERNET" in c.upper()), None)      # nhiều đường WAN: luật phải gắn vào đường Internet, không phải TR069
+            du[o["name"]] = next((v for v in o["opts"] if v and v.upper() == "TCP"), net if net is not None else (o["opts"] or [""])[0] or "")
         if o["type"] == "checkbox" and o["name"] and re.search(r"enable|bat|bật|status|state|active", o["name"] + o["nhan"], re.I):
             du[o["name"]] = o["value"] or "1"
     tt.hs["them_nat"] = [{"lam": "post" if fm["method"] == "post" else "get", "duong": urlparse(urljoin(goc + trang_nat, fm["action"] or trang_nat)).path,

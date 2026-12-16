@@ -1238,7 +1238,7 @@ def _chay_that(ma, stt, may_ip, gw, log, nguon=""):
         k = C.KQ_CUOI
         da.setdefault("ho_so", {})[stt] = {"luc": time.strftime("%d/%m/%Y %H:%M"), "wan": k.get("wan", ""),
                                            "gw": k.get("gw", ""), "upnp": k.get("upnp"), "luat": k.get("luat", []),
-                                           "web_modem": k.get("web_modem", 0), "viec_con": k.get("viec_con", []), "bao_cao": k.get("bao_cao", []),
+                                           "web_modem": k.get("web_modem", 0), "https": k.get("https", []), "viec_con": k.get("viec_con", []), "bao_cao": k.get("bao_cao", []),
                                            "wan_modem": k.get("wan_modem", ""), "ip_ngoai": k.get("ip_ngoai", ""), "modem_kieu": k.get("modem_kieu", ""),
                                            "sua_tu_xa": k.get("sua_tu_xa") or {},
                                            "cam": [{"so": c["so"], "ip": c["ip"], "mac": c.get("mac", ""),

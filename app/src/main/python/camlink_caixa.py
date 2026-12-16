@@ -20,7 +20,7 @@ import camlink_tuxa as T
 
 CONG_WEB = (8080, 8081, 8082, 8083, 8084, 8088, 80, 81, 88, 8000, 8899)
 CONG_RTSP = (554, 5541, 5542, 5543, 5544, 8554, 10554)
-CONG_MODEM = (80, 443, 8080, 8443, 8888, 8081)
+CONG_MODEM = (80, 443, 4433, 8080, 8443, 8888, 8081)
 DUONG_HINH = ("/media/video2", "/Streaming/Channels/102", "/cam/realmonitor?channel=1&subtype=1", "/")
 TEN_NT = {"oryza": "Oryza", "unv": "Uniview", "isapi": "Hikvision (ISAPI)", "dahua": "Dahua"}
 
@@ -93,7 +93,7 @@ def _la_modem(host, port):
     """Nhận ra trang quản trị modem — CHỈ ĐỌC trang đăng nhập, không đăng nhập. Trả tên kiểu hoặc ''."""
     import camlink_modem as M
     import requests
-    for https in ((True, False) if port in (443, 8443) else (False, True)):
+    for https in ((True, False) if port in (443, 4433, 8443) else (False, True)):
         for ten, lop in (("vnpt_ax3000", M.VnptLuci), ("owrt", M.Owrt)):
             try:
                 if lop(host, "", "", port, 5, https).nhan_ra():

@@ -23,8 +23,15 @@ HTTP = [8080, 8081, 8082, 8083, 8084, 8085]
 RTSP = [554, 5541, 5542, 5543, 5544, 5545]
 IP_TU = 200
 PORT_QUET = [80, 8080, 8081, 8082, 8083, 8084, 8085]
-PORT_WEB_MODEM = 8098      # port ngoài dẫn vào trang quản trị modem (để sửa modem từ xa)
+PORT_GW = 4433             # 2.32.1 (anh Huan 16/12): luật "GW" trên modem — port ngoài 4433 → 443 (trang HTTPS) của chính modem
+HTTPS = [443, 4431, 4432, 4434, 4435, 4436]      # 2.32.1: cổng HTTPS từng cam theo cách anh Huan mở tay (ngoài = trong); bỏ 4433 vì là cửa GW
+PORT_WEB_MODEM = 8098      # cửa dự phòng khi modem không có trang HTTPS hoặc 4433 đã dùng cho máy khác: port ngoài dẫn vào trang quản trị modem (để sửa modem từ xa)
 PASS_MODEM_YEU = ("", "admin", "password", "user", "root", "1234", "12345", "123456", "1234567", "12345678", "123456789", "admin123", "vnpt", "megavnn")
+
+
+def link_modem(host, port):
+    """Link trang quản trị modem: cửa dẫn vào trang HTTPS thì phải mở bằng https."""
+    return f"{'https' if int(port) in (443, 8443, PORT_GW) else 'http'}://{host}:{int(port)}"
 
 
 def pass_modem_yeu(user, pw):
@@ -385,6 +392,11 @@ class Onvif:
                  f"<tds:NetworkProtocols><tt:Name>HTTP</tt:Name><tt:Enabled>true</tt:Enabled><tt:Port>{http}</tt:Port></tds:NetworkProtocols>"
                  f"<tds:NetworkProtocols><tt:Name>RTSP</tt:Name><tt:Enabled>true</tt:Enabled><tt:Port>{rtsp}</tt:Port></tds:NetworkProtocols>"
                  "</tds:SetNetworkProtocols>")
+
+    def dat_https(self, port):
+        """Chỉ đổi cổng HTTPS, không gửi kèm HTTP/RTSP."""
+        self.goi(f"<tds:SetNetworkProtocols><tds:NetworkProtocols><tt:Name>HTTPS</tt:Name><tt:Enabled>true</tt:Enabled><tt:Port>{port}</tt:Port>"
+                 "</tds:NetworkProtocols></tds:SetNetworkProtocols>")
 
     def doc_port(self):
         t = self.goi("<tds:GetNetworkProtocols/>")
@@ -911,6 +923,7 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
     cams = sorted([(c[0], c[1], c[2], c[3], so_cua[c[0]], khoa_cam.get(c[0], cam_goc)) for c in cams], key=lambda c: c[4])
     da_dat_tai = {}      # IP cũ → số cam đã đặt xong từ IP đó (cam cùng IP xuất xưởng)
     ket_qua, luat = [], []
+    khoa_so = {}      # số cam → khoá vào được cam đó
     vt = -1
     CHENH = []
     while True:      # danh sách cam có thể DÀI THÊM khi cam cùng IP lộ ra / quét lại cả mạng thấy thêm
@@ -925,6 +938,7 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
         ip_moi, http, rtsp = f"{gw.rsplit('.', 1)[0]}.{IP_TU + i}", HTTP[i], RTSP[i]
         cam_user, cam_pw = khoa_c      # cam nào vào bằng khoá dự phòng thì các bước sau dùng đúng khoá đó
         td0, td1 = 20 + 55 * vt / max(1, len(cams)), 55 / max(1, len(cams))      # mỗi cam chiếm đều khoảng 20–75%
+        khoa_so[i + 1] = khoa_c
         tien_do(td0)
         log(f"-- Cam {i + 1}: {ip}:{port} → {ip_moi}  HTTP {http}  RTSP {rtsp}")
         kq = {"so": i + 1, "ip": ip_moi, "http": http, "rtsp": rtsp, "model": tt["model"], "hang": tt.get("hang", ""), "serial": tt.get("serial", ""), "ghi": []}
@@ -1111,6 +1125,7 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
                + (". " + " ".join(them) if them else ". Kiểm nguồn / dây mạng cam còn thiếu (cam phải cùng WiFi modem của điểm)")
                + f". Bấm 'Quét lại' sau khi cam lên, hoặc 'Cài {len(cams)} cam trước' (điểm ghi tồn thiếu {thieu} cam).")
         return _dung(stt, d, gw, "cam", "thieu_cam", cau, xong, cam=ket_qua, thay=len(cams), can=so_file)
+    luat_https = https_cam(ket_qua, cam_user, cam_pw, khoa=khoa_so)
     tien_do(75)
     log("-- Bước 5/6 · Mở port modem")
     da_mo = 0
@@ -1189,6 +1204,7 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
             CAN_MAU.append("modem")
     # 2.13.0 — CỬA VÀO MODEM TỪ XA (để sau này sửa modem không phải ra điểm): UPnP trước, không được thì qua trang quản trị modem
     web_modem, ly_do_cua = mo_cua_modem(mdm, igd, gw, modem_user, modem_pw)
+    kq_https = mo_luat_https(luat_https, mdm, igd) if luat_https else None
     try:      # modem chỉ cho một nơi đăng nhập một lúc → app xong việc phải đăng xuất, kẻo người dùng không vào được trang modem
         if mdm is not None and hasattr(mdm, "dang_xuat"):
             mdm.dang_xuat()
@@ -1270,11 +1286,14 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
     if luat:
         bao_cao.append({"ngan": "Mở port modem", "viec": f"Mở {len(luat)} port trên modem (" + ", ".join(str(p) for _, p, _ in luat) + ")", "xong": da_mo >= len(luat),
                         "ly_do": "" if da_mo >= len(luat) else f"mới mở {da_mo}/{len(luat)} — " + ("chưa đăng nhập được modem" if mdm is None else "modem không nhận lệnh thêm luật")})
-    bao_cao.append({"ngan": "Sửa modem từ xa", "viec": f"Mở cửa vào modem từ xa (port {PORT_WEB_MODEM}) để sau này sửa modem không phải ra điểm",
+    if kq_https:
+        bao_cao.append({"ngan": "HTTPS cam", "viec": "Mở cổng HTTPS của cam (" + ", ".join(str(x[1]) for x in luat_https) + ")", "xong": not kq_https["ly_do"],
+                        "ly_do": kq_https["ly_do"], "ghi_chu": True})
+    bao_cao.append({"ngan": "Sửa modem từ xa", "viec": f"Mở cửa vào modem từ xa (port {web_modem or PORT_GW}) để sau này sửa modem không phải ra điểm",
                     "xong": bool(web_modem), "ly_do": "" if web_modem else ly_do_cua, "ghi_chu": True})      # ghi chú, không tính là việc chưa xong
     global KQ_CUOI
     KQ_CUOI = {"stt": stt, "ten": d["ten"], "domain": d["domain"], "gw": gw, "wan": wan or "", "wan_modem": wan_modem, "ip_ngoai": ip_ngoai,
-               "web_modem": web_modem, "modem_kieu": getattr(mdm, "kieu", "") if mdm is not None else "",
+               "web_modem": web_modem, "https": kq_https["mo"] if kq_https else [], "modem_kieu": getattr(mdm, "kieu", "") if mdm is not None else "",
                "sua_tu_xa": {"duoc": None, "ly_do": "" if web_modem else ly_do_cua},
                "upnp": bool(igd), "luat": [{"ten": t, "port": p, "ip": ip} for t, p, ip in luat], "viec_con": list(VIEC_CON), "bao_cao": bao_cao,
                "thieu_cam": thieu,
@@ -1314,8 +1333,77 @@ def hoi_ip_ngoai():
     return ""
 
 
+def https_cam(ket_qua, user, pw, log=None, khoa=None):
+    """2.32.1 — cổng HTTPS từng cam: cam 1 443, cam 2 4431, cam 3 4432, cam 4 4434 (ngoài = trong). Trả [(tên, cổng ngoài, IP, cổng trong)].
+    Việc phụ, làm sau khi cam đã đạt: cam không cho đổi cổng thì trong trỏ vào cổng HTTPS cam đang dùng; cam không có HTTPS thì bỏ qua. CHƯA thử trên cam thật."""
+    log = log or globals()["log"]
+    ra = []
+    for k in ket_qua:
+        i = int(k["so"]) - 1
+        if not k.get("ok") or not 0 <= i < len(HTTPS):
+            continue
+        ip, can = k["ip"], HTTPS[i]
+        u, p = (khoa or {}).get(k["so"]) or (user, pw)
+        try:
+            ov = Onvif(ip, k["http"], u, p)
+            try:
+                dang = int(ov.doc_port().get("HTTPS") or 443)
+            except Exception:
+                dang = 443
+            if mo(ip, can, 2):
+                dang = can
+            elif not mo(ip, dang, 2):
+                log(f"   · Cam {i + 1} không có trang HTTPS → không mở cổng {can}")
+                continue
+            elif not any("Đã đúng sẵn" in str(g) for g in k.get("ghi", [])):      # cam đang chạy từ trước thì không đụng vào cam
+                try:
+                    if nen_tang(ip, k["http"]) == "unv":
+                        import camlink_unv
+                        camlink_unv.dat_port(ip, k["http"], u, p, k["http"], k["rtsp"], can)
+                    else:
+                        ov.dat_https(can)
+                    if cho_len(ip, can, 25):
+                        dang = can
+                    elif not mo(ip, dang, 2):
+                        cho_len(ip, k["http"], 90)
+                        dang = can if cho_len(ip, can, 10) else dang
+                except Exception as e:
+                    log(f"   · Cam {i + 1} không đổi được cổng HTTPS ({str(e)[:60]}) → giữ {dang}")
+                if not (cho_len(ip, k["http"], 90) and cho_len(ip, k["rtsp"], 60)):
+                    VIEC_CON.append(f"Cam {i + 1} ({ip}): sau khi đổi cổng HTTPS chưa thấy lên lại {k['http']}/{k['rtsp']} → bấm Kiểm lại")
+            log(f"   ✔ Cam {i + 1} HTTPS: {can} → {ip}:{dang}")
+            k["https"] = can
+            ra.append((f"Cam{i + 1}", can, ip, dang))
+        except Exception as e:
+            log(f"   · Cam {i + 1}: chưa làm được cổng HTTPS ({str(e)[:80]})")
+    return ra
+
+
+def mo_luat_https(luat, mdm, igd, log=None):
+    """Mở cổng HTTPS của cam trên modem (trang quản trị trước, UPnP sau). Việc phụ: hỏng thì ghi lý do, không làm điểm thành 'chưa xong'."""
+    log = log or globals()["log"]
+    mo_duoc, hong = [], []
+    for ten, ngoai, ip, trong in luat:
+        ok, tb = False, "chưa vào được trang modem và modem tắt UPnP"
+        if mdm is not None:
+            try:
+                ok, tb = mdm.them_nat(ten, ngoai, ip, trong)
+            except Exception as e:
+                tb = str(e)[:80]
+        if not ok and igd:
+            try:
+                ma, _ = upnp_goi(igd, "AddPortMapping", {"NewRemoteHost": "", "NewExternalPort": ngoai, "NewProtocol": "TCP", "NewInternalPort": trong,
+                                 "NewInternalClient": ip, "NewEnabled": 1, "NewPortMappingDescription": ten, "NewLeaseDuration": 0})
+                ok = ma == 200
+            except Exception as e:
+                tb = str(e)[:80]
+        (mo_duoc if ok else hong).append(ngoai if ok else f"{ngoai} → {ip}: {tb}")
+    log(f"   {'✔' if not hong else '⚠'} Cổng HTTPS của cam: mở {len(mo_duoc)}/{len(luat)}" + (" — " + "; ".join(hong) if hong else ""))
+    return {"mo": mo_duoc, "ly_do": "; ".join(hong)}
+
+
 def mo_cua_modem(mdm, igd, gw, modem_user, modem_pw, log=None):
-    """Mở CỬA VÀO MODEM TỪ XA: port ngoài PORT_WEB_MODEM → trang quản trị của chính modem. Trả (port đã mở | 0, lý do nếu chưa mở).
+    """Mở CỬA VÀO MODEM TỪ XA: luật GW 4433 → 443 của chính modem; không được thì PORT_WEB_MODEM → trang quản trị đang dùng. Trả (port đã mở | 0, lý do nếu chưa mở).
     Thứ tự: UPnP → trang quản trị modem (đã đăng nhập bằng tài khoản modem người dùng nhập). Mật khẩu modem còn yếu thì KHÔNG mở."""
     log = log or globals()["log"]
     if pass_modem_yeu(modem_user, modem_pw):
@@ -1329,29 +1417,31 @@ def mo_cua_modem(mdm, igd, gw, modem_user, modem_pw, log=None):
     except Exception:
         pass
     ly_do = ""
-    if igd:
-        try:
-            ma, t = upnp_goi(igd, "AddPortMapping", {"NewRemoteHost": "", "NewExternalPort": PORT_WEB_MODEM, "NewProtocol": "TCP",
-                             "NewInternalPort": cong_trong, "NewInternalClient": gw, "NewEnabled": 1,
-                             "NewPortMappingDescription": "camlink_modem", "NewLeaseDuration": 0})
-            if ma == 200 or "718" in t or "Conflict" in t:
-                log(f"   ✔ Mở cửa vào modem từ xa (UPnP): port {PORT_WEB_MODEM} → trang modem {gw}:{cong_trong}")
-                return PORT_WEB_MODEM, ""
-            ly_do = "modem không cho mở port vào chính nó qua UPnP"
-        except Exception as e:
-            ly_do = f"UPnP lỗi: {str(e)[:60]}"
+    for ten, ngoai, trong in ([("GW", PORT_GW, 443)] if mo(gw, 443, 3) else []) + [("camlink_modem", PORT_WEB_MODEM, cong_trong)]:
+        if igd:
+            try:
+                ma, t = upnp_goi(igd, "AddPortMapping", {"NewRemoteHost": "", "NewExternalPort": ngoai, "NewProtocol": "TCP",
+                                 "NewInternalPort": trong, "NewInternalClient": gw, "NewEnabled": 1,
+                                 "NewPortMappingDescription": ten, "NewLeaseDuration": 0})
+                if ma == 200 or (ngoai == PORT_WEB_MODEM and ("718" in t or "Conflict" in t)):
+                    log(f"   ✔ Mở cửa vào modem từ xa (UPnP): port {ngoai} → trang modem {gw}:{trong}")
+                    return ngoai, ""
+                ly_do = "modem không cho mở port vào chính nó qua UPnP"
+            except Exception as e:
+                ly_do = f"UPnP lỗi: {str(e)[:60]}"
+        if mdm is not None:
+            try:
+                ok, tb = mdm.them_nat(ten, ngoai, gw, trong)
+            except Exception as e:
+                ok, tb = False, str(e)[:100]
+            if ok:
+                log(f"   ✔ Mở cửa vào modem từ xa (qua trang modem): port {ngoai} → trang modem {gw}:{trong}")
+                return ngoai, ""
+            ly_do = f"modem không nhận luật mở cửa vào chính nó ({tb})"
+        elif not ly_do:
+            ly_do = "app chưa đăng nhập được trang quản trị modem và modem tắt UPnP"
     if mdm is not None:
-        try:
-            ok, tb = mdm.them_nat("camlink_modem", PORT_WEB_MODEM, gw, cong_trong)
-        except Exception as e:
-            ok, tb = False, str(e)[:100]
-        if ok:
-            log(f"   ✔ Mở cửa vào modem từ xa (qua trang modem): port {PORT_WEB_MODEM} → trang modem {gw}:{cong_trong}")
-            return PORT_WEB_MODEM, ""
-        ly_do = f"modem không nhận luật mở cửa vào chính nó ({tb})"
         CAN_MAU.append("modem")
-    elif not ly_do:
-        ly_do = "app chưa đăng nhập được trang quản trị modem và modem tắt UPnP"
     log(f"   ⚠ Chưa mở được cửa vào modem từ xa: {ly_do}")
     return 0, ly_do
 

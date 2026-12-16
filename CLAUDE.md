@@ -183,3 +183,5 @@ python3 tools/chay_test.py thu_hoiquy     # một bài
   Bật và tắt một thứ phải nằm cùng chỗ, cùng số chạm; tắt là tạm thôi dùng, không phải xoá cài đặt của người dùng.
 - 16/12/2026 — 2.32.0 khung dính vào xe: ảnh TT22 quét 8–9,4 lần/giây mà khung nằm TRƯỚC xe. Ba bản liền (2.29.1 → 2.30.1) tôi cứ tăng tốc quét và đoán vận tốc khéo hơn, trong khi gốc là khung chạy theo ĐỒNG HỒ còn hình tới lúc nhanh lúc khựng; bài thử nào của tôi cũng giả định video đều nên luôn xanh.
   Sửa: chiếu hình chậm một nhịp, hộp lấy từ chính khung hình đang chiếu (DongBo), vận tốc tính theo giờ phim. Hai thứ phải khớp nhau trên màn hình thì gắn chung một mốc, đừng để mỗi thứ chạy theo một đồng hồ; và bài thử video phải có cảnh khựng rồi dồn.
+- 16/12/2026 — 2.32.1 luật GW 4433 → 443: app đã mở cửa vào modem từ 2.13 (cổng 8098) nhưng thợ vẫn thêm tay luật riêng, và điểm cài tay có luật đó thì app báo "chưa có cửa".
+  Việc app làm ngầm phải theo đúng quy ước thợ đang dùng (tên luật, cổng), và thứ thợ đã làm tay thì app phải tự nhận ra mà dùng, không bắt làm lại.

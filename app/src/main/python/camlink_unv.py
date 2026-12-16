@@ -217,13 +217,17 @@ def dat_ddns(ip, port, user, pw, domain, ddns_user, ddns_pw):
     return f"DDNS No-IP đã nhập trên cam UNV: {domain}" + (" (trước đó đã đúng, nhập lại mật khẩu)" if da_dung else "")
 
 
-def dat_port(ip, port, user, pw, http_moi, rtsp_moi):
+def dat_port(ip, port, user, pw, http_moi, rtsp_moi, https_moi=0):
     """Dự phòng khi ONVIF không đổi được port: đặt port HTTP/RTSP qua LAPI. Cam tự khởi động lại nếu đổi RTSP."""
     c = Lapi(ip, port, user, pw)
     d, cfg = c.doc("/LAPI/V1.0/NetWork/Port", "/LAPI/V1.0/Network/Port")
     if not d:
         raise RuntimeError(f"UNV: không đọc được cấu hình port ({cfg})")
     cfg["HttpPort"], cfg["RtspPort"] = int(http_moi), int(rtsp_moi)
+    if https_moi:
+        if "HttpsPort" not in cfg:
+            raise RuntimeError("UNV: cam không có mục cổng HTTPS")
+        cfg["HttpsPort"] = int(https_moi)
     http, ma, _, tho = c.goi("PUT", d, cfg)
     if not (http in (200, 0) and ma in (0, None)):      # cam có thể cắt kết nối ngay khi đổi port → HTTP 0 vẫn có thể là đã nhận
         raise RuntimeError(f"UNV: cam không nhận port mới (HTTP {http}, mã {ma}: {tho[:100]})")

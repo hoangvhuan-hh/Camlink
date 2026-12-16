@@ -4,6 +4,7 @@
 # Chạy: sudo python3 tools/thu_suamodem.py   (cần mở cổng 80/554 ở 127.0.9.x)
 import os, sys, json, shutil, socket, tempfile, threading, zipfile, io, http.server
 os.environ["CAMLINK_THU_NOI_BO"] = "1"
+for _b in ("REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE"): os.environ.pop(_b, None)      # máy thử có biến này thì requests bỏ qua verify=False; điện thoại không có
 GOC_TOOLS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(GOC_TOOLS, "../app/src/main/python")); sys.path.insert(0, GOC_TOOLS)
 G = os.path.join(tempfile.gettempdir(), "camlink_thu", "suamodem"); shutil.rmtree(G, True); os.makedirs(G + "/ketqua")
@@ -267,4 +268,34 @@ with zipfile.ZipFile(io.BytesIO(bo.getvalue())) as z:
 kt("C4a: mẫu modem có mã các trang khởi động lại + danh sách thiết bị (để lần sau bổ sung lệnh)", "reboot.cmd" in tat_ca and "lanhost.json" in tat_ca, ten)
 kt("C4b: mẫu KHÔNG lấy trang WAN / WiFi (có mật khẩu PPPoE, WiFi)", "PPPOE_BI_MAT" not in tat_ca and "WIFI_BI_MAT" not in tat_ca)
 kt("C4c: thu mẫu chỉ ĐỌC: không gửi lệnh khởi động lại / thêm / xoá nào tới modem", all(l.split(":")[0] in ("login.cmd", "logout.cmd") or l.endswith(":get") for l in Modem.lenh), Modem.lenh)
-print(f"\n✓ 2.13.0 sửa modem từ xa: {dat}/{dat} đạt")
+
+# ================= 2.32.1 (anh Huan 16/12, ảnh trang NAT modem): thêm luật GW — cổng ngoài 4433 → 443 (trang HTTPS) của chính modem
+import ssl
+from cryptography import x509; from cryptography.x509.oid import NameOID; from cryptography.hazmat.primitives import hashes, serialization; from cryptography.hazmat.primitives.asymmetric import rsa; import datetime
+_k = rsa.generate_private_key(public_exponent=65537, key_size=2048); _n = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "modem")]); _t = datetime.datetime(2026, 1, 1)
+_c = x509.CertificateBuilder().subject_name(_n).issuer_name(_n).public_key(_k.public_key()).serial_number(1).not_valid_before(_t).not_valid_after(_t.replace(year=2040)).sign(_k, hashes.SHA256())
+pem = os.path.join(G, "modem.pem"); open(pem, "wb").write(_k.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()) + _c.public_bytes(serialization.Encoding.PEM))
+mh = http.server.ThreadingHTTPServer((GW, 443), HM); _x = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); _x.load_cert_chain(pem); mh.socket = _x.wrap_socket(mh.socket, server_side=True); threading.Thread(target=mh.serve_forever, daemon=True).start()
+GWR = ("GW", 4433, 443, GW)
+def mo_gw(nat, pw=PW_MODEM):
+    dat_luat(nat); v = M.VnptLuci(GW, "admin", PW_MODEM); assert v.nhan_ra() and v.dang_nhap()
+    try: return C.mo_cua_modem(v, None, GW, "admin", pw, log=lambda s: None)
+    finally: v.dang_xuat()
+web, ly = mo_gw(LUAT_DUNG); kt("G1: cài điểm → modem có luật GW 4433 → 443, không mở thêm cửa 8098", web == 4433 and ly == "" and GWR in Modem.nat and not any(x[1] == 8098 for x in Modem.nat), (web, ly, Modem.nat))
+web, ly = mo_gw(LUAT_DUNG + [GWR]); kt("G2: thợ đã thêm tay luật này rồi → nhận là có, không thêm trùng", web == 4433 and len(Modem.nat) == 5, Modem.nat)
+web, ly = mo_gw(LUAT_DUNG + [("khac", 4433, 80, "127.0.9.77")]); kt("G3: cổng 4433 đang trỏ máy khác → không ghi đè, lùi về cửa 8098", web == 8098 and ("khac", 4433, 80, "127.0.9.77") in Modem.nat and CUA in Modem.nat, (web, Modem.nat))
+web, ly = mo_gw(LUAT_DUNG, "admin"); kt("G4: mật khẩu modem còn mặc định → không mở 4433 ra Internet, nói rõ lý do", web == 0 and "yếu" in ly and len(Modem.nat) == 4, (web, ly))
+ma, da = du_an(4433); dat_luat(LUAT_DUNG + [GWR]); r = kiem(da, ma)
+kt("G5: kiểm tra từ xa → link trang modem là https://…:4433, mở được luôn", r["diem"][0]["web_modem"] == f"https://{NGOAI}:4433", r["diem"][0]["web_modem"])
+dat_luat([x for x in LUAT_DUNG if x[0] not in ("cam2", "cam2_rtsp")] + [GWR]); r = kiem(da, ma); Modem.vao = Modem.ra = 0; r2 = T.sua_tat_ca(G, da, ma, r, cd, log=lambda s: None)
+kt("G6: mất luật cam 2 → Sửa từ xa vào modem qua 4433 (HTTPS), mở lại đủ, cam 2 lên", muc(r2) == ["xanh", "xanh"] and Modem.vao == Modem.ra >= 1, (muc(r2), Modem.vao, Modem.ra, r["diem"][0]["cam"][1]["sua"], r2["bao_cao_sua"]))
+ma, da = du_an(0); dat_luat([x for x in LUAT_DUNG if x[0] not in ("cam2", "cam2_rtsp")] + [GWR]); r = json.loads(json.dumps(kiem(da, ma))); ma, da = du_an(0); r2 = T.sua_tat_ca(G, da, ma, r, cd, log=lambda s: None)
+kt("G7: app chưa từng mở cửa, thợ thêm tay GW 4433 → app tự thấy, Sửa từ xa dùng được luôn", r["diem"][0]["web_modem"].endswith(":4433") and muc(r2) == ["xanh", "xanh"], (r["diem"][0]["web_modem"], muc(r2)))
+import camlink_caixa as X
+kt("G8: Cài từ xa dò ra cửa modem ở 4433", {"port": 4433, "kieu": "vnpt_ax3000"} in X.do_cua(NGOAI)["modem"], X.do_cua(NGOAI))
+goi = []; _goc = C.upnp_goi
+C.upnp_goi = lambda igd, viec, ts: (goi.append((ts["NewPortMappingDescription"], ts["NewExternalPort"], ts["NewInternalPort"])), (500, "718 ConflictInMappingEntry") if ts["NewExternalPort"] == 4433 and ban else (200, ""))[1]
+ban = False; a = C.mo_cua_modem(None, "igd", GW, "admin", PW_MODEM, log=lambda s: None); ban = True; b = C.mo_cua_modem(None, "igd", GW, "admin", PW_MODEM, log=lambda s: None); C.upnp_goi = _goc
+kt("G9: modem bật UPnP → thêm GW 4433 → 443 qua UPnP; 4433 đã bị máy khác chiếm → lùi về 8098, không báo xong nhầm", a == (4433, "") and goi[0] == ("GW", 4433, 443) and b[0] == 8098, (a, b, goi))
+
+print(f"\n✓ 2.13.0 + 2.32.1 sửa modem từ xa: {dat}/{dat} đạt")
