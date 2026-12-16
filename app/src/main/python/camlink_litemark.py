@@ -175,6 +175,124 @@ def ghep_ghim(da, ghim):
     return ket, ghi_chu
 
 
+def _ten_rieng(t):
+    """Tên ghim dùng để nhận diện được; tên tự đặt theo số ("Điểm 5") thì không, vì số ghim hay đổi."""
+    c = _chuan(t)
+    return "" if not c or re.fullmatch(r"(diem|ghim|cam|camera|vi tri)?\s*\d*", c) else c
+
+
+def dong_bo_an_toan(da, ds):
+    """2.32.2 — dự án nhận từ LiteMark: cập nhật tên, vị trí, số ghim cho từng điểm. Sửa thẳng vào da, trả báo cáo.
+    KHÔNG ghép theo số ghim (LiteMark đánh số lại là trật). Thứ tự tin: mã cố định của ghim → mã TT → tên → chỗ cũ ≤ 30 m. Mỗi ghim một điểm.
+    Không đụng tên miền, user/pass, hồ sơ cài. Không xoá điểm nào. Ghép được dưới một nửa số điểm → coi như sai công trình, không đổi gì."""
+    ds = [g for g in ds if g.get("stt") is not None and g.get("lat") and g.get("lng")]
+    if not ds:
+        raise RuntimeError("LiteMark trả về danh sách ghim rỗng → giữ nguyên dữ liệu trên máy")
+    dm, cu = da["diem"], {s: (da.get("toa_do_goc") or {}).get(s) or (da.get("toa_do") or {}).get(s) for s in da["diem"]}
+    vt = lambda g: [float(g["lat"]), float(g["lng"])]
+    xa = lambda s, g: _khoang_cach(cu[s][0], cu[s][1], *vt(g)) if cu.get(s) else 1e9
+    ghep, dung = {}, set()
+
+    def lay(s, i):
+        ghep[s] = i
+        dung.add(i)
+    def theo(khoa_d, khoa_g):
+        gom = {}
+        for i, g in enumerate(ds):
+            if i not in dung and khoa_g(g):
+                gom.setdefault(khoa_g(g), []).append(i)
+        diem = {}
+        for s, d in dm.items():
+            if s not in ghep and khoa_d(d):
+                diem.setdefault(khoa_d(d), []).append(s)
+        for k, ss in diem.items():
+            ii = gom.get(k, [])
+            if len(ss) == 1 and len(ii) == 1:
+                lay(ss[0], ii[0])
+            elif ii:      # trùng mã / trùng tên: lấy cái đúng chỗ cũ, không có thì để đó báo lại
+                for m, s, i in sorted((xa(s, ds[i]), s, i) for s in ss for i in ii):
+                    if m <= 30 and s not in ghep and i not in dung:
+                        lay(s, i)
+    theo(lambda d: str(d.get("lm_id") or ""), lambda g: str(g.get("id") or ""))
+    theo(lambda d: _ma_vt(d.get("ten")) or _ma_vt(d.get("lm_ten")), lambda g: _ma_vt(g.get("ten")))
+    theo(lambda d: _ten_rieng(d.get("ten")), lambda g: _ten_rieng(g.get("ten")))
+    for m, s, i in sorted((xa(s, g), s, i) for s in dm if s not in ghep for i, g in enumerate(ds) if i not in dung):
+        a, b = _ma_vt(dm[s].get("ten")), _ma_vt(ds[i].get("ten"))
+        if m <= 30 and s not in ghep and i not in dung and not (a and b and a != b):
+            lay(s, i)
+    if len(ghep) * 2 < min(len(dm), len(ds)) or not ghep:
+        raise RuntimeError(f"Danh sách ghim LiteMark chỉ khớp {len(ghep)}/{len(dm)} điểm → có vẻ nhầm công trình, giữ nguyên dữ liệu trên máy")
+    bc = {"khop": len(ghep), "doi_ten": [], "doi_vi_tri": [], "them": [], "khong_thay": [], "nghi": [], "doi": False}
+    truoc = json.dumps([da.get("toa_do"), dm], sort_keys=True, ensure_ascii=False)
+    for s, i in ghep.items():
+        g, d = ds[i], dm[s]
+        ten = str(g.get("ten") or "").strip()
+        if ten and ten != d.get("ten"):
+            bc["doi_ten"].append(f"{d.get('ten', '')} → {ten}")
+            d["ten"] = ten
+        hien = (da.get("toa_do") or {}).get(s)
+        if hien and _khoang_cach(hien[0], hien[1], *vt(g)) > 5:
+            bc["doi_vi_tri"].append(f"{d['ten']}: dời {int(_khoang_cach(hien[0], hien[1], *vt(g)))} m")
+        da.setdefault("toa_do", {})[s] = vt(g)
+        da.setdefault("toa_do_goc", {})[s] = vt(g)
+        d["lm_stt"] = d["lm_tay"] = d["so_lm"] = str(g["stt"])
+        d["lm_chac"], d["lm_kc"], d["lm_ten"], d["lm_anh"] = True, 0, g.get("ten") or "", g.get("anh_dai_dien", d.get("lm_anh", ""))
+        if g.get("id"):
+            d["lm_id"] = str(g["id"])
+    co_mien = {str(d.get("domain") or "").lower() for d in dm.values()} - {""}
+    so = max([int(k) for k in dm if str(k).isdigit()] or [0])
+    for i, g in enumerate(ds):
+        if i in dung:
+            continue
+        so += 1
+        cam, bs = int(g.get("so_camera") or 0), int(g.get("so_camera_bs") or 0)
+        mien = str(g.get("tm_domain") or "").lower()
+        dm[str(so)] = {"ten": g.get("ten") or f"Điểm {g['stt']}", "domain": "" if mien in co_mien else mien, "u": "", "p": "", "so": cam + bs, "bs": bs, "map": "", "lm_stt": str(g["stt"]), "so_lm": str(g["stt"]),
+                       "lm_tay": str(g["stt"]), "lm_chac": True, "lm_ten": g.get("ten", ""), "lm_anh": g.get("anh_dai_dien", ""), "lm_so": cam + bs, **({"lm_id": str(g["id"])} if g.get("id") else {})}
+        da["toa_do"][str(so)] = vt(g)
+        da["toa_do_goc"][str(so)] = vt(g)
+        bc["them"].append(dm[str(so)]["ten"])
+    bc["khong_thay"] = [dm[s].get("ten", s) for s in dm if s not in ghep and str(dm[s].get("lm_stt") or "") and int(s if str(s).isdigit() else 0) <= so - len(bc["them"])]
+    for k in da.get("kho_ddns") or []:      # tên miền theo file bên cấp thuộc TT nào mà đang nằm ở điểm TT khác → chỉ báo
+        a = _ma_vt(k.get("ma"))
+        s = next((s for s, d in dm.items() if k.get("domain") and d.get("domain") == k["domain"]), None)
+        if a and s and _ma_vt(dm[s].get("ten")) and _ma_vt(dm[s]["ten"]) != a:
+            bc["nghi"].append(f"{k['domain']}: file bên cấp ghi {k.get('ma')}, app đang để ở {dm[s]['ten']} → kiểm lại, app không tự đổi")
+    bc["doi"] = json.dumps([da.get("toa_do"), dm], sort_keys=True, ensure_ascii=False) != truoc
+    da.setdefault("litemark", {})["ghim"] = {str(g["stt"]): {"ten": g.get("ten", ""), "lat": g["lat"], "lng": g["lng"]} for g in ds}
+    return bc
+
+
+def ke_dong_bo(bc):
+    """Báo cáo đồng bộ thành từng dòng cho người đọc."""
+    return ([f"Đổi tên: {x}" for x in bc["doi_ten"]] + [f"Đổi vị trí: {x}" for x in bc["doi_vi_tri"]] + [f"Thêm điểm mới: {x}" for x in bc["them"]]
+            + [f"{x}: không còn trên LiteMark, CamLink vẫn giữ điểm này" for x in bc["khong_thay"]] + [f"Tên miền cần xem: {x}" for x in bc["nghi"]])
+
+
+def doi_hang_doi(ma, da):
+    """Tin "đã cài" đang chờ gửi xếp theo số ghim cũ → xếp lại theo số ghim hiện tại của đúng điểm mang tên miền đó."""
+    cho = _doc(f"gan_{ma}.json", {})
+    so = {str(d.get("domain") or "").lower(): str(d["lm_stt"]) for d in da["diem"].values() if d.get("domain") and d.get("lm_stt")}
+    moi = {so.get(str(v.get("domain") or "").lower(), g): v for g, v in cho.items()}
+    if moi != cho:
+        _ghi(f"gan_{ma}.json", moi)
+
+
+def _so_ghim_hien(da, so_cu, ghim):
+    """Ghim người dùng đã chốt tay theo số → sau khi LiteMark đánh số lại thì nay mang số mấy. None = không chắc."""
+    c = ((da.get("litemark") or {}).get("ghim") or {}).get(str(so_cu))
+    if not c:
+        return str(so_cu) if str(so_cu) in ghim else None
+    gan = [g for g, v in ghim.items() if _khoang_cach(float(c["lat"]), float(c["lng"]), float(v["lat"]), float(v["lng"])) <= 30]
+    ten = [g for g, v in ghim.items() if _ten_rieng(c.get("ten")) and _ten_rieng(v.get("ten")) == _ten_rieng(c.get("ten"))]
+    for x in ([g for g in gan if g in ten], ten, gan):
+        if len(x) == 1:
+            return x[0]
+        if str(so_cu) in x:
+            return str(so_cu)
+    return None
+
+
 def dong_bo_ghim(ma, da, log=print):
     """Lấy ghim LiteMark về: ghép theo vị trí, dùng toạ độ ghim làm toạ độ chính; giữ toạ độ Excel ở toa_do_goc để đối chiếu."""
     lk = lien_ket(ma)
@@ -184,6 +302,22 @@ def dong_bo_ghim(ma, da, log=print):
     ghim = {str(d.get("stt")): d for d in kq.get("diem", []) if d.get("lat") and d.get("lng")}
     if not ghim:
         raise RuntimeError("Công trình LiteMark chưa có ghim nào")
+    if da.get("nguon") == "litemark":
+        bc = dong_bo_an_toan(da, list(ghim.values()))
+        ghi_chu = ke_dong_bo(bc)
+        da["litemark"].update(id=lk["id"], ten=kq.get("ten") or lk.get("ten", ""), luc_dong_bo=time.strftime("%d/%m/%Y %H:%M"), so_ghim=len(ghim), ghi_chu=ghi_chu, bao_cao=bc,
+                              bang_ghep=[f"{d.get('ten', '')[:34]} ↔ ghim LM {d.get('lm_stt')}" for d in da["diem"].values()])
+        log(f"🔗 LiteMark «{da['litemark']['ten']}»: khớp {bc['khop']}/{len(da['diem'])} điểm" + ("" if ghi_chu else ", không có gì phải đổi"))
+        for g in ghi_chu:
+            log("   · " + g)
+        return da, ghi_chu
+    for d in da["diem"].values():      # 2.32.2: ghim chốt tay trước đây nhớ bằng SỐ → đổi sang số hiện tại của đúng ghim đó
+        if d.get("lm_tay"):
+            n = _so_ghim_hien(da, d["lm_tay"], ghim)
+            if n is None:
+                d["lm_tay_cu"] = d.pop("lm_tay")
+            else:
+                d["lm_tay"] = n
     da.setdefault("toa_do_goc", dict(da.get("toa_do", {})))
     ket, ghi_chu = ghep_ghim(da, ghim)
     toa_do = {}
@@ -542,7 +676,25 @@ def tao_du_an_tu_lm(id_ct, ten_ct, log=print):
     return da
 
 
-KC_GAN_TOI_DA = 100   # m — dòng file có toạ độ: chỉ tự gán khi ≤ 100 m và là dòng DUY NHẤT trong 100 m quanh ghim; xa hơn thì loại khỏi danh sách chọn
+KC_GAN_TOI_DA = 100   # m — dòng file có toạ độ: chỉ TỰ GÁN khi ≤ 100 m và là dòng DUY NHẤT trong 100 m quanh ghim
+KC_CHO_TOI_DA = 150   # m — anh Huan 16/12: ngoài 150 m thì không được lên danh sách chờ để chọn
+
+
+def toa_do_ten_mien(da, k):
+    """Tên miền này thuộc chỗ nào: toạ độ trong file → ghim cùng mã TT → toạ độ tra theo tên chỗ. (None, "") = không biết."""
+    if k.get("toa_do"):
+        return k["toa_do"], "file"
+    ma = _ma_vt(k.get("ma")) or _ma_vt(k.get("ten"))
+    if ma:
+        cung = [s for s, d in da["diem"].items() if _ma_vt(d.get("ten") or d.get("lm_ten")) == ma]
+        if len(cung) == 1 and (da.get("toa_do") or {}).get(cung[0]):
+            return da["toa_do"][cung[0]], "cung_ma"
+    return (k["toa_do_uoc"], "ten_cho") if k.get("toa_do_uoc") else (None, "")
+
+
+def dang_chay_noi_khac(k):
+    """Tên miền đã có điểm khác chạy (theo DNS, xem camlink_core.soat_ten_mien). Trỏ về đúng modem chỗ đứng thì là của điểm này."""
+    return bool(k.get("dang_chay")) and not k["dang_chay"].get("day")
 
 
 def _so_cam(v):
@@ -692,6 +844,17 @@ def ghep_ddns(da, dong, log=print):
             trung.append((s, [dong[i]["no"] for _, i in sat]))
         else:
             chua_chac.append((s, [(dong[i]["no"], int(m)) for m, i in ds]))
+    moi = {d["domain"]: d for d in dong}
+    for k in da.get("kho_ddns") or []:      # 2.32.2: nạp file mới không làm mất tên miền đã dán / nhập tay, không làm mất user/pass đã có
+        n = moi.get(k.get("domain"))
+        if n is None:
+            dong.append(k)
+        elif n is not k:
+            if k.get("u") and not n.get("u"):
+                n["u"], n["p"] = k["u"], k.get("p", "")
+            for x in ("toa_do_uoc", "dia_chi_uoc", "dang_chay"):
+                if k.get(x) and not n.get(x):
+                    n[x] = k[x]
     da["kho_ddns"] = dong
     thieu = [s for s, x in da["diem"].items() if not x.get("domain")]
     khong_ghim = [d["no"] for d in dong if not d["dung"] and not d.get("gan_nhat")]
@@ -708,10 +871,13 @@ def ung_vien_ten_mien(da, stt):
     td = da.get("toa_do", {}).get(str(stt))
     out = []
     for i, d in enumerate(da.get("kho_ddns", [])):
-        if d.get("dung"):
+        if d.get("dung") or dang_chay_noi_khac(d):
             continue
-        kc = int(_khoang_cach(td[0], td[1], d["toa_do"][0], d["toa_do"][1])) if td and d.get("toa_do") else -1
-        if kc > KC_GAN_TOI_DA and not d.get("lech_ma"):   # dòng có toạ độ mà cách ghim > 100 m: loại, không cho chọn (trừ dòng CÙNG MÃ với ghim nhưng lệch chỗ — giữ để người dùng quyết)
+        vt = toa_do_ten_mien(da, d)[0]
+        kc = int(_khoang_cach(td[0], td[1], vt[0], vt[1])) if td and vt else -1
+        if kc < 0 and td and not (d.get("dang_chay") or {}).get("day"):      # không biết tên miền này ở đâu → không đưa lên, muốn chọn thì vào "Xem tất cả"
+            continue
+        if kc > KC_CHO_TOI_DA and not d.get("lech_ma"):   # dòng có toạ độ mà cách ghim > 100 m: loại, không cho chọn (trừ dòng CÙNG MÃ với ghim nhưng lệch chỗ — giữ để người dùng quyết)
             continue
         out.append({"i": i, "no": d["no"], "ten": d["ten"], "domain": d["domain"], "kc": kc, "so": d.get("so", 0)})
     out.sort(key=lambda x: (x["kc"] < 0, x["kc"]))

@@ -189,3 +189,5 @@ python3 tools/chay_test.py thu_hoiquy     # một bài
   Nhìn tem chỉ biết tên máy và mật khẩu, không biết giao diện. Mọi lệnh ghi lên bảng có sẵn phải đọc bảng trước, lấy dòng trống; đọc không ra thì dừng chứ không ghi.
 - 16/12/2026 — 2.32.1 mở Giám sát là về điểm đang đứng: app đã biết vị trí (dùng lúc cài) nhưng màn xem cam vẫn bắt chọn dự án rồi cuộn 48 điểm để tìm.
   Thứ app dùng ở màn này thì màn kia cũng phải dùng; tự nhảy chỉ khi người dùng chưa chạm gì, và vị trí cũ quá 20 giây thì bỏ (đang chạy xe).
+- 16/12/2026 — 2.32.2 dữ liệu dự án: lượt cài đọc file lúc bắt đầu rồi vài phút sau ghi đè cả file → tên miền thêm giữa chừng mất; điểm ghép với LiteMark bằng SỐ ghim nên LiteMark đánh số lại là trật tên + vị trí (đã học ở 2.17.5 và 2.17.8 mà ghim chốt tay vẫn nhớ bằng số). Danh sách chờ lọt tên miền ngoài 150 m vì "không biết ở đâu" được coi là "ở gần".
+  Chỗ ghi file chỉ có một, luôn trộn với bản trên máy và sao lưu trước; LƯU thứ người dùng vừa nhập trước khi làm việc có thể hỏng; không biết thì loại khỏi danh sách gợi ý chứ không cho lọt.

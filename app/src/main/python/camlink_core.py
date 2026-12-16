@@ -86,11 +86,104 @@ def _cac_du_an():
     return out
 
 
+# ---- 2.32.2: GHI DỮ LIỆU DỰ ÁN AN TOÀN. Trước đây ai đọc file trước rồi ghi sau cùng thì đè mất phần người khác vừa thêm
+# (lượt cài đọc lúc bắt đầu, vài phút sau ghi lại cả file → tên miền thêm giữa chừng biến mất).
+_KHOA_DA = threading.RLock()
+_THIEU = object()
+
+
+class _DuAn(dict):
+    """Dự án đọc từ máy, nhớ kèm bản lúc đọc để khi ghi biết CHÍNH MÌNH đã đổi gì."""
+    luc_doc = None
+
+
 def _doc_du_an(ma):
-    with open(os.path.join(_thu_muc_du_an(), ma + ".json"), encoding="utf-8") as f:
-        da = json.load(f)
+    with _KHOA_DA, open(os.path.join(_thu_muc_du_an(), ma + ".json"), encoding="utf-8") as f:
+        tho = f.read()
+    da = _DuAn(json.loads(tho))
+    da.luc_doc = tho
     _so_cam_theo_ho_so(da)
     return da
+
+
+def _tron(g, m, d, duong=()):
+    """Trộn 3 bên: g = lúc đọc, m = bản của mình, d = trên máy bây giờ. Ai đổi phần nào giữ phần đó; cùng đổi một chỗ thì người ghi sau."""
+    if d is _THIEU:
+        return _THIEU if m == g else m
+    if m is _THIEU:
+        return _THIEU if d == g else d
+    if m == g:
+        return d
+    if d == g or m == d:
+        return m
+    if isinstance(m, dict) and isinstance(d, dict):
+        g = g if isinstance(g, dict) else {}
+        ra = {}
+        for k in list(d) + [k for k in m if k not in d]:
+            v = _tron(g.get(k, _THIEU), m.get(k, _THIEU), d.get(k, _THIEU), duong + (k,))
+            if v is not _THIEU:
+                ra[k] = v
+        if len(duong) == 2 and duong[0] == "diem":      # tên miền + user + pass là MỘT bộ: không lấy tên miền bên này với mật khẩu bên kia
+            bo = ("domain", "u", "p", "dom_nguon")
+            nguon = m if any(m.get(k) != g.get(k) for k in bo[:3]) else d
+            for k in bo:
+                if k in nguon:
+                    ra[k] = nguon[k]
+                else:
+                    ra.pop(k, None)
+        return ra
+    if duong == ("kho_ddns",) and isinstance(m, list) and isinstance(d, list):
+        ten = lambda x: str((x or {}).get("domain") or "").lower()
+        gt, mt = {ten(x): x for x in (g if isinstance(g, list) else [])}, {ten(x): x for x in m}
+        ra = [_tron(gt.get(ten(x), {}), mt[ten(x)], x, duong + (0,)) if ten(x) in mt else x for x in d]
+        co = {ten(x) for x in d}
+        return ra + [x for x in m if ten(x) not in co]
+    return m
+
+
+def _giu_ten_mien(cu, moi):
+    """Tên miền đã có trên máy thì KHÔNG BAO GIỜ mất: điểm không dùng nữa thì về danh sách kèm user/pass."""
+    def tat(da):
+        out = {}
+        for s, x in list((da.get("diem") or {}).items()) + [("", k) for k in da.get("kho_ddns") or []]:
+            dm = str((x or {}).get("domain") or "").strip().lower()
+            if dm:
+                o = out.setdefault(dm, {"u": "", "p": "", "x": x})
+                if x.get("u") and not o["u"]:
+                    o["u"], o["p"] = x.get("u", ""), x.get("p", "")
+        return out
+    a, b = tat(cu), tat(moi)
+    for dm, o in a.items():
+        if dm not in b:
+            kho = moi.setdefault("kho_ddns", [])
+            kho.append({"no": str(len(kho) + 1), "ma": str(o["x"].get("ma") or ""), "ten": o["x"].get("ten", "") if "no" in o["x"] else dm.split(".")[0].replace("-", " "), "domain": dm, "u": o["u"], "p": o["p"],
+                        "so": 0, "bs": 0, "map": o["x"].get("map", "") if "no" in o["x"] else "", "toa_do": o["x"].get("toa_do"), "dung": "", "nguon": f"app giữ lại {time.strftime('%d/%m %H:%M')}"})
+        elif o["u"] and not b[dm]["u"]:      # còn tên miền mà mất user/pass → trả lại
+            for x in [*(moi.get("diem") or {}).values(), *(moi.get("kho_ddns") or [])]:
+                if str(x.get("domain") or "").strip().lower() == dm and not x.get("u"):
+                    x["u"], x["p"] = o["u"], o["p"]
+
+
+def _cot_loi(da):
+    return ({s: [d.get(k) for k in ("ten", "domain", "u", "p", "lm_stt")] for s, d in (da.get("diem") or {}).items()}, da.get("toa_do"),
+            sorted([str(k.get("domain")), str(k.get("u")), str(k.get("p"))] for k in da.get("kho_ddns") or []))
+
+
+SAO_LUU_TOI_DA = 40
+
+
+def _sao_luu(ma, tho):
+    tm = os.path.join(GOC, "sao_luu", ma)
+    os.makedirs(tm, exist_ok=True)
+    goc = time.strftime("%Y%m%d_%H%M%S")
+    i, f = 0, os.path.join(tm, goc + "_000.json")
+    while os.path.exists(f):
+        i += 1
+        f = os.path.join(tm, f"{goc}_{i:03d}.json")
+    with open(f, "w", encoding="utf-8") as fh:
+        fh.write(tho)
+    for x in sorted(os.listdir(tm))[:-SAO_LUU_TOI_DA]:
+        os.remove(os.path.join(tm, x))
 
 
 def _so_cam_theo_ho_so(da):
@@ -113,8 +206,41 @@ def _so_cam_theo_ho_so(da):
 
 
 def _ghi_du_an(ma, da):
-    with open(os.path.join(_thu_muc_du_an(), ma + ".json"), "w", encoding="utf-8") as f:
-        json.dump(da, f, ensure_ascii=False)
+    """Chỗ ghi file dự án DUY NHẤT: khoá · trộn với phần người khác vừa ghi · không để mất tên miền · sao lưu · ghi tạm rồi thay nguyên khối."""
+    f = os.path.join(_thu_muc_du_an(), ma + ".json")
+    with _KHOA_DA:
+        tho = None
+        try:
+            with open(f, encoding="utf-8") as fh:
+                tho = fh.read()
+            tren_may = json.loads(tho)
+        except FileNotFoundError:
+            tren_may = None
+        except (OSError, ValueError):      # file đang hỏng: cất lại, không vứt
+            tren_may = None
+            if tho:
+                _sao_luu(ma, tho)
+        ra = da
+        if tren_may is not None:
+            goc = getattr(da, "luc_doc", None)
+            if goc is not None and goc != tho:
+                ra = _tron(json.loads(goc), dict(da), tren_may)
+            _giu_ten_mien(tren_may, ra)
+            if ra is not da or ra.get("kho_ddns"):
+                _dong_bo_kho(ra)
+            if _cot_loi(tren_may) != _cot_loi(ra):
+                _sao_luu(ma, tho)
+        moi = json.dumps(ra, ensure_ascii=False)
+        with open(f + ".tmp", "w", encoding="utf-8") as fh:
+            fh.write(moi)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(f + ".tmp", f)
+        if isinstance(da, _DuAn):      # người gọi ghi tiếp lần nữa thì tính từ bản này
+            if ra is not da:
+                da.clear()
+                da.update(ra)
+            da.luc_doc = moi
 
 
 def _chuan(s):
@@ -189,8 +315,23 @@ def nhap_excel(duong_dan, ten_file, log):
                 v["hieu_chinh"] = dc.get("hieu_chinh", [])
             if dc.get("rieng"):      # nạp lại file không làm mất user/pass riêng đã nhập cho điểm
                 v["rieng"] = dc["rieng"]
-        _ghi_du_an(ma, {"ten": ten, "diem": ds, "toa_do": toa_do, "da_xong": cu.get("da_xong", {}),
-                        "ho_so": cu.get("ho_so", {})})
+        # 2.32.2: nạp lại file chỉ CẬP NHẬT: giữ danh sách tên miền, liên kết LiteMark, dấu vết cam, và điểm đã thêm trong app
+        mien = {v["domain"] for v in ds.values()}
+        for k, d0 in (cu.get("diem") or {}).items():
+            if k not in ds:
+                if not d0.get("domain") or str(d0["domain"]).lower() not in mien:
+                    ds[k] = d0
+            else:
+                for x, gt in d0.items():
+                    if x.startswith("lm_") or x in ("so_lm", "chung"):
+                        ds[k].setdefault(x, gt)
+        td_cu = {k: v for k, v in (cu.get("toa_do_goc") or cu.get("toa_do") or {}).items() if k in ds}
+        moi = dict(cu, ten=ten, diem=ds, da_xong=cu.get("da_xong", {}), ho_so=cu.get("ho_so", {}))
+        if cu.get("litemark"):      # vị trí đang theo ghim LiteMark: toạ độ trong file chỉ để đối chiếu
+            moi["toa_do_goc"] = {**td_cu, **toa_do}
+        else:
+            moi["toa_do"] = {**td_cu, **toa_do}
+        _ghi_du_an(ma, moi)
         canh = _diem_trung_vi_tri(ma, toa_do)
         for c in canh:
             log("⚠ " + c)
@@ -390,6 +531,22 @@ def lam_moi_so_ghim(ma, log=print, ep=False):
     except Exception as e:
         log(f"⚠ Chưa lấy được số ghim LiteMark mới nhất ({e}) → giữ số đang hiện")
         return 0
+    if da.get("nguon") == "litemark":      # 2.32.2: đồng bộ luôn tên + vị trí, ghép theo mã TT / chỗ đứng chứ không theo số ghim
+        _SO_LM_LUC[ma] = _t.time()
+        so_cu = {s: str(d.get("so_lm") or "") for s, d in da["diem"].items()}
+        try:
+            bc = L.dong_bo_an_toan(da, ds)
+        except RuntimeError as e:
+            log(f"⚠ {e}")
+            return 0
+        doi = sum(1 for s, d in da["diem"].items() if str(d.get("so_lm") or "") != so_cu.get(s))
+        if doi or bc["doi"]:
+            da["so_lm_luc"] = _t.time()
+            _ghi_du_an(ma, da)
+            L.doi_hang_doi(ma, da)
+            for c in L.ke_dong_bo(bc):
+                log("🔗 " + c)
+        return doi
     doi = 0
     for st in da.get("diem", {}):
         g, _ = L.ghim_moi_cua(da, st, ds)
@@ -425,11 +582,19 @@ def _so_hien(d, stt):
 def gan_so_hien(ma, kq):
     """Gắn "so_hien" (số LiteMark hiện tại) vào từng điểm của kết quả kiểm — màn Kiểm tra từ xa / Giám sát hiện số này."""
     try:
-        dm = _doc_du_an(ma).get("diem", {})
+        da = _doc_du_an(ma)
+        dm = da.get("diem", {})
     except Exception:
-        dm = {}
+        da, dm = {}, {}
     for p in (kq or {}).get("diem", []):
-        p["so_hien"] = _so_hien(dm.get(str(p.get("stt"))), p.get("stt"))
+        d = dm.get(str(p.get("stt")))
+        p["so_hien"] = _so_hien(d, p.get("stt"))
+        if d and da.get("nguon") == "litemark":      # 2.32.2: kết quả quét cũ vẫn hiện đúng tên, vị trí hiện tại của LiteMark
+            p["ten"] = d.get("ten") or p.get("ten", "")
+            td = (da.get("toa_do") or {}).get(str(p.get("stt")))
+            if td:
+                p["lat"], p["lng"] = td
+                p["map"] = f"https://maps.google.com/?q={td[0]:.6f},{td[1]:.6f}"
     return kq
 
 
@@ -1776,8 +1941,10 @@ def lm_dong_bo(ma, log):
     da = _doc_du_an(ma)
     da, ghi_chu = L.dong_bo_ghim(ma, da, log)
     _ghi_du_an(ma, da)
+    L.doi_hang_doi(ma, da)
     L.gui_bu(ma, log)
-    return json.dumps({"ok": True, "ten": da["litemark"]["ten"], "so_ghim": da["litemark"]["so_ghim"], "ghi_chu": ghi_chu,
+    bc = da["litemark"].get("bao_cao") or {}
+    return json.dumps({"ok": True, "doi_ten": bc.get("doi_ten", []), "doi_vi_tri": bc.get("doi_vi_tri", []), "them": bc.get("them", []), "ten": da["litemark"]["ten"], "so_ghim": da["litemark"]["so_ghim"], "ghi_chu": ghi_chu,
                        "bang_ghep": da["litemark"].get("bang_ghep", [])}, ensure_ascii=False)
 
 
@@ -1884,6 +2051,7 @@ def ung_vien_ten_mien(ma, stt):
 
 def tat_ca_ten_mien(ma, stt):
     """MỌI tên miền trong kho của dự án, kể cả đã dùng: tên miền nào đang ở điểm nào (để người dùng tự chọn / chuyển, không bị kẹt)."""
+    import camlink_litemark as L
     da = _doc_du_an(ma)
     if _dong_bo_kho(da):
         _ghi_du_an(ma, da)
@@ -1897,7 +2065,7 @@ def tat_ca_ten_mien(ma, stt):
             except Exception:
                 da_cai = ""
         out.append({"i": i, "domain": k.get("domain", ""), "giu": giu, "ten_giu": (da["diem"].get(giu) or {}).get("ten", "") if giu else "",
-                    "da_cai": bool(da_cai), "co_pass": bool(k.get("u") and k.get("p"))})
+                    "da_cai": bool(da_cai), "chay_ip": (k.get("dang_chay") or {}).get("ip", "") if not giu and L.dang_chay_noi_khac(k) else "", "co_pass": bool(k.get("u") and k.get("p"))})
     return json.dumps(out, ensure_ascii=False)
 
 
@@ -1918,6 +2086,64 @@ def chuyen_ten_mien(ma, stt, i):
     return dom
 
 
+def tra_dns(dom):
+    """IP công cộng tên miền đang trỏ; '' nếu không tra được."""
+    import socket
+    try:
+        return socket.gethostbyname(dom)
+    except OSError:
+        return ""
+
+
+def ip_cho_dung():
+    """IP công cộng của mạng điện thoại đang dùng (đứng trong WiFi modem thì là IP của điểm)."""
+    try:
+        return C.hoi_ip_ngoai()
+    except Exception:
+        return ""
+
+
+_SOAT_LUC = {}
+
+
+def soat_ten_mien(ma):
+    """2.32.2 — tên miền nào trong danh sách chờ thật ra ĐÃ có điểm chạy. Tên miền chưa cài đều trỏ chung một IP (nơi bên cấp tạo ra nó);
+    cam đã cài thì tự cập nhật về IP riêng của điểm. Chỉ ĐỌC DNS, không đụng thiết bị. Gọi ở luồng nền. Trả JSON {dang_chay: [...], tra_duoc: n}."""
+    from concurrent.futures import ThreadPoolExecutor
+    da = _doc_du_an(ma)
+    cho = [k for k in da.get("kho_ddns", []) if k.get("domain") and not k.get("dung")]
+    co = [d["domain"] for d in da["diem"].values() if d.get("domain")]
+    if not cho:
+        return json.dumps({"dang_chay": [], "tra_duoc": 0})
+    with ThreadPoolExecutor(16) as ex:
+        ip = dict(zip([k["domain"] for k in cho] + co, ex.map(tra_dns, [k["domain"] for k in cho] + co)))
+        day = ip_cho_dung()
+    dem = {}
+    for v in ip.values():
+        if v:
+            dem[v] = dem.get(v, 0) + 1
+    chung = {v for v, n in dem.items() if n >= 2}      # IP nhiều tên miền cùng trỏ = chưa cài; không có IP chung nào thì không có gì để so → không kết luận
+    ds, doi = [], False
+    for k in cho:
+        v = ip.get(k["domain"])
+        if not v:
+            if k.get("dang_chay"):
+                ds.append(k["domain"])
+            continue
+        moi = {"ip": v, "luc": time.strftime("%d/%m %H:%M"), "day": v == day} if chung and v not in chung else None
+        if bool(moi) != bool(k.get("dang_chay")) or (moi and (moi["ip"], moi["day"]) != (k["dang_chay"].get("ip"), k["dang_chay"].get("day"))):
+            doi = True
+            if moi:
+                k["dang_chay"] = moi
+            else:
+                k.pop("dang_chay", None)
+        if moi:
+            ds.append(k["domain"])
+    if doi:
+        _ghi_du_an(ma, da)
+    return json.dumps({"dang_chay": ds, "tra_duoc": sum(1 for v in ip.values() if v)}, ensure_ascii=False)
+
+
 def gan_ten_mien(ma, stt, i):
     import camlink_litemark as L
     da = _doc_du_an(ma)
@@ -1927,7 +2153,7 @@ def gan_ten_mien(ma, stt, i):
 
 
 # ------------------------------------------------------------------ 2.15.1: chọn tên miền theo GPS chỗ đứng (Huan 04/12)
-BAN_KINH_TM = 100      # m — chỉ đưa tên miền trong bán kính này quanh chỗ thợ đứng
+BAN_KINH_TM = 150      # m (anh Huan 16/12) — chỉ đưa tên miền trong bán kính này quanh chỗ thợ đứng
 SO_UNG_VIEN = 3
 
 
@@ -1987,21 +2213,30 @@ def _ung_vien_gps(da, stt, lat=None, lng=None):
     out = []
     if goc:
         for i, k in enumerate(da.get("kho_ddns", [])):
-            if k.get("dung"):
+            if k.get("dung") or L.dang_chay_noi_khac(k):
                 continue
-            t, nguon = (k["toa_do"], "file") if k.get("toa_do") else ((k["toa_do_uoc"], "ten_cho") if k.get("toa_do_uoc") else (None, ""))
+            if (k.get("dang_chay") or {}).get("day"):      # DNS của nó trỏ đúng về modem đang đứng → chắc nhất
+                out.append({"i": i, "domain": k.get("domain", ""), "ten": k.get("ten", ""), "ma": k.get("ma", ""), "kc": 0, "nguon": "modem_nay"})
+                continue
+            t, nguon = L.toa_do_ten_mien(da, k)
             if not t:
                 continue
             kc = int(L._khoang_cach(goc[0], goc[1], t[0], t[1]))
             if kc <= BAN_KINH_TM:
                 out.append({"i": i, "domain": k.get("domain", ""), "ten": k.get("ten", ""), "ma": k.get("ma", ""), "kc": kc, "nguon": nguon})
-    out.sort(key=lambda x: x["kc"])
+    out.sort(key=lambda x: (x["nguon"] != "modem_nay", x["kc"]))
     out = out[:SO_UNG_VIEN]
     tu = -1
-    if out and (len(out) == 1 or (out[1]["kc"] >= 2 * out[0]["kc"] and out[1]["kc"] - out[0]["kc"] >= 30)):
+    ma_diem = L._ma_vt(da["diem"][str(stt)].get("ten"))
+    ma_tm = (L._ma_vt(out[0]["ma"]) or L._ma_vt(out[0]["ten"])) if out else ""
+    if out and out[0]["nguon"] == "modem_nay":
+        tu = out[0]["i"]
+    elif ma_diem and ma_tm and ma_diem != ma_tm:
+        pass      # tên miền của TT khác: chỉ đưa ra cho chọn, không tự lấy
+    elif out and (len(out) == 1 or (out[1]["kc"] >= 2 * out[0]["kc"] and out[1]["kc"] - out[0]["kc"] >= 30)):
         if out[0]["nguon"] != "ten_cho" or _danh_gia_uoc(da)["tin_cay"] is not False:
             tu = out[0]["i"]
-    co_td = sum(1 for k in da.get("kho_ddns", []) if not k.get("dung") and (k.get("toa_do") or k.get("toa_do_uoc")))
+    co_td = sum(1 for k in da.get("kho_ddns", []) if not k.get("dung") and L.toa_do_ten_mien(da, k)[0])
     return {"ds": out, "tu_lay": tu, "goc": "gps" if lat is not None else ("ghim" if goc else ""), "co_toa_do": co_td}
 
 
@@ -2754,10 +2989,18 @@ def dat_ten_mien_tay(ma, stt, domain, u="", p=""):
         if k != str(stt) and str(d.get("domain") or "").lower() == dom:
             return f"Tên miền này đã gán cho điểm {k}. {d.get('ten', '')} — mỗi điểm một tên miền."
     x = da["diem"][str(stt)]
-    for k in da.get("kho_ddns", []):          # trùng dòng trong kho của bên cấp thì đánh dấu đã dùng
-        if str(k.get("domain") or "").lower() == dom and not k.get("dung"):
-            k["dung"] = str(stt)
-    x.update(domain=dom, u=str(u or "").strip(), p=str(p or "").strip(), dom_nguon=f"nhập tay tại cột {time.strftime('%d/%m %H:%M')}")
+    u, p = str(u or "").strip(), str(p or "").strip()
+    kho = da.setdefault("kho_ddns", [])
+    k = next((k for k in kho if str(k.get("domain") or "").lower() == dom), None)
+    if k is None:      # 2.32.2: LƯU vào danh sách của dự án trước, cài hỏng hay đổi điểm thì lần sau chọn lại, không phải nhập lại
+        k = {"no": str(len(kho) + 1), "ten": dom.split(".")[0].replace("-", " "), "domain": dom, "u": u, "p": p, "so": 0, "bs": 0, "map": "", "toa_do": None, "nguon": f"nhập tay {time.strftime('%d/%m %H:%M')}"}
+        kho.append(k)
+    if u:
+        k["u"], k["p"] = u, p
+    else:
+        u, p = k.get("u", ""), k.get("p", "")
+    k["dung"] = str(stt)
+    x.update(domain=dom, u=u, p=p, dom_nguon=f"nhập tay tại cột {time.strftime('%d/%m %H:%M')}")
     _ghi_du_an(ma, da)
     return ""
 
@@ -2841,13 +3084,16 @@ def dan_ten_mien(ma, van_ban):
         co_td += 1 if td else 0
         if not (u and p):
             thieu.append(dom)
+    i_moi = -1
+    if len({b[0] for b in bo}) == 1:      # dán đúng một tên miền → màn hình gán luôn cho điểm đang đứng
+        i_moi = next((i for i, k in enumerate(kho) if str(k.get("domain") or "").lower() == bo[0][0] and not gan.get(bo[0][0])), -1)
     tu_gan = 0
     if any(k.get("toa_do") for k in kho) and da.get("toa_do"):
         truoc = sum(1 for d in da["diem"].values() if d.get("domain"))
         da, _ = L.ghep_ddns(da, kho, lambda *_: None)
         tu_gan = sum(1 for d in da["diem"].values() if d.get("domain")) - truoc
     _ghi_du_an(ma, da)
-    return json.dumps({"them": len(them), "trung": trung, "ds": them, "thieu_pass": thieu, "co_toa_do": co_td, "tu_gan": tu_gan, "loi": ""}, ensure_ascii=False)
+    return json.dumps({"them": len(them), "trung": trung, "i_moi": i_moi, "ds": them, "thieu_pass": thieu, "co_toa_do": co_td, "tu_gan": tu_gan, "loi": ""}, ensure_ascii=False)
 
 
 def thong_tin_ten_mien(ma, stt):

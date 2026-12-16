@@ -795,7 +795,26 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); xuLyLink(intent) }
 
     /** Điểm (dự án nhận từ LiteMark) chưa có tên miền → chọn tên miền TẠI CỘT trước khi cài. */
+    private val soatLuc = HashMap<String, Long>()
+    /** 2.32.2: tra DNS xem tên miền nào trong danh sách chờ thật ra đã có điểm chạy, rồi mới hiện. Chạy nền, chờ tối đa 6 giây; 2 phút mới tra lại. */
+    private fun soatTenMien(ma: String, xong: () -> Unit) {
+        if (System.currentTimeMillis() - (soatLuc[ma] ?: 0L) < 120_000) { xong(); return }
+        datTrangThai("⏳ Đang kiểm tên miền nào đã dùng…", LAM)
+        var da = false
+        val tiep = { if (!da) { da = true; if (!isFinishing) xong() } }
+        thread {
+            try { core.callAttr("soat_ten_mien", ma); soatLuc[ma] = System.currentTimeMillis() } catch (_: Exception) {}
+            ui.post { tiep() }
+        }
+        ui.postDelayed({ tiep() }, 6_000)
+    }
+
     private fun xacNhanCai(ma: String, stt: String, m: Int, canhBao: String?) {
+        val coTen = try { core.callAttr("ten_mien_diem", ma, stt).toString().isNotEmpty() } catch (_: Exception) { true }
+        if (coTen) xacNhanCaiBuoc(ma, stt, m, canhBao) else soatTenMien(ma) { xacNhanCaiBuoc(ma, stt, m, canhBao) }
+    }
+
+    private fun xacNhanCaiBuoc(ma: String, stt: String, m: Int, canhBao: String?) {
         val chung = try { core.callAttr("chung_cua", ma, stt).toString() } catch (_: Exception) { "" }
         if (chung.isNotEmpty()) {      // ghim dùng chung modem điểm khác: không cài riêng, không đòi tên miền
             AlertDialog.Builder(this).setTitle("Ghim dùng chung modem").setMessage(chung).setPositiveButton("Đã hiểu", null).show()
@@ -855,7 +874,7 @@ class MainActivity : Activity() {
         khung.setPadding(dp(20), dp(8), dp(20), dp(4))
         val loiNhan = TextView(this)
         loiNhan.textSize = 15f
-        loiNhan.text = "$ten\n\n" + (if (lyDo.isNotEmpty()) lyDo else if (can) "Không có tên miền nào trong 100 m quanh chỗ anh đứng." else "Dự án chưa có tên miền của bên cấp.") +
+        loiNhan.text = "$ten\n\n" + (if (lyDo.isNotEmpty()) lyDo else if (can) "Không có tên miền chưa dùng nào trong 150 m quanh chỗ anh đứng." else "Dự án chưa có tên miền của bên cấp.") +
             " Không có tên miền thì app không đặt được DDNS lên cam và không kiểm tra từ xa được điểm này.\n\nChọn một cách:"
         khung.addView(loiNhan)
         var hop: AlertDialog? = null
@@ -877,7 +896,9 @@ class MainActivity : Activity() {
     }
 
     /** Đổi tên miền của điểm: chỉ liệt kê tên miền CHƯA dùng (gần ghim nhất trước); tên miền cũ được trả về kho. */
-    private fun doiTenMien(ma: String, stt: String, m: Int, canhBao: String?) {
+    private fun doiTenMien(ma: String, stt: String, m: Int, canhBao: String?) = soatTenMien(ma) { doiTenMienBuoc(ma, stt, m, canhBao) }
+
+    private fun doiTenMienBuoc(ma: String, stt: String, m: Int, canhBao: String?) {
         val ten = core.callAttr("ten_diem", ma, stt).toString()
         val ds = try { org.json.JSONArray(core.callAttr("ung_vien_ten_mien", ma, stt).toString()) } catch (e: Exception) { org.json.JSONArray() }
         val nhan = ArrayList<String>()
@@ -891,7 +912,7 @@ class MainActivity : Activity() {
         nhan.add("⌨ Nhập tay tên miền")
         nhan.add("📚 Xem tất cả tên miền (kể cả đang dùng ở điểm khác)")
         AlertDialog.Builder(this)
-            .setTitle(if (soTm == 0) "Kho không còn tên miền chưa dùng" else "Chọn tên miền cho điểm (chỉ hiện tên miền chưa dùng)")
+            .setTitle(if (soTm == 0) "Không có tên miền chưa dùng trong 150 m" else "Chọn tên miền: chưa dùng, trong 150 m")
             .setItems(nhan.toTypedArray()) { _, i ->
                 when {
                     i < soTm -> {
@@ -925,6 +946,7 @@ class MainActivity : Activity() {
             val d = ds.getJSONObject(i)
             val giu = d.optString("giu")
             d.optString("domain") + "\n   " + when {
+                giu.isEmpty() && d.optString("chay_ip").isNotEmpty() -> "🔴 đã có điểm chạy tên miền này (IP ${d.optString("chay_ip")})"
                 giu.isEmpty() -> "✅ chưa dùng"
                 giu == stt -> "● đang là tên miền của điểm này"
                 else -> "⛔ đang ở điểm $giu" + (if (d.optString("ten_giu").isNotEmpty()) " (${d.optString("ten_giu")})" else "") + (if (d.optBoolean("da_cai")) " — điểm đó ĐÃ CÀI" else " — điểm đó chưa cài")
@@ -944,7 +966,10 @@ class MainActivity : Activity() {
             .setItems(nhan.toTypedArray()) { _, i ->
                 val d = ds.getJSONObject(i)
                 val giu = d.optString("giu")
-                if (giu.isEmpty() || giu == stt) chot(i)
+                if (giu.isEmpty() && d.optString("chay_ip").isNotEmpty()) AlertDialog.Builder(this).setTitle("Tên miền này đã có điểm chạy")
+                    .setMessage("${d.optString("domain")} đang trỏ về IP ${d.optString("chay_ip")}, tức là đã cài ở một điểm. Dùng lại cho điểm $stt thì điểm kia mất tên miền.")
+                    .setPositiveButton("Vẫn dùng") { _, _ -> chot(i) }.setNegativeButton("Chọn cái khác") { _, _ -> tatCaTenMien(ma, stt, m, canhBao) }.show()
+                else if (giu.isEmpty() || giu == stt) chot(i)
                 else AlertDialog.Builder(this).setTitle("Tên miền đang ở điểm $giu")
                     .setMessage("${d.optString("domain")} đang gán cho điểm $giu" + (if (d.optBoolean("da_cai")) " và điểm đó ĐÃ CÀI cam với tên miền này" else "") +
                         ".\n\nChuyển sang điểm $stt thì điểm $giu thành \"chưa có tên miền\" trong app (cam ở điểm $giu không bị đổi gì).\n\nChỉ chuyển khi chắc tên miền này thuộc điểm $stt.")
@@ -1011,7 +1036,12 @@ class MainActivity : Activity() {
                 nhatKy.ghi(bao + " (dán từ tin nhắn)")
                 android.widget.Toast.makeText(this, bao, android.widget.Toast.LENGTH_LONG).show()
                 capNhatTieuDe()
-                if (kq.optInt("them") == 0) {      // toàn tên miền đã có sẵn → không quay vòng về hộp cũ: mở danh sách để chọn / chuyển
+                val iMoi = kq.optInt("i_moi", -1)
+                val chuaCo = try { core.callAttr("ten_mien_diem", ma, stt).toString().isEmpty() } catch (_: Exception) { false }
+                if (iMoi >= 0 && (chuaCo || kq.optInt("them") > 0)) {      // dán đúng một tên miền: đã lưu vào danh sách, gán luôn cho điểm này
+                    try { core.callAttr("gan_ten_mien", ma, stt, iMoi) } catch (e: Exception) { nhatKy.ghi("⚠ " + (e.message ?: "")) }
+                    daLuuTenMien(ma, stt, m, canhBao)
+                } else if (kq.optInt("them") == 0) {      // toàn tên miền đã có sẵn → không quay vòng về hộp cũ: mở danh sách để chọn / chuyển
                     android.widget.Toast.makeText(this, "Các tên miền vừa dán đã có sẵn trong dự án. Chọn trong danh sách.", android.widget.Toast.LENGTH_LONG).show()
                     tatCaTenMien(ma, stt, m, canhBao)
                 } else xacNhanCai(ma, stt, m, canhBao)      // quay lại đúng bước chọn tên miền cho điểm đang cài
@@ -1114,15 +1144,25 @@ class MainActivity : Activity() {
             .setTitle("Tên miền cho: $ten")
             .setMessage(if (loi.isEmpty()) "Nhập đúng tên miền bên cấp giao cho điểm này." else "⚠ $loi")
             .setView(hop)
-            .setPositiveButton("Lưu và cài") { _, _ ->
+            .setPositiveButton("Lưu vào danh sách") { _, _ ->
                 val v = o.map { it.text.toString().trim() }
                 val kq = core.callAttr("dat_ten_mien_tay", ma, stt, v[0], v[1], v[2]).toString()
                 if (kq.isNotEmpty()) { nhapTenMien(ma, stt, m, canhBao, ten, kq, v); return@setPositiveButton }
-                nhatKy.ghi("Đã nhập tên miền ${v[0].lowercase()} cho $ten (nhập tay tại cột)")
-                xacNhanCaiThat(ma, stt, m, canhBao)
+                nhatKy.ghi("Đã lưu tên miền ${v[0].lowercase()} vào danh sách, gán cho $ten (nhập tay)")
+                daLuuTenMien(ma, stt, m, canhBao)
             }
             .setNegativeButton("Quay lại") { _, _ -> xacNhanCai(ma, stt, m, canhBao) }
             .show()
+    }
+
+    /** 2.32.2 (anh Huan 16/12): LƯU trước, cài sau. Tên miền + user/pass đã nằm trong danh sách dự án; cài hỏng thì lần sau khỏi nhập lại. */
+    private fun daLuuTenMien(ma: String, stt: String, m: Int, canhBao: String?) {
+        val dom = try { core.callAttr("ten_mien_diem", ma, stt).toString() } catch (_: Exception) { "" }
+        capNhatTieuDe()
+        AlertDialog.Builder(this).setTitle("✔ Đã lưu vào danh sách")
+            .setMessage("$dom\ncho ${core.callAttr("ten_diem", ma, stt)}\n\nCài bây giờ hay để sau đều được, lần sau không phải nhập lại.")
+            .setPositiveButton("Cài điểm này") { _, _ -> xacNhanCaiThat(ma, stt, m, canhBao) }
+            .setNegativeButton("Để sau", null).show()
     }
 
     /** Bảng kiểm tra trước khi cài: chế độ, điểm, mạng WiFi, việc sẽ làm. */
