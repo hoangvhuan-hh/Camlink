@@ -54,7 +54,7 @@ def khop(ten, x0, x1):
     """Làn vẽ trên màn phóng to phải nằm đúng chỗ x0..x1 (phần bề ngang hình), hình phải đúng 16:9."""
     im = Image.open(f"{KQ}/{ten}.png").convert("RGB"); w, h = im.size
     y = int(h * .17); sang = [x for x in range(w) if sum(im.getpixel((x, y))) > 60]; a, b = sang[0], sang[-1]
-    def mep(mau): q = [x for x in range(w) if any(sum(abs(u - v) for u, v in zip(p, mau)) < 60 for p in [im.getpixel((x, yy)) for yy in range(int(h * .5), int(h * .7), 9)])]; return (q[0], q[-1]) if q else None
+    def mep(mau): q = [x for x in range(w) if any(sum(abs(u - v) for u, v in zip(p, mau)) < 60 for p in [im.getpixel((x, yy)) for yy in range(int(h * .5), int(h * .9), 9)])]; return (q[0], q[-1]) if q else None
     ds = [m for m in map(mep, ((54, 211, 153), (245, 185, 66), (226, 75, 74))) if m]      # viền làn: xanh, vàng (đang đếm), đỏ (đã báo)
     m0, m1 = (w - h * 16 / 9) / 2, (w + h * 16 / 9) / 2; can = (m0 + x0 * (m1 - m0), m0 + x1 * (m1 - m0))
     print(f"{ten}: hình {a}–{b} (cần {m0:.0f}–{m1:.0f}) · làn {ds} (cần {can[0]:.0f}–{can[1]:.0f})")
