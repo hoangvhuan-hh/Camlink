@@ -64,7 +64,7 @@ dinh = do_dinh(); chup("0_dinh"); sh(f"am force-stop {PK}"); print(adb("install"
 if not dinh: sys.exit("✖ TRƯỢT: khung không dính vào xe")
 # ---- 2.32.1: mở Giám sát là về đúng điểm đang đứng (GPS giả cách điểm 2 khoảng 20 m); ở xa thì giữ lưới
 def dung_o(lat, ten):
-    sh(f"am force-stop {PK}; logcat -c; settings put secure location_mode 3"); adb("emu", "geo", "fix", "106.80", str(lat)); sh(f"am start -n {PK}/.GiamSatActivity --es file {F}/kq4.json --es ma thudung")
+    sh(f"am force-stop {PK}; logcat -c; settings put secure location_mode 3"); adb("emu", "geo", "fix", "106.80", str(lat)); time.sleep(25); adb("emu", "geo", "fix", "106.80", str(lat)); sh(f"am start -n {PK}/.GiamSatActivity --es file {F}/kq4.json --es ma thudung")
     for _ in range(8): time.sleep(2); adb("emu", "geo", "fix", "106.80", str(lat))
     chup(ten); return [l.split("DUNG ")[1].strip() for l in sh("logcat -d -s CamAI:I").splitlines() if "DUNG " in l]
 gan, xa = dung_o(10.9602, "0_dung_gan"), dung_o(10.9550, "0_dung_xa"); print("đang đứng:", gan, xa)
