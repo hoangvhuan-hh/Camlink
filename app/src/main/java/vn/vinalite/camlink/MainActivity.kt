@@ -2165,9 +2165,11 @@ class MainActivity : Activity() {
     }
 
     /** Bấm thẻ "x/y cam · n điểm lỗi": app ĐÃ biết điểm nào lỗi nên vào thẳng điểm đó và tự sửa từ xa — không hỏi lại dự án (Huan chốt 26/11). */
-    private fun moDiemLoi() {
+    private fun moDiemLoi(chiMa: String) {
         if (ban() || !sanSang()) return
-        val dl = try { org.json.JSONArray(core.callAttr("diem_loi_tat_ca").toString()) } catch (_: Exception) { org.json.JSONArray() }
+        val het = try { org.json.JSONArray(core.callAttr("diem_loi_tat_ca").toString()) } catch (_: Exception) { org.json.JSONArray() }
+        val dl = org.json.JSONArray()
+        for (i in 0 until het.length()) if (het.getJSONObject(i).optString("ma") == chiMa) dl.put(het.getJSONObject(i))
         fun vao(d: org.json.JSONObject) = startActivity(Intent(this, TuXaActivity::class.java)
             .putExtra("ma", d.optString("ma")).putExtra("toi_diem", d.optString("stt")).putExtra("tu_sua", true))
         when {
@@ -2180,9 +2182,8 @@ class MainActivity : Activity() {
                     .setNegativeButton("Đóng", null).show()
             }
             else -> {      // không có điểm lỗi: mở thẳng dự án vừa kiểm gần nhất
-                val m = try { org.json.JSONObject(core.callAttr("tong_quan").toString()).optString("gan_nhat_ma") } catch (_: Exception) { "" }
                 val i = Intent(this, TuXaActivity::class.java)
-                if (m.isNotEmpty()) i.putExtra("ma", m)
+                if (chiMa.isNotEmpty()) i.putExtra("ma", chiMa)
                 startActivity(i)
             }
         }
@@ -2217,38 +2218,53 @@ class MainActivity : Activity() {
         }
         if (!coFile) { buoc("BƯỚC 1 / 2", "Thêm dự án", "Chọn file khảo sát Excel của dự án.", "📁  Chọn file Excel") { moFile() }; return }
         if (!coPass) { buoc("BƯỚC 2 / 2", "Nhập user / pass", "Của cam và modem — nhập một lần, app nhớ.", "🔑  Nhập user / pass") { hopCaiDat() }; return }
-        val j = try { org.json.JSONObject(core.callAttr("tong_quan").toString()) } catch (e: Exception) { org.json.JSONObject() }
-        val soDa = j.optInt("du_an", core.callAttr("so_du_an").toInt())
-        val tong = j.optInt("tong_cam"); val dat = j.optInt("dat"); val loi = j.optInt("diem_loi")
+        // 2.33.1 (anh Huan 16/12): tiến độ của ĐÚNG MỘT dự án — cam đã cài / tổng cam dự án · %; không cộng dự án khác
+        val j = try { org.json.JSONObject(core.callAttr("trang_chu").toString()) } catch (e: Exception) { org.json.JSONObject() }
+        val ma = j.optString("ma"); val nhieu = j.optInt("so_du_an") > 1
+        val tong = j.optInt("tong"); val xong = j.optInt("da_cai"); val loi = j.optInt("diem_loi"); val pt = j.optInt("pt")
+        val ten = chu(j.optString("ten") + (if (nhieu) "  ▾" else ""), 15f, M_CHU, dam = true)
+        if (nhieu) { ten.setPadding(0, dp(2), 0, dp(6)); ten.setOnClickListener { doiDuAnTrangChu(j) } }
+        dhThe.addView(ten)
         if (tong == 0) {
             dhThe.addView(chu("Sẵn sàng", 30f, M_XANH, dam = true))
-            dhThe.addView(chu("$soDa dự án đang quản lý · chưa kiểm từ xa lần nào", 13f, M_MO), lpDoc(tren = 2))
+            dhThe.addView(chu("${j.optInt("diem")} điểm · chưa ghi số cam", 13f, M_MO), lpDoc(tren = 2))
             dhThe.addView(chu("Tới điểm: vào WiFi modem rồi bấm Cài điểm này.", 13f, M_MO), lpDoc(tren = 8))
             return
         }
-        val lon = android.text.SpannableString("$dat/$tong cam đang lên")
-        lon.setSpan(android.text.style.ForegroundColorSpan(Color.parseColor(if (dat == tong) M_XANH else M_DO)), 0, dat.toString().length, 0)
-        lon.setSpan(android.text.style.RelativeSizeSpan(0.62f), "$dat/$tong".length, lon.length, 0)
+        val lon = android.text.SpannableString("$xong/$tong cam đã cài · $pt%")
+        lon.setSpan(android.text.style.ForegroundColorSpan(Color.parseColor(M_XANH)), 0, xong.toString().length, 0)
+        lon.setSpan(android.text.style.RelativeSizeSpan(0.55f), "$xong/$tong".length, lon.length, 0)
         dhThe.addView(chu(lon, 34f, M_CHU, dam = true))
-        dhThe.addView(chu("$soDa dự án đang quản lý", 13f, M_MO), lpDoc(tren = 2))
+        val thanh = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+        thanh.max = tong; thanh.progress = xong
+        thanh.progressTintList = android.content.res.ColorStateList.valueOf(Color.parseColor(M_XANH))
+        dhThe.addView(thanh, LinearLayout.LayoutParams(-1, dp(10)).apply { topMargin = dp(4) })
         val h = LinearLayout(this)
         h.orientation = LinearLayout.HORIZONTAL
-        fun o(so: String, ten: String, mau: String, nang: Float) {
+        fun o(so: String, nhan: String, mau: String, nang: Float) {
             val v = LinearLayout(this)
             v.orientation = LinearLayout.VERTICAL
             val s = chu(so, 17f, mau, dam = true)
             s.maxLines = 1; s.ellipsize = android.text.TextUtils.TruncateAt.END
             v.addView(s)
-            v.addView(chu(ten, 12f, M_MO))
+            v.addView(chu(nhan, 12f, M_MO))
             h.addView(v, LinearLayout.LayoutParams(0, -2, nang))
         }
+        o((tong - xong).toString(), "cam còn lại", M_CHU, 1f)
         o(loi.toString(), "điểm lỗi", if (loi > 0) M_DO else M_CHU, 1f)
-        o(j.optString("gan_nhat").ifEmpty { "—" }, "lần kiểm gần nhất", M_CHU, 3f)
-        val dangTd = j.optInt("theo_doi")
-        if (dangTd > 0) o(dangTd.toString(), "đang theo dõi", M_CHU, 1.4f)
-        dhThe.addView(h, lpDoc(tren = 14))
-        dhThe.setOnClickListener { moDiemLoi() }
+        o(j.optString("luc").ifEmpty { "—" }, "lần kiểm gần nhất", M_CHU, 2f)
+        dhThe.addView(h, lpDoc(tren = 12))
+        if (j.optInt("chua_ghi_so") > 0) dhThe.addView(chu("${j.optInt("chua_ghi_so")} điểm chưa ghi số cam nên chưa tính vào tổng", 12f, M_MO), lpDoc(tren = 8))
+        dhThe.setOnClickListener { moDiemLoi(ma) }
         if (loi > 0) dhChamGS.visibility = android.view.View.VISIBLE
+    }
+
+    private fun doiDuAnTrangChu(j: org.json.JSONObject) {
+        val ds = j.optJSONArray("ds") ?: return
+        val ten = Array(ds.length()) { ds.getJSONObject(it).optString("ten") }
+        AlertDialog.Builder(this).setTitle("Xem tiến độ dự án nào?")
+            .setItems(ten) { _, i -> try { core.callAttr("chon_du_an", ds.getJSONObject(i).optString("ma")) } catch (_: Exception) {}; lamMoiTrangChu() }
+            .setNegativeButton("Đóng", null).show()
     }
 
     // ---------------- 2.12: trang Dự án — đầu trang cố định (nút thêm, cài đặt chung, lọc, tìm), danh sách từng dòng gọn

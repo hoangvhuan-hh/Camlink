@@ -239,6 +239,10 @@ def dong_bo_an_toan(da, ds):
         d["lm_chac"], d["lm_kc"], d["lm_ten"], d["lm_anh"] = True, 0, g.get("ten") or "", g.get("anh_dai_dien", d.get("lm_anh", ""))
         if g.get("id"):
             d["lm_id"] = str(g["id"])
+        so = int(g.get("so_camera") or 0) + int(g.get("so_camera_bs") or 0)      # 2.33.1: tổng cam dự án theo LiteMark hiện tại
+        if so > 0 and so != int(d.get("lm_so") or 0):      # chỉ khi LiteMark ĐỔI số: số người dùng chốt tay / đếm thực tế trong app thì giữ
+            d["lm_so"] = so
+            d["so"] = max(so, int(d.get("so_thuc") or 0))
     co_mien = {str(d.get("domain") or "").lower() for d in dm.values()} - {""}
     so = max([int(k) for k in dm if str(k).isdigit()] or [0])
     for i, g in enumerate(ds):

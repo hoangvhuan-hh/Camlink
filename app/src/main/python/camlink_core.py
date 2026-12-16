@@ -811,6 +811,10 @@ def chay(ma, stt, may_ip, gw, log, nguon=""):
             pass
         return "BAN|" + cau
     _DANG_CAI.update(ma=ma, stt=str(stt))
+    try:
+        chon_du_an(ma)      # Trang chủ hiện tiến độ của dự án đang làm
+    except OSError:
+        pass
     t0 = _dong_ho()
     try:
         _chay_that(ma, stt, may_ip, gw, log, nguon)
@@ -1458,7 +1462,7 @@ def _chay_that(ma, stt, may_ip, gw, log, nguon=""):
                                            "wan_modem": k.get("wan_modem", ""), "ip_ngoai": k.get("ip_ngoai", ""), "modem_kieu": k.get("modem_kieu", ""),
                                            "sua_tu_xa": k.get("sua_tu_xa") or {},
                                            "cam": [{"so": c["so"], "ip": c["ip"], "mac": c.get("mac", ""),
-                                                    "model": c.get("model", "")} for c in k.get("cam", [])]}
+                                                    "model": c.get("model", ""), "ok": bool(c.get("ok"))} for c in k.get("cam", [])]}
         # Số cam của điểm theo SỰ THẬT vừa đếm tại chỗ: file/ghim ghi ít hơn (vd "0 cam") thì nâng lên, để Giám sát / Kiểm tra từ xa
         # hiện đủ cam. Không tự GIẢM (cam có thể đang mất điện) — giảm thì người dùng sửa tay.
         x_d = da["diem"][stt]
@@ -2964,6 +2968,69 @@ def qt_doi_pin(pin_cu, pin_moi):
 
 
 # ------------------------------------------------------------------ 2.4: tổng quan cho màn hình chính đồ hoạ
+def _cam_da_cai(da, k, ls, tong):
+    """Số cam ĐÃ CÀI của một điểm: app cài đạt · hoặc đang lên · hoặc từng thấy (cài tay). Cam đã cài mà đang rớt vẫn là đã cài."""
+    hs = ((da.get("ho_so") or {}).get(k) or {}).get("cam") or []
+    if (da.get("da_xong") or {}).get(k):
+        n = len(hs) or tong
+    else:
+        bc = ((da.get("ho_so") or {}).get(k) or {}).get("bao_cao") or []
+        n = max(sum(1 for c in hs if c.get("ok")), sum(1 for b in bc if b.get("xong") and re.fullmatch(r"Cam \d+", str(b.get("ngan") or ""))))
+    ma_cam = ((da.get("vet") or {}).get(k) or {}).get("mac") or []
+    la_mac = sum(1 for m in ma_cam if re.fullmatch(r"([0-9A-F]{2}[:-]){5}[0-9A-F]{2}", str(m).upper()))      # một cam có thể bị ghi cả serial lẫn MAC → không cộng hai loại
+    return min(tong, max(n, la_mac, len(ma_cam) - la_mac, sum(1 for c in (ls.get(k) or {}).get("cam", []) if c.get("muc") == "xanh")))
+
+
+def tien_do_du_an(ma):
+    """2.33.1 (anh Huan 16/12) — tiến độ của ĐÚNG MỘT dự án: cam đã cài / tổng cam của dự án (theo LiteMark / file, kể cả điểm chưa tới). Chỉ đọc máy, không chạm mạng."""
+    da = _doc_du_an(str(ma))
+    diem, ls = da.get("diem", {}), _lich_su_kiem(str(ma))
+    tong = xong = 0
+    for k in diem:
+        if _chung(diem[k]):      # ghim dùng chung modem: cam của nó đã tính ở điểm đặt modem
+            continue
+        n = max([int(diem[k].get("so") or 0)] + list(_cam_chung(da, k)))
+        tong += n
+        xong += _cam_da_cai(da, k, ls, n)
+    kq = [p for k, p in ls.items() if k in diem]
+    import camlink_tuxa as T
+    try:
+        with open(T._f_lich_su(GOC, str(ma)), encoding="utf-8") as fh:
+            gan = json.load(fh).get("diem") or []
+    except (OSError, ValueError):
+        gan = []
+    return json.dumps({"ma": str(ma), "ten": da.get("ten", ""), "tong": tong, "da_cai": xong, "pt": xong * 100 // tong if tong else 0, "diem": len(diem),
+                       "chua_ghi_so": sum(1 for d in diem.values() if not _chung(d) and not int(d.get("so") or 0)),
+                       "dang_len": sum(1 for p in kq for c in p.get("cam", []) if c.get("muc") == "xanh"), "diem_loi": sum(1 for p in gan if p.get("muc") != "xanh"),
+                       "luc": (ls.get("_luc") or {}).get("luc", "")}, ensure_ascii=False)
+
+
+def _f_du_an_chinh():
+    return os.path.join(GOC, "du_an_chinh.txt")
+
+
+def chon_du_an(ma):
+    """Dự án hiện ở Trang chủ: người dùng bấm chọn, hoặc tự đổi theo dự án vừa cài."""
+    with open(_f_du_an_chinh(), "w", encoding="utf-8") as fh:
+        fh.write(str(ma))
+
+
+def trang_chu():
+    """Thẻ Trang chủ: tiến độ một dự án — đang cài → đã chọn / vừa cài → vừa kiểm gần nhất → dự án đầu. Kèm danh sách để đổi."""
+    tq = json.loads(tong_quan())
+    ds = [{"ma": x["ma"], "ten": x["ten"]} for x in tq["ds"]]
+    co = {x["ma"] for x in ds}
+    try:
+        with open(_f_du_an_chinh(), encoding="utf-8") as fh:
+            chon = fh.read().strip()
+    except OSError:
+        chon = ""
+    ma = next((m for m in (_DANG_CAI.get("ma"), chon, tq.get("gan_nhat_ma")) if m in co), ds[0]["ma"] if ds else "")
+    ra = json.loads(tien_do_du_an(ma)) if ma else {"ma": "", "tong": 0}
+    ra.update(so_du_an=len(ds), ds=ds, theo_doi=tq.get("theo_doi", 0))
+    return json.dumps(ra, ensure_ascii=False)
+
+
 def tong_quan():
     """Số liệu cho thẻ trạng thái ở trang chủ đồ hoạ — CHỈ đọc kết quả kiểm gần nhất đã lưu, không chạm mạng."""
     import camlink_tuxa as T
