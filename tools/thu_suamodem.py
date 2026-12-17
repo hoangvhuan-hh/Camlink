@@ -291,6 +291,22 @@ dat_luat([x for x in LUAT_DUNG if x[0] not in ("cam2", "cam2_rtsp")] + [GWR]); r
 kt("G6: mất luật cam 2 → Sửa từ xa vào modem qua 4433 (HTTPS), mở lại đủ, cam 2 lên", muc(r2) == ["xanh", "xanh"] and Modem.vao == Modem.ra >= 1, (muc(r2), Modem.vao, Modem.ra, r["diem"][0]["cam"][1]["sua"], r2["bao_cao_sua"]))
 ma, da = du_an(0); dat_luat([x for x in LUAT_DUNG if x[0] not in ("cam2", "cam2_rtsp")] + [GWR]); r = json.loads(json.dumps(kiem(da, ma))); ma, da = du_an(0); r2 = T.sua_tat_ca(G, da, ma, r, cd, log=lambda s: None)
 kt("G7: app chưa từng mở cửa, thợ thêm tay GW 4433 → app tự thấy, Sửa từ xa dùng được luôn", r["diem"][0]["web_modem"].endswith(":4433") and muc(r2) == ["xanh", "xanh"], (r["diem"][0]["web_modem"], muc(r2)))
+# 17/12/2026 (điểm 42 TT12): lượt cài dở chỉ lưu cam 2, modem chưa có luật cho cam 1, cửa GW 4433 đang mở → bấm Sửa từ xa là app tự thêm luật cho cam 1
+def do_dang(may):
+    ma, da = du_an(0); da["diem"]["1"]["so"] = 1 if "1" in da["diem"] else 1
+    for k in da["diem"]: da["diem"][k]["so"] = 1; da["ho_so"][k] = dict(da["ho_so"].get(k) or {}, web_modem=0, luat=[], cam=[{"so": 2, "ip": "127.0.9.201", "mac": c2.mac}])
+    _ds = M.ds_may; M.ds_may = lambda m: [{"ip": x, "mac": "", "ten": ""} for x in may]
+    dat_luat([x for x in LUAT_DUNG if x[0] not in ("cam1", "cam1_rtsp")] + [GWR]); n0 = len(Modem.nat)
+    try:
+        r = json.loads(json.dumps(kiem(da, ma))); return r, T.sua_tat_ca(G, da, ma, r, cd, log=lambda s: None), n0
+    finally: M.ds_may = _ds
+r, r2, n0 = do_dang(["127.0.9.200", "127.0.9.201"])
+r0 = [(c["so"], c["muc"]) for c in json.loads(json.dumps(r))["diem"][0]["cam"]]
+kt("H1: lượt cài dở chưa lưu cam 1 → Sửa từ xa thêm đúng luật 8080 + 554 → cam 1 và 2 đều lên", [c["so"] for c in r2["diem"][0]["cam"]] == [1, 2] and muc(r2) == ["xanh", "xanh"] and len(Modem.nat) == n0 + 2, (r0, muc(r2), Modem.nat, r2["bao_cao_sua"]))
+r, r2, n0 = do_dang(["127.0.9.201", "127.0.9.108"])
+kt("H2: modem không thấy cam ở IP quy ước → KHÔNG thêm luật mò, nói các máy đang nối", len(Modem.nat) == n0 and "127.0.9.108" in json.dumps(r2["bao_cao_sua"], ensure_ascii=False), r2["bao_cao_sua"])
+r, r2, n0 = do_dang([])
+kt("H3: modem không cho đọc danh sách máy → không thêm luật mò, chỉ đường Mở thêm cam", len(Modem.nat) == n0 and "Mở thêm cam qua modem" in json.dumps(r2["bao_cao_sua"], ensure_ascii=False), r2["bao_cao_sua"])
 import camlink_caixa as X
 kt("G8: Cài từ xa dò ra cửa modem ở 4433", {"port": 4433, "kieu": "vnpt_ax3000"} in X.do_cua(NGOAI)["modem"], X.do_cua(NGOAI))
 goi = []; _goc = C.upnp_goi

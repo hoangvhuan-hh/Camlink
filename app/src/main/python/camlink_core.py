@@ -1582,7 +1582,7 @@ def _chay_that(ma, stt, may_ip, gw, log, nguon=""):
         # Số cam của điểm theo SỰ THẬT vừa đếm tại chỗ: file/ghim ghi ít hơn (vd "0 cam") thì nâng lên, để Giám sát / Kiểm tra từ xa
         # hiện đủ cam. Không tự GIẢM (cam có thể đang mất điện) — giảm thì người dùng sửa tay.
         x_d = da["diem"][stt]
-        n_that = len(k.get("cam", []))
+        n_that = max([len(k.get("cam", []))] + [int(c.get("so") or 0) for c in k.get("cam", [])] + [int(r.get("so") or 0) + 1 for r in C.CAP.values()])      # 17/12: kết quả chỉ còn cam 2 thì điểm vẫn là 2 cam
         if n_that > int(x_d.get("so") or 0):
             x_d.setdefault("goc", {"so": x_d.get("so"), "bs": x_d.get("bs")})
             cu_so = int(x_d.get("so") or 0)
@@ -2493,7 +2493,7 @@ def do_ddns(ma, ep=False):
         for k, d in diem.items():
             if not ip[k] or dem[ip[k]] >= 3:      # ≥ 3 tên miền cùng một IP = tên miền chưa gắn lên cam nào (bên cấp tạo chung một chỗ)
                 continue
-            cong = {i + 1: (C.HTTP[i], C.RTSP[i]) for i in range(min(len(C.HTTP), max([1, int(d.get("so") or 0)] + list(_cam_chung(da, k)))))}
+            cong = {i + 1: (C.HTTP[i], C.RTSP[i]) for i in range(min(len(C.HTTP), max([T.so_cam_biet(d, (da.get("ho_so") or {}).get(k), T.cam_theo_so_cap(da, k))[0]] + list(_cam_chung(da, k)))))}
             for c in (ls.get(k) or {}).get("cam") or []:      # cổng thật đã biết (thợ đặt ngoài quy ước) thì dùng cổng đó
                 if c.get("so") and c.get("http"):
                     n = int(c["so"])

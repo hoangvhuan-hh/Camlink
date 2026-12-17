@@ -22,10 +22,10 @@ class Ov:      # cam trả lời ONVIF nhưng chậm → có ô cam thật, khô
     def co(s): return s.p in MO and s.p != 4433
     def thong_tin(s): raise TimeoutError("chậm")
 C.Onvif = Ov
-def chay(mo, d=None, ho_so=None, kieu="im_lang"):
+def chay(mo, d=None, ho_so=None, kieu="im_lang", cap=None):
     MO.clear(); MO.update(mo); KIEU[0] = kieu
     dm = dict({"ten": "TT12", "domain": "tt-a.ddns.net", "so": 1}, **(d or {}))
-    r = T.kiem_du_an(tempfile.mkdtemp(), {"ten": "x", "diem": {"43": dm}, "ho_so": {"43": ho_so} if ho_so else {}}, "x", {}, lambda t: None, tu_sua=False)
+    r = T.kiem_du_an(tempfile.mkdtemp(), {"ten": "x", "diem": {"43": dm}, "ho_so": {"43": ho_so} if ho_so else {}, "cap_ip": {"43": cap} if cap else {}}, "x", {}, lambda t: None, tu_sua=False)
     return r["diem"][0]
 def dung(p):
     c = {x["so"]: x for x in p["cam"]}
@@ -40,4 +40,13 @@ p = chay({8081, 5541}, {"so_thuc": 1, "so_tay": True}); kt("D4: đã xác nhận
 p = chay({8088, 554}); kt("D5: cổng ngoài quy ước 8088 → vẫn là cam 1 đổi cổng", len(p["cam"]) == 1 and p["cam"][0]["so"] == 1 and p["cam"][0]["http"] == 8088)
 p = chay({8080, 8081, 554, 5541}, {"so": 2}); kt("D6: đủ 2 cam → cam 1, cam 2", [(c["so"], c["http"]) for c in p["cam"]] == [(1, 8080), (2, 8081)])
 kt("D7: app không đoán cam của điểm khác", "có thể là cam" not in open(T.__file__, encoding="utf-8").read())
+# 17/12/2026 07:26 (anh Huan: "có thể đã cài cam nhưng chưa lưu cấu hình nên app chỉ mới ghi nhận một điểm") — đúng: hồ sơ lượt cài dở ghi 1 cam thì app lấy luôn 1, bỏ số LiteMark
+def hai(p): return [c["so"] for c in p["cam"]] == [1, 2] and p["tong"] != "ĐẠT" and p["cam"][0]["muc"] != "do"
+HS1 = {"cam": [{"so": 1, "ip": "192.168.1.200"}]}
+p = chay({8080, 554}, {"so": 2}, HS1); kt("E1: LiteMark ghi 2, lượt cài dở lưu 1 cam, chỉ 8080 lên → vẫn 2 ô, không báo 1/1 đạt", hai(p), [(c["so"], c["nhan"]) for c in p["cam"]])
+p = chay({8080, 554}, {"so": 2, "so_thuc": 1}, HS1); kt("E2: số 1 do app TỰ đếm lúc cài dở không đè số 2 của LiteMark", hai(p), p["so"])
+p = chay({8080, 554}, {"so": 1}, HS1, cap={"aa": {"so": 0, "xong": True}, "bb": {"so": 1, "xong": False}}); kt("E3: app bị tắt giữa lúc cài cam 2 (sổ cấp IP còn 2 cam) → 2 ô", hai(p), p["so"])
+p = chay({8080, 554}, {"so": 1, "so_thuc": 1, "so_tay": True}, HS1, cap={"bb": {"so": 1}}); kt("E4: người dùng đã chốt 1 cam → giữ 1/1", len(p["cam"]) == 1, p["so"])
+p = chay({8081, 5541, 4433}); kt("E5: modem mở 4433 → có nút Sửa từ xa tự thêm luật cho cam thiếu", p["cam"][0]["sua"] == ["them_nat"] and p.get("cua_modem") == 4433, p["cam"][0]["sua"])
+p = chay({8081, 5541}); kt("E6: modem không mở ra ngoài → không mời Sửa từ xa", p["cam"][0]["sua"] == [])
 print("KẾT QUẢ: đạt")

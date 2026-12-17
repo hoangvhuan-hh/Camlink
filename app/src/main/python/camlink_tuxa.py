@@ -185,17 +185,37 @@ def kiem_diem(stt, d, cd, anh_dir, ma, ho_so=None):
         return kq
 
 
+_CAP_DU = {}      # {điểm: số cam theo sổ cấp IP} của dự án đang kiểm — sổ này lưu ngay lúc cấp nên còn đúng cả khi lượt cài bị tắt giữa chừng
+
+
+def nguoi_chot_so(d):
+    """Người dùng đã tự chốt số cam của điểm (khác với số app tự đếm lúc cài)."""
+    return bool(d.get("so_tay")) or any(str(h.get("ly_do", "")).startswith("Người dùng xác nhận") for h in d.get("hieu_chinh") or [])
+
+
+def cam_theo_so_cap(da, k):
+    """Số cam cao nhất app từng cấp IP ở điểm này (cam 1 → 1, cam 2 → 2…)."""
+    return max([int(r.get("so") or 0) + 1 for r in ((da.get("cap_ip") or {}).get(str(k)) or {}).values()] or [0])
+
+
+def so_cam_biet(d, ho_so=None, cap=0):
+    """17/12 điểm 42: hồ sơ lượt cài dở ghi 1 cam từng ĐÈ số 2 của LiteMark → app báo 1/1 đạt. Số app tự đếm chỉ được nâng lên, không được hạ xuống;
+    chỉ người dùng chốt tay mới hạ được. Trả (số cam, nguồn)."""
+    if nguoi_chot_so(d):
+        return max(1, int(d.get("so_thuc") or d.get("so") or 0)), "số cam thực tế đã sửa trong app"
+    cam = (ho_so or {}).get("cam") or []
+    ds = [(int(d.get("so") or 0), "số cam theo file khảo sát (Camera + Camera BS)"), (int(d.get("so_thuc") or 0), "số cam đếm thực tế lúc cài"),
+          (max([len(cam)] + [int(c.get("so") or 0) for c in cam]), "số cam tìm thấy lúc cài"), (int(cap or 0), "số cam app đã cấp IP lúc cài")]
+    n, nguon = max(ds, key=lambda x: x[0])
+    return min(max(1, n), len(C.HTTP)), nguon
+
+
 def _kiem_diem_goc(stt, d, cd, anh_dir, ma, ho_so=None):
     dom = d["domain"]
     cd = C.cd_diem(d, cd)      # user/pass nhập riêng cho điểm được ưu tiên
     cu, cp = cd.get("cam_user", "admin"), cd.get("cam_pw", "")
     so_file = max(int(d.get("so") or 0), 1)
-    if d.get("so_thuc"):
-        so, nguon_so = int(d["so_thuc"]), "số cam thực tế đã sửa trong app"
-    elif ho_so and ho_so.get("cam"):
-        so, nguon_so = len(ho_so["cam"]), "số cam tìm thấy lúc cài"
-    else:
-        so, nguon_so = so_file, "số cam theo file khảo sát (Camera + Camera BS)"
+    so, nguon_so = so_cam_biet(d, ho_so, _CAP_DU.get(str(stt), 0))
     luc = time.strftime("%H:%M:%S %d/%m/%Y")
     kq = {"stt": stt, "so_hien": str(d.get("so_lm") or stt), "ten": d["ten"], "domain": dom, "noip_user": d.get("u", ""), "noip_pass": d.get("p", ""),
           "ip": "", "tong": "", "muc": XANH, "viec": [], "web_modem": "", "cam": [], "luc": luc,
@@ -293,7 +313,13 @@ def _kiem_diem_goc(stt, d, cd, anh_dir, ma, ho_so=None):
     du_kien = {c["http"] for c in cams}
     # 2.33.5 (điểm 42 TT12): điểm ghi 1 cam, 8080 im mà 8081 có cam → 8081 là cổng của CAM 2, không phải "cam 1 đổi cổng".
     # Giữ đúng số cam theo cổng và nói rõ cam nào chưa thông; người dùng đã tự chốt số cam thì theo người dùng
-    chot = d.get("so_tay") or any(str(h.get("ly_do", "")).startswith("Người dùng xác nhận") for h in d.get("hieu_chinh") or [])
+    chot = nguoi_chot_so(d)
+    luu = {int(c.get("so") or 0) for c in (ho_so or {}).get("cam") or []}
+    len_so = [C.HTTP.index(x) + 1 for x in cam_port if x in C.HTTP]
+    if luu and len_so and not chot:      # 17/12: lượt cài dở chưa lưu cam này → là "chưa cài / chưa mở cổng xong", không phải cam từng chạy rồi hỏng
+        for c in cams:
+            if c["so"] not in luu and c["http"] not in cam_port:
+                c["chua_thong"] = len_so[0]
     if len(cam_port) <= so and not chot:
         for x in cam_port:
             n = C.HTTP.index(x) + 1 if x in C.HTTP else 0
@@ -324,9 +350,9 @@ def _kiem_diem_goc(stt, d, cd, anh_dir, ma, ho_so=None):
                 cua = [x for x in (wm, C.PORT_GW, C.PORT_WEB_MODEM) if x and x in web_khac]
                 _ket(c, VANG, f"Cổng {m} đang có cam {c['chua_thong']}, còn cổng {c['http']} của cam {c['so']} " +
                      ("bị modem từ chối: modem chưa có luật mở cổng này" if c["t_http"] == "tu_choi" else "không trả lời: modem chưa mở cổng này hoặc cam chưa cài xong"),
-                     [f"Trang modem đang mở ở cổng {cua[0]}: vào Cài từ xa, nhập {dom}, bấm Làm lượt hỗ trợ riêng, bấm Mở thêm cam qua modem rồi chọn cam còn thiếu." if cua else
+                     [f"Trang modem đang mở ở cổng {cua[0]}: " + ("bấm Sửa từ xa, app vào modem thêm luật cho cam này. Không được thì " if wm and wm in web_khac else "") + f"vào Cài từ xa, nhập {dom}, bấm Làm lượt hỗ trợ riêng, bấm Mở thêm cam qua modem rồi chọn cam còn thiếu." if cua else
                       "Từ ngoài không thấy trang modem nên chưa sửa từ xa được: đứng tại điểm bấm Cài điểm này, app giữ cam đã chạy và làm cam còn thiếu."],
-                     [], f"Cổng {c['http']} chưa thông")
+                     ["them_nat"] if wm and wm in web_khac else [], f"Cổng {c['http']} chưa thông")
                 c["t_rtsp"], c["ms_rtsp"] = ket.get(c["rtsp"], ("im_lang", 0))
                 return
             goi_y = [f"Thực tế quét {dom} thấy {len(cam_port)} cam, file ghi {so_file} cam."]
@@ -824,6 +850,8 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
     ho_so = da.get("ho_so", {})
     _DP.clear()
     _DP.update(gom_du_phong(da))
+    _CAP_DU.clear()
+    _CAP_DU.update({str(k): cam_theo_so_cap(da, k) for k in diem})
     toa_do = da.get("toa_do", {})
     # chế độ NHANH: điểm lần trước toàn ĐẠT → lấy lại từ lịch sử, phát live để xác minh; chỉ quét lại điểm có sự cố
     ls_truoc = doc_lich_su(goc, ma)
@@ -1000,6 +1028,7 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
         if so_cu and so_moi is not None and so_moi < so_cu:
             p["canh_bao"].append(f"Lần kiểm trước quét thấy {so_cu} cam trên {p['domain']}, nay chỉ {so_moi} cam.")
         mac_hs = {x.get("mac", "").upper() for x in (ho_so.get(p["stt"]) or {}).get("cam", []) if x.get("mac")}
+        so_hs = {int(x.get("so") or 0) for x in (ho_so.get(p["stt"]) or {}).get("cam", []) if x.get("mac")}
         for c in p["cam"]:
             k = c.get("serial") or c.get("mac")
             cb = []
@@ -1008,7 +1037,7 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
             k_cu = tr_fp.get((p["domain"], c["http"]))
             if k and k_cu and k != k_cu:
                 cb.append(f"Cam ở {p['domain']}:{c['http']} KHÁC lần kiểm trước (mã {k_cu} → {k}) → tên miền có thể đã bị đổi sang điểm khác.")
-            if mac_hs and c.get("mac") and c["mac"].upper() not in mac_hs:
+            if mac_hs and c.get("mac") and c["mac"].upper() not in mac_hs and c["so"] in so_hs:      # cam mà lượt cài dở chưa lưu thì không có MAC để so
                 cb.append(f"MAC {c['mac']} không có trong hồ sơ lúc cài điểm {p['stt']} → cam này không phải cam đã cài ở điểm này.")
             if cb:
                 c["canh_bao"] = cb
@@ -1387,9 +1416,18 @@ def sua_modem(d, so, viec, cd, http, rtsp):
             return m.khoi_dong()
         ip_cam = next((x.get("ip") for x in hs.get("cam", []) if int(x.get("so") or 0) == int(so)), "") or \
             next((x.get("ip") for x in hs.get("luat", []) if int(x.get("port") or 0) in (rtsp, http)), "")
-        if not ip_cam:
-            return False, "Hồ sơ điểm không có IP trong của cam này → ra điểm chạy lại CamLink."
         co = m.luat()
+        if not ip_cam:      # 17/12: hồ sơ chưa lưu cam này → chỉ dùng IP quy ước khi CHÍNH modem thấy có máy ở đó, không thêm luật mò
+            may = [x["ip"] for x in camlink_modem.ds_may(m)]
+            dau = next((str(x).rsplit(".", 1)[0] for q, x in co if int(q) in C.HTTP + C.RTSP), "") or (may[0].rsplit(".", 1)[0] if may else "")
+            uoc = f"{dau}.{C.IP_TU + int(so) - 1}"
+            if not may:
+                return False, (f"Vào được modem nhưng modem không cho đọc danh sách máy, hồ sơ lại chưa lưu IP của cam {so} → app không thêm luật mò. "
+                               f"Vào Cài từ xa, nhập {d['domain']}, bấm Mở thêm cam qua modem rồi chọn IP của cam.")
+            if uoc not in may:
+                return False, (f"Modem không thấy cam {so} ở {uoc}. Các máy đang nối modem: {', '.join(may[:8])}. Cam {so} chưa nhận IP này hoặc đang mất nguồn → "
+                               f"vào Cài từ xa, nhập {d['domain']}, bấm Mở thêm cam qua modem rồi chọn đúng IP cam.")
+            ip_cam = uoc
         dung, them, sai, hong = [], [], [], []
         for ten, p in ((f"cam{so}", http), (f"cam{so}_rtsp", rtsp)):
             if (int(p), ip_cam) in co:
