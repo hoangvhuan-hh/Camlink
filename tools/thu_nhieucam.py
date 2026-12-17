@@ -34,6 +34,7 @@ def _may_do():
 
 threading.Thread(target=_may_do, daemon=True).start()
 C.DO_ONVIF_DICH = DO
+C.CHO_CAM_LO = 20      # thật: 75 giây (cam giả trả lời gói dò theo danh sách cố định nên lượt nào cũng chờ hết giờ này)
 
 
 def ip_cam():
@@ -161,9 +162,9 @@ del CAM[:]
 lam_moi(CamChuoi("cam1", "127.0.8.70", HE_THONG, 1), so=2)
 TRA_DO[:] = [("127.0.8.70", 80, "a"), ("127.0.8.70", 80, "b")]
 C.chay("44", "admin", HE_THONG, "admin", HE_THONG); time.sleep(1)
-kt(f"N8: đủ 2 cam theo LiteMark → không có lượt chờ 'không còn cam' / quét lại cả mạng — {sorted(ip_cam())}",
+kt(f"N8 (đổi 17/12): đủ 2 cam theo LiteMark vẫn quét lại IP gốc tới khi hết, không quét lại cả mạng — {sorted(ip_cam())}",
    sorted(ip_cam()) == [("127.0.8.200", 8080, 554), ("127.0.8.201", 8081, 5541)] and not dung()
-   and not nk_co("không còn cam nào trả lời") and not nk_co("quét lại cả mạng"))
+   and nk_co("Quét lại IP gốc: không còn cam nào") and not nk_co("quét lại cả mạng"))
 
 # N9: ghim ghi 2 mà thực tế 1 (dò ONVIF không đếm được) → chờ IP cũ tối đa 12 giây rồi hỏi, không quét lại cả mạng
 for c in CAM: c.tat()
@@ -187,7 +188,7 @@ kt(f"N10: LiteMark 2, thực tế 3 → cài đủ 3 cam, báo chênh lệch —
    sorted(ip_cam()) == [("127.0.8.200", 8080, 554), ("127.0.8.201", 8081, 5541), ("127.0.8.202", 8082, 5542)] and not dung()
    and any("LiteMark ghi 2" in (b.get("viec", "") + b.get("ly_do", "")) and "3" in b.get("viec", "") for b in C.KQ_CUOI.get("bao_cao", [])))
 
-# N11: thực tế 5 cam cùng IP, tối đa 4 → dừng ở 4, báo "hơn 4 cam"
+# N11 (đổi 17/12 theo anh Huan: không dừng ở số cố định nào): thực tế 5 cam cùng IP, điểm ghi 4 → cài đủ 5
 for c in CAM: c.tat()
 del CAM[:]
 lam_moi(CamChuoi("cam1", "127.0.8.73", HE_THONG, 4), so=4)
@@ -195,9 +196,8 @@ C.MAX_CAM = 4
 TRA_DO[:] = [("127.0.8.73", 80, x) for x in "abcde"]
 C.chay("44", "admin", HE_THONG, "admin", HE_THONG); time.sleep(1)
 co_ip = sorted(x for x in ip_cam() if x[0].endswith((".200", ".201", ".202", ".203", ".204", ".205")))
-kt(f"N11: 5 cam, tối đa 4 → chỉ cài 4, báo hơn 4 cam — {co_ip} · {[v for v in C.VIEC_CON if 'hơn' in v][:1]}",
-   co_ip == [("127.0.8.200", 8080, 554), ("127.0.8.201", 8081, 5541), ("127.0.8.202", 8082, 5542), ("127.0.8.203", 8083, 5543)]
-   and any("hơn 4 cam" in v for v in C.VIEC_CON))
+kt(f"N11: điểm ghi 4, thực tế 5 cam → cài đủ 5, không dừng ở số cố định — {co_ip}",
+   co_ip == [("127.0.8.200", 8080, 554), ("127.0.8.201", 8081, 5541), ("127.0.8.202", 8082, 5542), ("127.0.8.203", 8083, 5543), ("127.0.8.204", 8084, 5544)])
 C.MAX_CAM = 0
 C.PHU_LY["44"].pop("lm_stt", None)
 

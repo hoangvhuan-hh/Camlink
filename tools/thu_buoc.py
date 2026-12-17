@@ -266,7 +266,9 @@ lam_moi(c1)
 C.chay("44", "admin", HE_THONG, "admin", HE_THONG)
 d = dung()
 kt("B6: dừng ở bước CẤU HÌNH CAM, nói rõ RTSP chưa mở", d.get("buoc") == "cau_hinh" and "RTSP" in d.get("cau", ""))
-kt("B6: không còn dòng '✔ Cam 1 xong' khi RTSP chưa mở; chưa mở port modem", not any("✔ Cam 1 xong" in l for l in nk) and not Modem.nat)
+kt("B6: không còn dòng '✔ Cam 1 xong' khi RTSP chưa mở", not any("✔ Cam 1 xong" in l for l in nk) and not C.KQ_CUOI["cam"][0]["ok"])
+# đổi 17/12 (anh Huan, điểm 42): cam đã giữ IP thì cổng modem mở sẵn luôn, cam lên là xem được từ ngoài, không phải cài lại
+kt("B6: cổng modem của cam đã mở sẵn 8080 + 554", sum(1 for x in Modem.nat if x.startswith("cam1")) == 2)
 
 # ---------- B7: tên miền MỚI còn trỏ IP lúc tạo, ~3 giây sau mới về IP điểm (như điểm 44) → app chờ rồi báo ĐÚNG, không cảnh báo sai
 c1 = Cam("cam1", "127.0.8.181", HE_THONG)

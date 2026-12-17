@@ -48,6 +48,8 @@ class Cam:
             self.mo_rtsp()
 
     def mo_rtsp(self):
+        if getattr(self, "da_tat", False):      # hẹn giờ RTSP đến sau khi bài thử đã tắt cam: không mở lại (từng làm bài sau thấy 554 mở sẵn)
+            return
         s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         for _ in range(30):
             try:
@@ -218,6 +220,7 @@ def kt(ten, dk):
 
 
 def lam_moi(*cams, so=None):
+    C.CAP.clear(); C.MO_SOM.clear()      # mỗi kịch bản là một điểm mới: sổ cấp IP bắt đầu trống (app nạp theo điểm)
     for c in CAM: c.tat()
     del CAM[:]; CAM.extend(cams)
     time.sleep(0.5)

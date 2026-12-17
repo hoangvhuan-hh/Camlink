@@ -1545,12 +1545,13 @@ def _chay_that(ma, stt, may_ip, gw, log, nguon=""):
         x.setdefault("cap_ip", {})[stt] = cap
         _ghi_du_an(ma, x)
     C.CAP_GHI = _luu_cap
+    C.MO_SOM.clear()
     co_ghi_de, co_cai_thieu, truoc = C.GHI_DE_DDNS, C.CAI_THIEU, None
     try:
-        for luot in range(1, LUOT_TOI_DA + 1):      # 2.33.0: còn cam dở vì chưa lên kịp thì app TỰ làm tiếp, không bắt thợ bấm lại
+        for luot in range(1, LUOT_TOI_DA + len(C.HTTP) + 1):      # 2.33.0: còn cam dở vì chưa lên kịp thì app TỰ làm tiếp, không bắt thợ bấm lại
             C.chay(stt, cd["cam_user"], cd["cam_pw"], cd.get("modem_user", "admin"), cd.get("modem_pw", "admin"))
-            con = (C.DUNG.get("cau"), [k.get("ok") for k in C.KQ_CUOI.get("cam", [])])
-            if C.DUNG.get("buoc") != "cau_hinh" or C.DUNG.get("loai") not in ("loi", "rtsp") or C.MODEM_TU_CHOI or con == truoc or luot == LUOT_TOI_DA:
+            con = (C.DUNG.get("cau"), C.DUNG.get("con_goc"), [k.get("ok") for k in C.KQ_CUOI.get("cam", [])])
+            if C.DUNG.get("buoc") != "cau_hinh" or C.DUNG.get("loai") not in ("loi", "rtsp") or C.MODEM_TU_CHOI or con == truoc or (luot >= LUOT_TOI_DA and not C.DUNG.get("con_goc")):      # còn cam ở IP gốc thì làm tới hết, không dừng theo số lượt
                 break
             truoc = con
             log(f"↻ Còn cam chưa xong → app tự làm tiếp (lượt {luot + 1}/{LUOT_TOI_DA}), không cần bấm lại")
