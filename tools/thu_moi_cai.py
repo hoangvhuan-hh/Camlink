@@ -18,7 +18,7 @@ T.ghi_lich_su(K.GOC, ma, {"luc": "16/12/2026 18:00", "diem": [cam(i) for i in (1
 luc = lambda: {p["stt"]: p["cai_luc"] for p in json.loads(K.giam_sat_ds(ma))["diem"]}
 K._nho_cam_len(ma, [cam(1), cam(3)], lan_dau=True)
 l = luc(); kt("A1: cam cài tay từ trước, lần dò đầu tiên mới thấy → không nhận là 'vừa cài'", l["1"] == 0 and l["3"] == 0, l)
-kt("A2: điểm app cài hôm qua có giờ cài", 80000 < time.time() - l["2"] < 200000, l)
+kt("A2: điểm app cài hôm qua có giờ cài", l["2"] == time.mktime(time.strptime(hom_qua, "%d/%m/%Y %H:%M")), l)
 def luot(s, cam_, dung):
     def chay(*a, **k): C.KQ_CUOI.clear(); C.KQ_CUOI.update(stt=s, domain="", cam=cam_, bao_cao=[]); C.DUNG.clear(); C.DUNG.update(dung)
     cu, C.chay = C.chay, chay
