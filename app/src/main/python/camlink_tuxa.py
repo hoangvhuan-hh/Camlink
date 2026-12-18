@@ -807,6 +807,86 @@ def _gui_ct(log, p):
 CHUA_GAN = "TÊN MIỀN CHƯA GẮN LÊN CAM"
 
 
+def _mac_goc(da):
+    """{MAC: điểm} theo MAC ĐO TẠI CHỖ lúc cài (hồ sơ điểm). MAC nằm trong hồ sơ của hai điểm thì bỏ — không đủ căn cứ."""
+    ra = {}
+    for k, h in (da.get("ho_so") or {}).items():
+        for c in (h or {}).get("cam") or []:
+            m = str(c.get("mac") or "").upper()
+            if m:
+                ra.setdefault(m, set()).add(str(k))
+    return {m: next(iter(ds)) for m, ds in ra.items() if len(ds) == 1}
+
+
+def gianh_ten_mien(da, kqs):
+    """18/12 điểm 42 / 43: một cam ở modem điểm A khai nhầm tên miền của điểm B → tên miền B lúc về modem B, lúc về modem A,
+    app đi theo tên miền nên điểm B lúc ra cam của nó, lúc ra cam của A. Căn cứ DUY NHẤT: MAC đo tại chỗ lúc cài — không có thì không kết luận."""
+    goc = _mac_goc(da)
+    if not goc:
+        return
+    diem = da["diem"]
+    for p in kqs:
+        thay = [str(c.get("mac") or "").upper() for c in p["cam"] if c.get("mac")]
+        chu = {goc.get(m) for m in thay}
+        if not thay or len(chu) != 1 or None in chu or str(p["stt"]) in chu:
+            continue
+        q = next(iter(chu))
+        if q not in diem:
+            continue
+        ten_q = f"{diem[q].get('so_lm') or q}"
+        p["gianh"] = {"stt": q, "ip": p.get("ip", ""), "mac": thay}
+        p["muc"], p["tong"] = DO, f"TÊN MIỀN ĐANG BỊ ĐIỂM {ten_q} GIÀNH"
+        nguyen = (f"{p['domain']} đang trỏ về modem của điểm {ten_q}. {diem[q].get('ten', '')} (IP {p.get('ip', '')}): cam đang trả lời mang MAC {', '.join(thay)} "
+                  f"— MAC app đã đo tại chỗ lúc cài điểm {ten_q}. Một cam ở điểm {ten_q} đang khai nhầm tên miền của điểm này, nên tên miền nhảy qua lại giữa hai modem.")
+        viec = [f"Bấm Sửa từ xa: app vào cam đang khai nhầm ở điểm {ten_q}, ghi lại đúng tên miền {diem[q].get('domain') or '(chưa có)'} của điểm đó rồi đọc lại.",
+                "Sau khi sửa, tên miền của điểm này tự về lại modem của nó khi cam của nó báo IP lên No-IP lần kế (thường dưới 30 phút)."]
+        p["viec"], p["canh_bao"] = viec, []
+        for c in p["cam"]:      # hình đang thấy là cam của điểm khác → không hiện dưới tên điểm này
+            c.update(muc=DO, nhan=p["tong"], nguyen_nhan=nguyen, viec=viec, sua=["tra_ten_mien"], anh="", canh_bao=[], khong_thay=False, cam_diem_khac=q)
+
+
+def tra_ten_mien(da, p, cd, log=print):
+    """Sửa từ xa cho điểm bị giành tên miền: vào modem đang giữ tên miền (của điểm q), tìm cam khai tên miền của p, ghi lại tên miền của q, đọc lại. Trả (ok, câu báo)."""
+    g = p.get("gianh") or {}
+    q, host = g.get("stt"), g.get("ip")
+    dq = da["diem"].get(q) or {}
+    ten_q = f"{dq.get('so_lm') or q}"
+    if not (q and host and dq.get("domain")):
+        return False, f"điểm {ten_q} chưa có tên miền trong app nên chưa biết ghi tên nào lên cam — ra điểm bấm Cài điểm này"
+    if not (dq.get("u") and dq.get("p")):
+        return False, f"điểm {ten_q} chưa có tài khoản No-IP của tên miền {dq['domain']} trong app — nhập tài khoản rồi bấm Sửa từ xa lại"
+    cdq = C.cd_diem(dq, cd)
+    cu, cp = cdq.get("cam_user", "admin"), cdq.get("cam_pw", "")
+    da_sua, loi = [], []
+    for port in C.HTTP:
+        if not C.mo(host, port, 3):
+            continue
+        try:
+            tm = str(C.ten_mien_tren_cam(C.nen_tang(host, port), host, port, cu, cp) or "").lower()
+        except Exception as e:
+            loi.append(f"cổng {port}: không đọc được DDNS ({str(e)[:60]})")
+            continue
+        if tm != str(p["domain"]).lower():
+            continue
+        log(f"   cam cổng {port} ở modem điểm {ten_q} đang khai {tm} → ghi lại {dq['domain']}")
+        ok, tb = nhap_ddns_qua(host, port, cu, cp, dq["domain"], dq["u"], dq["p"])
+        try:
+            lai = str(C.ten_mien_tren_cam(C.nen_tang(host, port), host, port, cu, cp) or "").lower()
+        except Exception:
+            lai = ""
+        if ok and lai == str(dq["domain"]).lower():
+            da_sua.append(port)
+        else:
+            loi.append(f"cổng {port}: {tb}; đọc lại thấy {lai or 'không đọc được'}")
+    if da_sua and not loi:
+        return True, (f"cam cổng {', '.join(map(str, da_sua))} ở điểm {ten_q} khai nhầm {p['domain']} → đã ghi lại {dq['domain']}, đọc lại đúng. "
+                      f"Tên miền {p['domain']} tự về lại modem của điểm này khi cam của nó báo IP lần kế (thường dưới 30 phút) — chưa về thì bấm Kiểm tra lại sau.")
+    if loi:
+        return False, "; ".join(loi)
+    return False, (f"không cam nào ở modem điểm {ten_q} (IP {host}) còn khai {p['domain']} — có thể đã sửa rồi, tên miền đang chờ cam của điểm này báo IP; "
+                   "30 phút nữa chưa về thì ra điểm kiểm tra DDNS trên cam 1")
+
+
 def soi_ten_mien(da, kqs, tra=None):
     """16/12 điểm 43 TT13: điểm im lặng mà tên miền vẫn ở IP lúc bên cấp tạo (≥ 3 tên miền dự án chung một IP) = chưa cam nào giữ tên miền đó, KHÔNG phải mất điện."""
     diem = da["diem"]
@@ -1008,19 +1088,23 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
             except Exception:
                 pass
     # ---- đối chiếu chéo: phát hiện tên miền bị đổi / gộp / trỏ nhầm điểm
-    tr_fp = {(p["domain"], c["http"]): (c.get("serial") or c.get("mac")) for p in truoc.get("diem", []) for c in p.get("cam", [])}
+    tr_fp = {(p["domain"], c["http"]): (c.get("serial") or c.get("mac")) for p in truoc.get("diem", []) for c in p.get("cam", []) if not p.get("gianh")}
+    mac_cua = _mac_goc(da)
     tr_so = {p["domain"]: (p.get("quet") or {}).get("so_quet") for p in truoc.get("diem", [])}
+    gianh_ten_mien(da, kqs)      # đã có căn cứ MAC lúc cài → nói thẳng tên lỗi, không để lẫn vào các cảnh báo "có thể" bên dưới
     vet = {}
     for p in kqs:
         for c in p["cam"]:
             k = c.get("serial") or c.get("mac")
-            if k:
+            if k and not p.get("gianh"):
                 vet.setdefault(k, []).append(f"điểm {p['stt']} ({p['domain']}:{c['http']})")
     theo_ip = {}
     for p in kqs:
-        if p.get("ip"):
+        if p.get("ip") and not p.get("gianh"):
             theo_ip.setdefault(p["ip"], []).append(f"điểm {p['stt']} ({p['domain']})")
     for p in kqs:
+        if p.get("gianh"):
+            continue
         p["canh_bao"] = []
         if len(theo_ip.get(p.get("ip"), [])) > 1:
             p["canh_bao"].append(f"Nhiều tên miền cùng trỏ về IP {p['ip']}: " + ", ".join(theo_ip[p["ip"]]) + " → kiểm tra có bị đổi/gộp tên miền giữa các điểm không.")
@@ -1035,7 +1119,7 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
             if k and len(vet.get(k, [])) > 1:
                 cb.append("Cùng một cam xuất hiện ở " + ", ".join(vet[k]) + " → tên miền đang trỏ trùng.")
             k_cu = tr_fp.get((p["domain"], c["http"]))
-            if k and k_cu and k != k_cu:
+            if k and k_cu and k != k_cu and mac_cua.get(str(c.get("mac") or "").upper()) != str(p["stt"]):      # MAC đo lúc cài là của chính điểm này thì không nghi
                 cb.append(f"Cam ở {p['domain']}:{c['http']} KHÁC lần kiểm trước (mã {k_cu} → {k}) → tên miền có thể đã bị đổi sang điểm khác.")
             if mac_hs and c.get("mac") and c["mac"].upper() not in mac_hs and c["so"] in so_hs:      # cam mà lượt cài dở chưa lưu thì không có MAC để so
                 cb.append(f"MAC {c['mac']} không có trong hồ sơ lúc cài điểm {p['stt']} → cam này không phải cam đã cài ở điểm này.")
@@ -1327,7 +1411,7 @@ def xuat_excel(goc, ket_qua):
 # ------------------------------------------------------------------ sửa từ xa
 TEN_SUA = {"dat_port_http": "Đặt lại port web/video đúng cấu hình", "khoi_phuc_mang": "Khôi phục gateway + DNS trong cam", "khoi_dong_cam": "Khởi động lại cam", "dat_port_rtsp": "Đặt lại port RTSP cho cam",
            "them_nat": "Soát / mở lại port trên modem", "khoi_dong_modem": "Khởi động lại modem",
-           "nhap_lai_ddns": "Nhập lại DDNS trên cam 1"}
+           "nhap_lai_ddns": "Nhập lại DDNS trên cam 1", "tra_ten_mien": "Ghi lại đúng tên miền trên cam khai nhầm"}
 
 
 def sua(d, so, viec, cd, log=print, gw_dung=""):
@@ -1467,7 +1551,7 @@ def ai_xu_ly(p, c, da_lam=None):
 
 
 # ------------------------------------------------------------------ SỬA TẤT CẢ (người dùng bấm)
-CHAY_DUOC = ("khoi_dong_cam", "dat_port_rtsp", "dat_port_http", "khoi_phuc_mang", "nhap_lai_ddns")
+CHAY_DUOC = ("khoi_dong_cam", "dat_port_rtsp", "dat_port_http", "khoi_phuc_mang", "nhap_lai_ddns", "tra_ten_mien")
 
 
 def _bo_dong_bam(viec):
@@ -1532,6 +1616,11 @@ def sua_tat_ca(goc, da, ma, kq, cd, log=print, chi_diem=None):
                     m["da_lam"].append(f"{TEN_SUA[v]}: chưa được — {CHUA_CO_CUA}")
                     continue
                 log(f"🔧 Điểm {m['stt']} cam {m['so']}: {TEN_SUA[v]} …")
+                if v == "tra_ten_mien":
+                    ok, tb = tra_ten_mien(da, next(x for x in kq["diem"] if x["stt"] == m["stt"]), cd, log)
+                    m["da_lam"].append(f"{TEN_SUA[v]}: {'xong' if ok else 'chưa được'} — {tb}")
+                    dong_diem.add(m["stt"])
+                    continue
                 ok, tb = sua(dict(diem[m["stt"]], _hs=hs_all.get(m["stt"]) or {}), m["so"], v, cd, log, m.get("gw_dung", ""))
                 m["da_lam"].append(f"{TEN_SUA[v]}: {'xong' if ok else 'chưa được'} — {tb}")
                 if v in VIEC_MODEM and not ok:

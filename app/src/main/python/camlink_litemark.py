@@ -556,6 +556,8 @@ def cap_nhat_vet(da, kq):
     vet = da.setdefault("vet", {})
     luc = time.strftime("%Y-%m-%d %H:%M")
     for p in kq.get("diem", []):
+        if p.get("gianh"):      # 18/12: đang thấy cam + IP của điểm khác qua tên miền này → không ghi làm dấu vết của điểm
+            continue
         v = vet.setdefault(str(p["stt"]), {"mac": [], "ip": [], "domain": []})
         for c in p.get("cam", []):
             k = (c.get("serial") or c.get("mac") or "").upper()

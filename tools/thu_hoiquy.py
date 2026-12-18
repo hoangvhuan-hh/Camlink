@@ -55,6 +55,7 @@
 #   51 12/12: Cài từ xa bắt chọn điểm trong dự án có sẵn rồi mới cho nhập IP WAN → người hỗ trợ (không có dự án của khách) không có chỗ nhập . thu_hotro_tuxa.py (H2–H9), thu_nguoidung.py (N19)
 #   52 12/12: nhập địa chỉ nội bộ 10.10.26.2 → app dò rồi đổ 'modem chưa mở cổng'; có tài khoản modem mà app không dùng để tự mở cổng . thu_tuxa_modem.py (M1–M11), thu_nguoidung.py (N20)
 #   53 Cam chạy tên miền đúng, app lưu tên khác (TT08 18/12): vẫn ghi tên sai lên ghim LiteMark, chờ 3 phút tên sai, ghi 'làm trọn' dưới dòng ✖ . thu_tenmien_cam.py (C1–C4)
+#   54 Cam điểm A khai nhầm tên miền điểm B → tên miền nhảy giữa hai modem, điểm B lúc ra cam mình lúc ra cam điểm A (42/43, 18/12) . thu_gianh_tenmien.py (G1–G6)
 import os, sys, json, shutil, tempfile, time, socket
 os.environ["CAMLINK_THU_NOI_BO"] = "1"
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/python"))
