@@ -56,6 +56,8 @@
 #   52 12/12: nhập địa chỉ nội bộ 10.10.26.2 → app dò rồi đổ 'modem chưa mở cổng'; có tài khoản modem mà app không dùng để tự mở cổng . thu_tuxa_modem.py (M1–M11), thu_nguoidung.py (N20)
 #   53 Cam chạy tên miền đúng, app lưu tên khác (TT08 18/12): vẫn ghi tên sai lên ghim LiteMark, chờ 3 phút tên sai, ghi 'làm trọn' dưới dòng ✖ . thu_tenmien_cam.py (C1–C4)
 #   54 Cam điểm A khai nhầm tên miền điểm B → tên miền nhảy giữa hai modem, điểm B lúc ra cam mình lúc ra cam điểm A (42/43, 18/12) . thu_gianh_tenmien.py (G1–G6)
+#   55 Cài một điểm chậm: cam cấu hình nối tiếp, modem mở cổng sau cùng, đứng chờ No-IP rồi mới cho xem hình . thu_tocdo_cai.py (1 / 2 / 4 cam, so với mốc 2.33.9)
+#   56 Điểm 1 cam hiện 2 ô cam: số cam app tự nâng qua tên miền không còn là của điểm (TT08 18/12) . thu_dem_lai_cam.py (D1–D5)
 import os, sys, json, shutil, tempfile, time, socket
 os.environ["CAMLINK_THU_NOI_BO"] = "1"
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/python"))

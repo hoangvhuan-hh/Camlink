@@ -171,4 +171,4 @@ if __name__ == "__main__":
             # Mốc giữ trong CI là 2,7 lần (máy CI chậm / nhanh hơn vài giây); số đo thật in ở dòng ĐO. Máy dựng 18/12: 1 cam 3,3 · 2 cam 3,1 · 4 cam 3,0 lần.
             kt(f"{n} cam: thấy hình sau {t2:.0f} giây, bản 2.33.9 là {MOC[n]} giây — nhanh {MOC[n] / t2:.1f} lần (mốc giữ ≥ 2,7)", t2 * 2.7 <= MOC[n])
     het()
-    print(f"KẾT QUẢ: {T.dat if hasattr(T, 'dat') else ''} đạt — thu_tocdo_cai · độ trễ là giả định, CHƯA đo trên cam / modem thật")
+    print(f"KẾT QUẢ: {G.dat} mục đạt — thu_tocdo_cai · độ trễ là giả định, CHƯA đo trên cam / modem thật")

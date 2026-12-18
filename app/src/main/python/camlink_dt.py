@@ -1233,7 +1233,7 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
     # 18/12: MỞ CỔNG MODEM NGAY KHI TỪNG CAM ĐẶT XONG CỔNG, trong lúc cam còn chờ RTSP lên (trước: cam xong hết mới vào modem, thêm từng luật nối tiếp).
     # Một phiên modem duy nhất, xong là đăng xuất trước bước 5. Hỏng chỗ nào thì bước 5 làm lại chỗ đó như cũ.
     import queue
-    hang_modem, mo_luot = queue.Queue(), set()
+    hang_modem, mo_luot, phien = queue.Queue(), set(), [None]      # phien[0]: phiên modem còn mở để bước 5 dùng tiếp (không đăng nhập thêm lần nào)
 
     def _tho_modem():
         m_s = None
@@ -1258,7 +1258,7 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
         finally:
             while not hang_modem.empty():
                 hang_modem.get_nowait()
-            camlink_modem.dong(m_s)
+            phien[0] = m_s
     th_modem = threading.Thread(target=_tho_modem, daemon=True)
     th_modem.start()
     ex_ng = ThreadPoolExecutor(1)      # IP của điểm nhìn từ ngoài: hỏi sẵn trong lúc chờ cam, bước 6 dùng
@@ -1266,7 +1266,14 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
     ex_ng.shutdown(wait=False)
     _TIEP = object()
     log_goc = log
-    _td = tien_do if len(cams) < 2 else (lambda x: None)
+    buoc_td, khoa_td = [0], threading.Lock()
+
+    def _td(x):      # nhiều cam chạy cùng lúc: % tăng theo số mốc đã qua của mọi cam (4 mốc mỗi cam), không lùi
+        if len(cams) < 2:
+            return tien_do(x)
+        with khoa_td:
+            buoc_td[0] += 1
+            tien_do(min(75, 20 + 55 * buoc_td[0] / (4 * len(cams))))
 
     def _mot_cam(vt):      # 18/12: mỗi cam một luồng — trước làm nối tiếp, cam sau phải chờ cam trước đổi cổng + lên RTSP xong
         global TM_LECH
@@ -1469,8 +1476,6 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
             if v == 0:
                 ev_kiem.set()      # cam 1 không lên / lỗi trước khi kiểm → không giữ chân các cam khác (như trước: cam lỗi không chặn cam còn lại)
             dem_x[0] += 1
-            if len(cams) > 1:
-                tien_do(20 + 55 * dem_x[0] / len(cams))
     if len(cams) > 1:
         log(f"   Cấu hình {len(cams)} cam cùng lúc …")
         with ThreadPoolExecutor(len(cams)) as ex_cam:
@@ -1478,9 +1483,10 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
     else:
         kq_luong = [_chay_cam(v) for v in range(len(cams))]
     hang_modem.put(None)
-    th_modem.join(120)      # phiên modem mở sớm phải đăng xuất xong trước khi bước 5 đăng nhập (modem chỉ cho một nơi vào)
+    th_modem.join(120)      # thợ modem xong việc (phiên còn mở nằm ở phien[0]) rồi mới đi tiếp
     for r_ in kq_luong:
         if r_ is not _TIEP:
+            camlink_modem.dong(phien[0])
             return r_
     cam_user, cam_pw = cam_goc
     ket_qua.sort(key=lambda k: k["so"])
@@ -1489,6 +1495,8 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
         """17/12 (anh Huan, điểm 42): trước đây một cam lỗi / thiếu là dừng TRƯỚC bước mở cổng → cam đã chạy tốt cũng không xem được từ ngoài.
         Nay mở cổng cho mọi cam đã giữ IP ngay tại đây; cam lên muộn thì lên là xem được, không phải cài lại. Trả danh sách luật đã mở."""
         _dong_bo_cgnat()
+        camlink_modem.dong(phien[0])      # hàm này tự đăng nhập riêng → trả phiên mở sớm trước (modem chỉ cho một nơi vào)
+        phien[0] = None
         da_giu = {r["so"] + 1 for r in CAP.values()}
         can = [(f"cam{k['so']}" + duoi, int(p), k["ip"]) for k in ket_qua if k.get("ok") or k["so"] in da_giu for duoi, p in (("", k["http"]), ("_rtsp", k["rtsp"]))]
         con = [x for x in can if (x[1], x[2]) not in MO_SOM]
@@ -1562,7 +1570,9 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
     wan = None
     web_modem = 0
     mdm = None
-    if mdm0 is not None:      # vào lại modem bằng đúng khoá đã kiểm ở bước 2
+    if phien[0] is not None:      # 18/12: phiên modem mở lúc chờ cam còn đó → dùng tiếp, không đăng nhập lại
+        mdm, phien[0] = phien[0], None
+    elif mdm0 is not None:      # vào lại modem bằng đúng khoá đã kiểm ở bước 2
         try:
             log("   đăng nhập lại trang quản trị modem …")
             mdm = camlink_modem.chuan_bi(gw, modem_user, modem_pw, log, pass_modem_yeu, [], cho_khoa)
