@@ -113,6 +113,7 @@ MA_DO = {}       # 2.33.0 — {ip: {mã ONVIF riêng từng cam}} của lần d�
 CAP = {}
 CAP_GHI = None
 SO_DICH = 0             # số cam điểm cần có (LiteMark / file) ở lượt đang chạy
+CAP_TU = 0              # giờ bắt đầu LẦN BẤM cài đang chạy (core đặt): chỗ giữ IP cấp từ giờ này trở đi là của cam đang khởi động, không được bỏ
 SO_NHAP = 0             # 18/12 (anh Huan): cài THỦ CÔNG — số cam người cài vừa nhập cho điểm. > 0 thì đổi IP đúng bấy nhiêu cam, không quét lại IP gốc để đếm
 MO_SOM = set()          # (cổng, IP) đã mở trên modem ở lần cài này — các lượt tự làm tiếp khỏi đăng nhập modem lại
 CAP_HAN = 15 * 60       # cam đã cấp mà quá 15 phút không thấy lên → coi như hỏng / đã tháo, nhả số cho cam thay thế
@@ -1126,20 +1127,45 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
         o = int(c[0].rsplit(".", 1)[1]) - IP_TU
         if 0 <= o < len(HTTP) and o not in da_lay and c[0] not in trung_san:
             so_cua[c[0]], _ = o, da_lay.add(o)
-    if so_nhap:      # người cài đã nhập số cam: đủ số đó rồi thì cam lạ còn ở IP gốc để yên, không lấy thêm
-        giu = set(da_lay) | set(cho_cap)
-        for c in list(cams):
-            if c[0] in so_cua or (mac_cua[c[0]] and mac_cua[c[0]] in CAP):
-                continue
-            if len(giu) >= so_nhap:
-                cams.remove(c)
-            else:
-                giu.add(c[0])
+    xep_lai = set()
+    if so_nhap:
+        # TT36 18/12: người cài nói điểm N cam. Cam đang trả lời + cam vừa được cấp IP trong chính lần bấm này (đang khởi động) đủ N
+        # → đó là cam của điểm, đứng ở N số đầu. Chỗ giữ từ các lần bấm TRƯỚC của cam không còn trả lời thì bỏ, không ngồi chờ nó;
+        # cam đang đứng ở số > N thì xếp lại vào số trống; cam lạ ngoài N cam để yên.
+        song_tat = {mac_cua[c[0]] for c in cams if mac_cua[c[0]]}
+        moi_giu = {m for m, r in CAP.items() if m not in song_tat and float(r.get("luc") or 0) >= CAP_TU
+                                                              and 0 <= time.time() - float(r.get("luc") or 0) < CAP_HAN}
+        if len(cams) + len(moi_giu) >= so_nhap:
+            cams = sorted(cams, key=lambda c: (so_cua.get(c[0], 99), 0 if mac_cua[c[0]] in CAP else 1, c[0]))[:max(0, so_nhap - len(moi_giu))]
+            song = {mac_cua[c[0]] for c in cams if mac_cua[c[0]]}
+            for m in [m for m in CAP if m not in song and m not in moi_giu]:
+                if m not in song_tat:
+                    log(f"   Điểm nhập {so_nhap} cam, đã đủ {so_nhap} cam → bỏ chỗ giữ {dau}.{IP_TU + int(CAP[m].get('so') or 0)} của cam không còn trả lời")
+                CAP.pop(m)
+            ban = {int(CAP[m].get("so") or 0) for m in moi_giu}
+            for c in cams:
+                o, m = so_cua.get(c[0]), mac_cua[c[0]]
+                if o is not None and o < so_nhap and o not in ban:
+                    continue
+                if o is not None:
+                    so_cua.pop(c[0]); da_lay.discard(o)
+                if m in CAP and (o is not None or not 0 <= int(CAP[m].get("so") or 0) < so_nhap or int(CAP[m].get("so") or 0) in da_lay):
+                    CAP.pop(m)
+                if o is not None or m not in CAP:
+                    xep_lai.add(c[0])
+            for k in [k for k in list(so_cua) if k not in {c[0] for c in cams}]:
+                da_lay.discard(so_cua.pop(k))
+            if CAP_GHI:
+                try:
+                    CAP_GHI(dict(CAP))
+                except Exception:
+                    pass
+            cho_cap = _cap_dang_cho()
     dang_dung = set(tim) | {gw, may}
     for c in cams:
         if c[0] in so_cua:
             continue
-        o = _so_trong(mac_cua[c[0]], c[0], dau, da_lay, dang_dung, tach=c[0] in trung_san)
+        o = _so_trong(mac_cua[c[0]], c[0], dau, da_lay, dang_dung, tach=c[0] in trung_san or c[0] in xep_lai)
         if o is None:
             return _dung(stt, d, gw, "cau_hinh", "loi", f"Điểm có {len(cams)} cam — vượt {len(HTTP)} cam app cấp được IP/port tự động", xong)
         so_cua[c[0]], _ = o, da_lay.add(o)

@@ -1593,6 +1593,7 @@ def _chay_that(ma, stt, may_ip, gw, log, nguon=""):
     if n_nhap:
         _NHAP_CUOI.update(khoa=khoa_n, n=n_nhap)
     C.SO_NHAP = n_nhap
+    C.CAP_TU = time.time()
     try:
         for luot in range(1, LUOT_TOI_DA + len(C.HTTP) + 1):      # 2.33.0: còn cam dở vì chưa lên kịp thì app TỰ làm tiếp, không bắt thợ bấm lại
             C.chay(stt, cd["cam_user"], cd["cam_pw"], cd.get("modem_user", "admin"), cd.get("modem_pw", "admin"))

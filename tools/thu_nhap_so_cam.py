@@ -34,5 +34,25 @@ canh(2); K.dat_so_cam_nhap("tt", "44", 1); bam("bấm Cài điểm này"); d = b
 kt(f"S6: cài lại cùng điểm (vd sau khi nhập lại mật khẩu) vẫn theo số vừa nhập, không quay sang quét đếm — {sorted(c.ip for c in CAM)}", sorted(c.ip for c in CAM) == sorted(["127.0.8.200", X]) and not QL())
 canh(2, so=1); d = bam("tự cài theo GPS")
 kt(f"S5: lượt sau không nhập thì app lại tự đếm (điểm đang ghi 1, thật 2 → làm đủ 2) — {ip3()}", ip3() == DU3[:2])
+# S7 — TT36 18/12 19:45 (ảnh anh Huan): nhập 2, hai cam đang trả lời (một ở .201, một ở IP khác), nhưng sổ cấp IP của các lượt trước còn giữ
+#      .200 cho một cam không còn trả lời và ghi cam kia là số 3 → app đặt "Cam 3 → .202", ngồi chờ .200 rồi báo "Cam đã cài 2/3"
+het(); du_an(2); sach(CamThat("cam2", "127.0.8.201", cham=1), CamThat("cam3", X, cham=1), so=2)
+_mac3 = C._mac(C.Onvif(X, 80, "admin", HE_THONG))
+x = K._doc_du_an("tt"); x["cap_ip"] = {"44": {"aa:bb:cc:00:00:01": {"so": 0, "luc": time.time() - 30, "xong": False}, _mac3: {"so": 2, "luc": time.time() - 30, "xong": False}}}; K._ghi_du_an("tt", x)
+K.dat_so_cam_nhap("tt", "44", 2); d = bam("bấm Cài điểm này")
+print("   ", [l.strip()[:110] for l in nk if l.strip().startswith("-- Cam") or "từ lần trước" in l or "bỏ chỗ giữ" in l])
+kt(f"S7: nhập 2, đang thấy đủ 2 cam → cam chưa có chỗ nhận số còn trống trong 2 số đầu (.200), không có cam 3 — {ip3()} · {d}", not d and ip3() == DU3[:2])
+kt("S7: không ngồi chờ chỗ giữ cũ của cam không còn trả lời; sổ cấp IP chỉ còn 2 cam của điểm", not any("từ lần trước" in l for l in nk) and sorted(r["so"] for r in K._doc_du_an("tt")["cap_ip"]["44"].values()) == [0, 1])
+kq7 = K._doc_du_an("tt").get("ho_so", {}).get("44", {})
+kt(f"S7: kết quả điểm ghi 2 cam, không có dòng cam thứ 3 — {[c.get('so') for c in kq7.get('cam', [])]}", sorted(c.get("so") for c in kq7.get("cam", [])) == [1, 2])
+# S8 — đúng hiện trạng TT36 sau lượt hỏng (mẫu 19:50: cam ở .201:8081 và .202:8082, .200 trống): nhập 2 → cam ở số 3 về số 1 (.200, 8080)
+het(); du_an(2); sach(CamThat("cam2", "127.0.8.201", cham=1), CamThat("cam3", X, cham=1), so=2)
+K.dat_so_cam_nhap("tt", "44", 2); bam("bấm Cài điểm này")      # dựng lại: 2 cam đã cài ở .200 / .201
+[c for c in CAM if c.ip.endswith(".200")][0].doi(ip="127.0.8.202", http=8082, rtsp=5542); time.sleep(3)
+x = K._doc_du_an("tt"); cap = x["cap_ip"]["44"]; m3 = [m for m, r in cap.items() if r["so"] == 0][0]
+cap[m3] = {"so": 2, "luc": time.time() - 30, "xong": True}; cap["aa:bb:cc:00:00:01"] = {"so": 0, "luc": time.time() - 30, "xong": False}; K._ghi_du_an("tt", x)
+print("    trước:", ip3())
+K.dat_so_cam_nhap("tt", "44", 2); d = bam("bấm Cài điểm này")
+kt(f"S8: 2 cam đang ở .201 và .202, nhập 2 → về đúng 2 số đầu (.200 / 8080 và .201 / 8081), không chờ .200 cũ — {ip3()} · {d}", not d and ip3() == DU3[:2] and not any("từ lần trước" in l for l in nk))
 het()
 print(f"KẾT QUẢ: {G.dat} mục đạt — thu_nhap_so_cam")
