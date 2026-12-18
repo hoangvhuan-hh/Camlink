@@ -61,6 +61,7 @@
 #   57 Cài thủ công phải đứng chờ quét lại IP gốc để đếm cam: nhập số cam, đổi IP đúng số đó (18/12) ............ thu_nhap_so_cam.py (S1–S6)
 #   58 Nhập 2 cam mà báo "2/3": chỗ giữ IP cũ của cam không còn trả lời làm cam thật thành cam 3 (TT36 18/12) .. thu_nhap_so_cam.py (S7–S8)
 #   59 Trang chủ 81/88 mà Kiểm tra 74/93; số cam người dùng chốt bị lượt cài / hồ sơ tự nâng lại (18/12) ...... thu_doi_chieu_tong.py (D1–D14), thu_nhap_so_cam.py (S9)
+#   60 Điểm quét đủ cam mà bị báo "tên miền đang bị chính điểm đó giành" (TT25, file Excel 18/12 22:27) ........ thu_gianh_tenmien.py (G7)
 import os, sys, json, shutil, tempfile, time, socket
 os.environ["CAMLINK_THU_NOI_BO"] = "1"
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/python"))

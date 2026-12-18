@@ -847,6 +847,11 @@ def gianh_ten_mien(da, kqs):
         q = next(iter(chu))
         if q not in diem:
             continue
+        dq, dp = diem[q], diem.get(str(p["stt"])) or {}
+        tm_q, tm_p = str(dq.get("domain") or "").lower(), str(p.get("domain") or dp.get("domain") or "").lower()
+        cung_ghim = any(dq.get(k) and str(dq.get(k)) == str(dp.get(k)) for k in ("lm_stt", "so_lm", "lm_id"))
+        if dq.get("lm_mat") or not tm_q or tm_q == tm_p or cung_ghim:
+            continue      # 18/12 TT25 (dữ liệu thật): MAC nằm ở bản ghi cũ của CHÍNH ghim này → không phải điểm khác giành
         ten_q = f"{diem[q].get('so_lm') or q}"
         p["gianh"] = {"stt": q, "ip": p.get("ip", ""), "mac": thay}
         p["muc"], p["tong"] = DO, f"TÊN MIỀN ĐANG BỊ ĐIỂM {ten_q} GIÀNH"
