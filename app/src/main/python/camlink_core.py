@@ -1758,6 +1758,31 @@ def _file_so_do(ma, stt):
     return os.path.join(GOC, "ketqua", f"sodo_{ma}_{stt}.json")
 
 
+def _chot_ddns(ma, stt, dat, wan, ip):
+    """Bước 6 để dòng "Tên miền DDNS" ở trạng thái ĐANG CHỜ; đo xong ở bước bằng chứng thì chốt ✔ / ✖ vào hồ sơ điểm."""
+    try:
+        da = _doc_du_an(ma)
+        doi = False
+        for b in ((da.get("ho_so") or {}).get(stt) or {}).get("bao_cao") or []:
+            if b.get("ngan") == "Tên miền DDNS" and b.get("cho"):
+                b.pop("cho", None)
+                b.pop("ghi_chu", None)
+                b["xong"] = bool(dat)
+                b["ly_do"] = "" if dat else f"tên miền vẫn trỏ {ip or '(chưa có IP)'}, chưa về IP của điểm {wan} sau {max(1, C.CHO_DDNS // 60)} phút — kiểm tra tài khoản No-IP của tên miền"
+                doi = True
+        if doi:
+            _ghi_du_an(ma, da)
+        for b in (C.KQ_CUOI.get("bao_cao") or []) if C.KQ_CUOI.get("stt") == stt else []:
+            if b.get("ngan") == "Tên miền DDNS" and b.get("cho"):
+                b.pop("cho", None)
+                b.pop("ghi_chu", None)
+                b["xong"] = bool(dat)
+        if C.KQ_CUOI.get("stt") == stt:
+            C.KQ_CUOI["cho_ddns"] = 0
+    except Exception:
+        pass
+
+
 def bang_chung(ma, stt, log):
     """Gọi vào TÊN MIỀN:port như IOC: đăng nhập cam, chụp ảnh, lấy luồng RTSP.
     Kotlin chạy hàm này qua mạng di động (4G) để là kiểm tra từ ngoài thật."""
@@ -1798,20 +1823,46 @@ def bang_chung(ma, stt, log):
                      "→ chọn tên miền trong hộp vừa hiện rồi bấm Kiểm tra từ xa")
         C.log("   ⚠ " + chua_chot)
     if dom and wan and not lech and re.fullmatch(r"\d{1,3}(\.\d{1,3}){3}", wan) and ip != wan:
-        C.log(f"   {dom} đang trỏ {ip or '(chưa có IP)'}, IP của điểm là {wan} → chờ cam báo IP lên No-IP (tối đa 3 phút) …")
-        het = time.time() + 180
+        # 18/12: cam + modem đã xong thì cho xem NGAY qua IP của điểm (đúng đường từ ngoài vào: 4G → modem → cam), không bắt đứng chờ No-IP
+        def _qua_ip(c):
+            c["anh_ip"] = ""
+            try:
+                ov = C.Onvif(wan, c["http"], cd.get("cam_user", "admin"), cd.get("cam_pw", ""))
+                if not ov.co():
+                    raise RuntimeError(f"không vào được {wan}:{c['http']} (port chưa mở / modem chặn)")
+                um = ov.url_media()
+                jpg = ov.anh_chup(um, ov.profile_dau(um))
+                c["anh_ip"] = os.path.join(GOC, "ketqua", f"anh_{ma}_{stt}_cam{c['so']}.jpg")
+                with open(c["anh_ip"], "wb") as fh:
+                    fh.write(jpg)
+                C.log(f"   ✔ Cam {c['so']} xem được từ ngoài qua IP của điểm {wan}:{c['http']} — có ảnh chụp")
+                return 1
+            except Exception as e:
+                C.log(f"   ⚠ Cam {c['so']} qua IP của điểm {wan}:{c['http']}: {str(e)[:120]}")
+                return 0
+        from concurrent.futures import ThreadPoolExecutor as _TP
+        with _TP(max(1, len(kq["cam"]))) as ex_ip:
+            qua_ip = sum(ex_ip.map(_qua_ip, kq["cam"]))
+        if qua_ip and qua_ip == len(kq["cam"]):
+            C.log(f"✔ CAM VÀ MODEM ĐÃ XONG — {qua_ip} cam xem được từ ngoài qua IP của điểm. Chỉ còn chờ No-IP đưa tên miền về (1–5 phút, việc của No-IP).")
+        han = float(kq.get("cho_ddns") or 0)
+        het = han if han else time.time() + 180
+        C.log(f"   {dom} đang trỏ {ip or '(chưa có IP)'}, IP của điểm là {wan} → chờ cam báo IP lên No-IP (còn tối đa {max(0, int(het - time.time()))} giây) …")
         while time.time() < het and ip != wan:
-            time.sleep(15)
+            time.sleep(min(C.NHIP_DDNS, max(1, het - time.time())))
             try:
                 ip = socket.gethostbyname(dom)
             except OSError:
                 ip = ""
             C.log(f"   chờ tên miền cập nhật: {dom} → {ip or '(chưa có IP)'} (cần {wan}, còn {max(0, int(het - time.time()))} giây)")
         chua_tro = ip != wan
+        _chot_ddns(ma, stt, not chua_tro, wan, ip)
         if chua_tro:
-            C.log(f"   ✖ Sau 3 phút {dom} vẫn trỏ {ip or '(chưa có IP)'}, chưa về IP của điểm {wan} → DDNS trên cam chưa cập nhật được")
+            C.log(f"   ✖ Hết giờ chờ, {dom} vẫn trỏ {ip or '(chưa có IP)'}, chưa về IP của điểm {wan} → DDNS trên cam chưa cập nhật được")
         else:
             C.log(f"   ✔ {dom} đã trỏ đúng IP của điểm {wan}")
+    if dom and wan and not lech and ip == wan and not chua_tro:
+        _chot_ddns(ma, stt, True, wan, ip)
     kq["ip_ten_mien"] = ip
     kq["ten_mien_chua_tro"] = chua_tro
     C.log(f"   {dom} → {ip or 'không phân giải được'}")
@@ -1821,6 +1872,8 @@ def bang_chung(ma, stt, log):
         c["anh"] = ""
         c["live"] = ""
         c["loi_ngoai"] = ""
+        if chua_tro and c.get("anh_ip"):
+            c["anh"] = c["anh_ip"]      # hình lấy qua IP của điểm: cam + modem thông; chỉ tên miền chưa về
         if lech:
             c["loi_ngoai"] = chua_chot
             continue
@@ -2024,7 +2077,7 @@ def tuxa_kiem(ma, log, nhanh=True, chon=None):
         if d and (d.get("so") != h["moi"] or d.get("bs") != h["bs_moi"]):
             d.setdefault("goc", {"so": d.get("so"), "bs": d.get("bs")})
             d["so"], d["bs"], d["so_thuc"] = h["moi"], h["bs_moi"], h["moi"]
-            d.setdefault("hieu_chinh", []).append({"luc": kq["luc"], "ly_do": h["ly_do"], "cu": h["cu"], "moi": h["moi"]})
+            d.setdefault("hieu_chinh", []).append({"luc": kq["luc"], "ly_do": h["ly_do"], "cu": h["cu"], "moi": h["moi"], "domain": d.get("domain", "")})
             doi = True
             log(f"✎ Đã tự hiệu chỉnh điểm {h['stt']}: {h['cu']} → {h['moi']} cam ({h['ly_do'][:80]})")
     if doi:
@@ -2492,6 +2545,10 @@ def do_ddns(ma, ep=False):
             return json.dumps({"mang": bool(d), "len": sum(len(v) for v in (d.get("diem") or {}).values()), "diem": len(d.get("diem") or {}), "moi": []})
         if not T.mang_dien_thoai_ok():
             return khong
+        try:
+            bo_so_cam_ten_mien_cu(ma)      # 18/12: số cam đếm qua tên miền không còn là của điểm → bỏ trước khi dò
+        except Exception:
+            pass
         da, ls = _doc_du_an(ma), _lich_su_kiem(ma)
         diem = {k: d for k, d in da.get("diem", {}).items() if d.get("domain") and not _chung(d) and not d.get("lm_mat")}
         if not diem:
@@ -3590,6 +3647,92 @@ def ten_mien_lech(ma, stt):
     return json.dumps({"cam": k.get("cam", ""), "app": k.get("app", "")}, ensure_ascii=False)
 
 
+def _luc_so(chu):
+    """(tháng, ngày, giờ, phút) đọc từ chuỗi có 'dd/mm' và 'HH:MM' — đủ để so trước / sau trong một đợt thi công."""
+    n, g = re.search(r"(\d{1,2})/(\d{1,2})", str(chu)), re.search(r"(\d{1,2}):(\d{2})", str(chu))
+    return (int(n.group(2)), int(n.group(1)), int(g.group(1)), int(g.group(2))) if n and g else None
+
+
+def _bo_so_cam_cu(da, stt):
+    """18/12 (ghim 23 TT08): số cam app TỰ NÂNG nhờ quét qua một tên miền KHÔNG CÒN là của điểm thì không còn căn cứ → bỏ.
+    Giữ: số người dùng chốt tay · số theo LiteMark / file · cam có căn cứ đo TẠI CHỖ (MAC lúc cài, sổ cấp IP, 'app cài'). Trả số cam mới, None nếu không sửa. Chưa ghi file."""
+    x = da["diem"][stt]
+    if x.get("so_tay") or any(str(h.get("ly_do", "")).startswith("Người dùng xác nhận") for h in x.get("hieu_chinh") or []):
+        return None
+    dom = str(x.get("domain") or "").lower()
+    ng = str(x.get("dom_nguon") or "")
+    t_doi = _luc_so(ng) if ng.startswith(("lấy theo tên miền đang có trên cam", "cam đang chạy tên miền này")) else None
+    cu = []
+    for h in x.get("hieu_chinh") or []:
+        if not str(h.get("ly_do", "")).startswith("Quét thấy thêm cam thật") or h.get("bo"):
+            continue
+        t_h = _luc_so(h.get("luc", ""))
+        if (h.get("domain") and str(h["domain"]).lower() != dom) or (not h.get("domain") and t_doi and t_h and t_h <= t_doi):
+            cu.append(h)
+    if not cu:
+        return None
+    for h in cu:
+        h["bo"] = True
+    hs = (da.get("ho_so") or {}).get(stt) or {}
+    ok = (da.get("cam_ok") or {}).get(stt) or {}
+    tai_cho = max([0] + [int(c.get("so") or 0) for c in hs.get("cam") or [] if c.get("mac")]
+                  + [int(n) for n, cc in ok.items() if str(cc).startswith("app cài")]
+                  + [int(r.get("so") or 0) + 1 for r in ((da.get("cap_ip") or {}).get(stt) or {}).values()])
+    ke_hoach = int(x.get("lm_hien") or 0) if "lm_hien" in x else int((x.get("goc") or {}).get("so") or 0)
+    moi = max(1, ke_hoach, tai_cho)
+    hien = int(x.get("so") or 0)
+    if moi >= hien:
+        return None
+    x["so"] = moi
+    if x.get("so_thuc"):
+        x["so_thuc"] = moi
+    x.setdefault("hieu_chinh", []).append({"luc": time.strftime("%d/%m/%Y %H:%M"), "cu": hien, "moi": moi,
+                                            "ly_do": "bỏ số cam đếm qua tên miền cũ (tên miền đó không còn là của điểm này)"})
+    for n in [n for n, cc in ok.items() if int(n) > moi and not str(cc).startswith("app cài")]:
+        ok.pop(n)
+    return moi
+
+
+def _cat_lich_su(ma, sua):
+    """sua = {số điểm: số cam mới}: cắt ô cam dư của các điểm đó trong lịch sử kiểm (Giám sát, Kiểm tra đang hiện theo lịch sử)."""
+    import camlink_tuxa as T
+
+    def _cat(ls):
+        for p in ls.get("diem", []):
+            m = sua.get(str(p.get("stt")))
+            if m and len(p.get("cam", [])) > m:
+                p["cam"] = [c for c in p["cam"] if int(c.get("so") or 0) <= m]
+                p["so"] = m
+                if not str(p.get("tong", "")).isupper() or p.get("tong") == "ĐẠT":
+                    hong = [c for c in p["cam"] if c.get("muc") != "xanh"]
+                    p["muc"] = "do" if any(c.get("muc") == "do" for c in p["cam"]) else ("vang" if hong else "xanh")
+                    p["tong"] = "ĐẠT" if not hong else f"{len(p['cam']) - len(hong)}/{len(p['cam'])} cam đạt"
+    try:
+        T.sua_lich_su(GOC, ma, _cat)
+    except Exception:
+        pass
+
+
+def bo_so_cam_ten_mien_cu(ma, chi=None):
+    """Soát cả dự án (hoặc một điểm): bỏ số cam app tự nâng qua tên miền cũ, cắt ô cam dư trong lịch sử kiểm. Trả danh sách điểm đã sửa."""
+    import camlink_tuxa as T
+    da = _doc_du_an(ma)
+    sua = {}
+    for stt in ([str(chi)] if chi else list(da.get("diem", {}))):
+        try:
+            m = _bo_so_cam_cu(da, stt) if stt in da.get("diem", {}) else None
+        except Exception:
+            m = None
+        if m:
+            sua[stt] = m
+    if not sua:
+        return []
+    _ghi_du_an(ma, da)
+
+    _cat_lich_su(ma, sua)
+    return sorted(sua)
+
+
 def _nhan_tm_cam(da, stt, dom, ly_do):
     """Đặt tên miền ĐANG CÓ TRÊN CAM làm tên miền của điểm (không đổi gì trên cam), trả tên cũ về kho. Trả '' nếu xong, hoặc câu báo lỗi. Chưa ghi file."""
     dom = str(dom or "").strip().lower()
@@ -3606,7 +3749,12 @@ def _nhan_tm_cam(da, stt, dom, ly_do):
         if dm == dom:
             dong["dung"] = str(stt)               # tên miền trên cam: đánh dấu đã dùng → loại khỏi các điểm khác
             u, p = dong.get("u", ""), dong.get("p", "")
+    for h in x.get("hieu_chinh") or []:      # số cam đếm qua tên miền cũ: ghi rõ tên miền lúc đếm để soát được
+        if str(h.get("ly_do", "")).startswith("Quét thấy thêm cam thật") and not h.get("domain") and cu:
+            h["domain"] = cu
     x.update(domain=dom, u=u, p=p, dom_nguon=f"{ly_do} {time.strftime('%d/%m %H:%M')}" + (f" (trước lưu {cu})" if cu and cu != dom else ""))
+    if cu and cu != dom:
+        _bo_so_cam_cu(da, str(stt))
     return ""
 
 
@@ -3630,10 +3778,13 @@ def nhan_ten_mien_cam(ma, stt):
     if str(k.get("stt")) != str(stt) or not k.get("cam"):
         return "Không còn thông tin tên miền trên cam — cài lại điểm này để app đọc lại."
     da = _doc_du_an(ma)
+    so_tr = int(da["diem"][str(stt)].get("so") or 0)
     loi = _nhan_tm_cam(da, stt, k["cam"], "lấy theo tên miền đang có trên cam")
     if loi:
         return loi
     _ghi_du_an(ma, da)
+    if int(da["diem"][str(stt)].get("so") or 0) < so_tr:
+        _cat_lich_su(ma, {str(stt): int(da["diem"][str(stt)]["so"])})
     C.TM_LECH = {}
     try:      # 18/12: ghim LiteMark phải mang tên miền vừa chốt (trước đây giữ tên cũ đã ghi lúc cài)
         import camlink_litemark as L
