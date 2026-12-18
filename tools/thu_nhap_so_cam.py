@@ -54,5 +54,10 @@ cap[m3] = {"so": 2, "luc": time.time() - 30, "xong": True}; cap["aa:bb:cc:00:00:
 print("    trước:", ip3())
 K.dat_so_cam_nhap("tt", "44", 2); d = bam("bấm Cài điểm này")
 kt(f"S8: 2 cam đang ở .201 và .202, nhập 2 → về đúng 2 số đầu (.200 / 8080 và .201 / 8081), không chờ .200 cũ — {ip3()} · {d}", not d and ip3() == DU3[:2] and not any("từ lần trước" in l for l in nk))
+# S9 — số người dùng đã chốt không bị lượt cài tự nâng (TT36: nhập 2, lượt hỏng ghi "nhận 3 cam thực tế"): app thấy nhiều hơn thì báo, không đổi số
+het(); du_an(1); sach(CamThat("cam1", X, cham=1), CamThat("cam2", X, cham=1), so=1)
+K.dat_so_cam_nhap("tt", "44", 1); bam("bấm Cài điểm này"); d = bam("tự cài theo GPS")
+x = K._doc_du_an("tt")["diem"]["44"]
+kt(f"S9: đã chốt 1 cam, lượt tự động sau thấy 2 cam → vẫn cài đủ 2 cam nhưng số đã chốt giữ 1, nhật ký báo lệch — so {x.get('so')} · {ip3()}", int(x["so"]) == 1 and ip3() == DU3[:2] and any("số đã chốt" in l for l in nk))
 het()
 print(f"KẾT QUẢ: {G.dat} mục đạt — thu_nhap_so_cam")

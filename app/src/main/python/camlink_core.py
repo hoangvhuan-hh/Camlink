@@ -209,6 +209,8 @@ def _so_cam_theo_ho_so(da):
             n = len((hs or {}).get("cam") or [])
             if d is None or n <= int(d.get("so") or 0):
                 continue
+            if d.get("so_tay") or any(str(h.get("ly_do", "")).startswith("Người dùng xác nhận") for h in d.get("hieu_chinh") or []):
+                continue      # 18/12 TT36: người dùng đã chốt số cam thì hồ sơ lượt cài (kể cả lượt hỏng) không được nâng lại
             cu = int(d.get("so") or 0)
             d.setdefault("goc", {"so": d.get("so"), "bs": d.get("bs")})
             d["so"], d["so_thuc"] = n, n
@@ -509,13 +511,36 @@ def da_cai_xong(kq, dung):
     return not dung and bool(kq.get("cam")) and all(c.get("ok") for c in kq["cam"]) and not kq.get("thieu_cam")
 
 
+def _ghi_chot(x, n, ly_do):
+    """MỘT chỗ ghi số cam người dùng chốt cho điểm: so = so_thuc = n, đánh dấu so_tay, ghi vào hiệu chỉnh (lần chốt sau cùng là số có hiệu lực)."""
+    n = int(n)
+    x.setdefault("goc", {"so": x.get("so"), "bs": x.get("bs")})
+    cu = int(x.get("so") or 0)
+    x["so"], x["so_thuc"], x["so_tay"] = n, n, True
+    x.setdefault("hieu_chinh", []).append({"luc": time.strftime("%d/%m/%Y %H:%M"), "ly_do": "Người dùng xác nhận số cam " + ly_do, "cu": cu, "moi": n})
+
+
+def sua_so_da_chot(ma):
+    """Dữ liệu cũ: điểm người dùng đã chốt N cam mà lượt cài sau tự nâng so / so_thuc → trả về đúng số đã chốt. Trả số điểm đã sửa."""
+    import camlink_tuxa as T
+    da, n_sua = _doc_du_an(str(ma)), 0
+    for x in da.get("diem", {}).values():
+        c = T.so_chot(x)
+        if c is not None and (int(x.get("so") or 0) != c or int(x.get("so_thuc") or c) != c):
+            x.setdefault("goc", {"so": x.get("so"), "bs": x.get("bs")})
+            x["so"], x["so_thuc"] = c, c
+            n_sua += 1
+    if n_sua:
+        _ghi_du_an(str(ma), da)
+    return n_sua
+
+
 def chot_so_cam(ma, stt, n):
     """2.17.4 — file ghi dư cam (vd Phú Lý điểm 4): người dùng xác nhận "điểm chỉ có N cam" → sửa số cam của điểm, lần cài sau không hỏi lại."""
     try:
         da = _doc_du_an(ma)
         if str(stt) in da.get("diem", {}):
-            da["diem"][str(stt)]["so"] = int(n)
-            da["diem"][str(stt)]["so_tay"] = True
+            _ghi_chot(da["diem"][str(stt)], n, "(điểm chỉ có N cam)")
             _ghi_du_an(ma, da)
     except (OSError, ValueError):
         pass
@@ -924,13 +949,9 @@ def dat_so_cam_nhap(ma, stt, n):
     x = da.get("diem", {}).get(str(stt))
     if x is None:
         return "Không tìm thấy điểm này trong dự án."
-    cu = int(x.get("so") or 0)
-    if cu != n or not x.get("so_tay"):
-        x.setdefault("goc", {"so": x.get("so"), "bs": x.get("bs")})
-        x["so"], x["so_tay"] = n, True
-        if x.get("so_thuc"):
-            x["so_thuc"] = n
-        x.setdefault("hieu_chinh", []).append({"luc": time.strftime("%d/%m/%Y %H:%M"), "ly_do": "Người dùng xác nhận số cam lúc bấm Cài điểm này", "cu": cu, "moi": n})
+    import camlink_tuxa as T
+    if T.so_chot(x) != n or int(x.get("so") or 0) != n:
+        _ghi_chot(x, n, "lúc bấm Cài điểm này")
         _ghi_du_an(ma, da)
     _SO_NHAP[(str(ma), str(stt))] = n
     return ""
@@ -1640,7 +1661,11 @@ def _chay_that(ma, stt, may_ip, gw, log, nguon=""):
         # hiện đủ cam. Không tự GIẢM (cam có thể đang mất điện) — giảm thì người dùng sửa tay.
         x_d = da["diem"][stt]
         n_that = max([len(k.get("cam", []))] + [int(c.get("so") or 0) for c in k.get("cam", [])] + [int(r.get("so") or 0) + 1 for r in C.CAP.values()])      # 17/12: kết quả chỉ còn cam 2 thì điểm vẫn là 2 cam
-        if n_that > int(x_d.get("so") or 0):
+        import camlink_tuxa as T_
+        if T_.nguoi_chot_so(x_d):      # 18/12 TT36: số người dùng đã chốt thì lượt cài không tự nâng; thấy nhiều hơn thì báo để người dùng sửa
+            if n_that > T_.so_chot(x_d):
+                log(f"⚠ Điểm {stt}: lượt cài thấy {n_that} cam, số đã chốt là {T_.so_chot(x_d)} cam → giữ số đã chốt. Điểm thật có {n_that} cam thì sửa số cam của điểm.")
+        elif n_that > int(x_d.get("so") or 0):
             x_d.setdefault("goc", {"so": x_d.get("so"), "bs": x_d.get("bs")})
             cu_so = int(x_d.get("so") or 0)
             x_d["so"], x_d["so_thuc"] = n_that, n_that
@@ -2594,6 +2619,7 @@ def do_ddns(ma, ep=False):
         if not T.mang_dien_thoai_ok():
             return khong
         try:
+            sua_so_da_chot(ma)
             bo_so_cam_ten_mien_cu(ma)      # 18/12: số cam đếm qua tên miền không còn là của điểm → bỏ trước khi dò
         except Exception:
             pass
@@ -2744,8 +2770,7 @@ def ten_sua(viec):
 
 def sua_so_cam(ma, stt, n):
     da = _doc_du_an(ma)
-    da["diem"][stt]["so_thuc"] = int(n)
-    da["diem"][stt]["so_tay"] = True
+    _ghi_chot(da["diem"][str(stt)], n, "(sửa trong app)")
     _ghi_du_an(ma, da)
     return f"Điểm {stt}: đã ghi {n} cam thực tế"
 
@@ -3404,7 +3429,8 @@ def _tien_do_tung_diem(ma, da, ls):
                 continue      # dự án theo file: đã tính gộp ở điểm đặt modem
             o = {n: v for n, v in o.items() if n in {int(x) for x in ch.get("cam") or []}}
         if lm and "lm_hien" in d:
-            tong = int((d.get("so") if d.get("so_tay") else d["lm_hien"]) or 0)      # người dùng chốt tay số cam trong app thì theo người dùng
+            import camlink_tuxa as T_
+            tong = int((T_.so_chot(d) if T_.nguoi_chot_so(d) else d["lm_hien"]) or 0)      # người dùng chốt tay số cam trong app thì theo người dùng (một nguồn: so_chot)
             if not ch:
                 o = {n: v for n, v in o.items() if n not in cua_ghim_khac}
         else:
@@ -3465,6 +3491,42 @@ def _diem_loi_that(ma, da, ls, diem):
         return ra
     co = {r["stt"] for r in ds if r["thay"] and not r["mat"]}
     return [p for p in diem if p.get("muc") != "xanh" and str(p.get("stt")) in co]
+
+
+def doi_chieu_kiem(ma, diem_kq):
+    """18/12 (anh Huan: Trang chủ 81/88, Kiểm tra 74/93): số ở màn Kiểm tra từ xa tính theo ĐÚNG nguồn của Trang chủ (_tien_do_tung_diem).
+    Trả {tong_kh, dat_kh, lech: [điểm app thấy số cam khác kế hoạch], chua_ghi: [điểm chưa ghi số cam mà có cam], diem_mat}; {} nếu không đọc được."""
+    try:
+        ma = str(ma)
+        da = _doc_du_an(ma)
+        if not da.get("diem"):
+            return {}
+        ds = _tien_do_tung_diem(ma, da, _lich_su_kiem(ma))
+    except Exception:
+        return {}
+    kh = {r["stt"]: dict(r) for r in ds if not r["mat"]}
+    gop = {k: r["tong"] for k, r in kh.items()}
+    for k, r in kh.items():      # ghim dùng chung modem: cam của nó nằm trong kết quả kiểm của điểm đặt modem
+        ch = _chung(da["diem"].get(k) or {})
+        if ch and str(ch.get("stt")) in gop:
+            gop[str(ch["stt"])] += r["tong"]
+            gop[k] = None
+    ra = {"tong_kh": sum(r["tong"] for r in kh.values()), "dat_kh": 0, "lech": [], "chua_ghi": [], "diem_mat": 0}
+    for p in diem_kq or []:
+        k = str(p.get("stt"))
+        n, xanh = len(p.get("cam") or []), sum(1 for c in p.get("cam") or [] if c.get("muc") == "xanh")
+        if k not in kh:
+            ra["diem_mat"] += 1 if (da["diem"].get(k) or {}).get("lm_mat") else 0
+            continue
+        if gop[k] is None:
+            continue
+        ra["dat_kh"] += min(xanh, gop[k])
+        dong = {"stt": k, "so_hien": kh[k]["so_hien"], "ten": kh[k]["ten"], "app": n, "kh": gop[k], "len": xanh}
+        if not gop[k] and n:
+            ra["chua_ghi"].append(dong)
+        elif n != gop[k]:
+            ra["lech"].append(dong)
+    return ra
 
 
 def tien_do_du_an(ma):

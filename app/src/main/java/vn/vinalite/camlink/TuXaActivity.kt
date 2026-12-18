@@ -747,6 +747,23 @@ class TuXaActivity : Activity() {
         }
     }
 
+    /** Điểm app thấy số cam khác số của dự án (LiteMark / file / số đã chốt): liệt kê riêng để sửa, không cộng vào tổng. */
+    private fun dongLech(k: JSONObject): String? {
+        val sb = StringBuilder()
+        val lech = k.optJSONArray("lech")
+        if (lech != null) for (i in 0 until lech.length()) {
+            val x = lech.getJSONObject(i)
+            sb.append("\n• Điểm ${x.optString("so_hien")}. ${x.optString("ten")}: app thấy ${x.optInt("app")} cam · LiteMark / số đã chốt ${x.optInt("kh")}")
+        }
+        val cg = k.optJSONArray("chua_ghi")
+        if (cg != null) for (i in 0 until cg.length()) {
+            val x = cg.getJSONObject(i)
+            sb.append("\n• Điểm ${x.optString("so_hien")}. ${x.optString("ten")}: chưa ghi số cam, app thấy ${x.optInt("app")} cam")
+        }
+        if (k.optInt("diem_mat") > 0) sb.append("\n• ${k.optInt("diem_mat")} điểm không còn trên LiteMark: không tính vào tổng")
+        return if (sb.isEmpty()) null else "Số cam lệch với dự án (không cộng vào tổng — bấm điểm để sửa số cam):" + sb
+    }
+
     private fun veBang(ghiChu: String) {
         val k = ketQua ?: return
         khung.removeAllViews()
@@ -759,7 +776,10 @@ class TuXaActivity : Activity() {
         tt.addView(chu(k.optString("du_an"), 17f, true))
         tt.addView(chu("Kiểm lúc ${k.optString("luc")} · ${k.optInt("giay")} giây", 12f, mau = "#5B6776"))
         if (k.has("dang_luot2")) {      // 2.17.2: bảng sau lượt 1 — gọn, lượt 2 còn chạy
-            tt.addView(chu("$dat/$tong cam LÊN (có ảnh) sau lượt 1", 20f, true, if (dat > 0) "#1D7A46" else "#B42318"))
+            val tongKh1 = k.optInt("tong_kh", tong)
+            val datKh1 = if (k.has("dat_kh")) k.optInt("dat_kh") else dat
+            tt.addView(chu("$datKh1/$tongKh1 cam LÊN (có ảnh) sau lượt 1", 20f, true, if (datKh1 > 0) "#1D7A46" else "#B42318"))
+            dongLech(k)?.let { tt.addView(chu(it, 13f, mau = "#8A5A00")) }
             tt.addView(chu("Đang đo lại ${k.optInt("dang_luot2")} điểm chưa lên (tránh báo rớt do mạng chập chờn) — xong điểm nào thẻ điểm đó tự cập nhật", 14f))
             khung.addView(tt)
             val dsd = k.optJSONArray("diem") ?: JSONArray()
@@ -771,6 +791,12 @@ class TuXaActivity : Activity() {
         val tongFile = k.optInt("tong_file")
         val tongQuet = k.optInt("tong_quet")
         val camLa = k.optInt("so_cam_la")
+        if (k.has("tong_kh")) {      // 18/12: cùng một tổng với Trang chủ (theo LiteMark / số đã chốt), không cộng ngầm số app tự đếm
+            val tongKh = k.optInt("tong_kh", tong)
+            val datKh = k.optInt("dat_kh")
+            tt.addView(chu("$datKh/$tongKh cam LÊN (có ảnh)", 20f, true, if (datKh >= tongKh && datKh > 0) "#1D7A46" else "#B42318"))
+            dongLech(k)?.let { tt.addView(chu(it, 13f, mau = "#8A5A00")) }
+        } else
         tt.addView(chu("$dat cam ĐẠT (có ảnh)", 20f, true, if (dat >= tongFile && dat > 0) "#1D7A46" else "#B42318"))
         val tongHc = k.optInt("tong_hc", tongFile)
         tt.addView(chu("File khảo sát ghi: $tongFile cam" + (if (tongHc != tongFile) "  →  hồ sơ đã hiệu chỉnh theo thực tế: $tongHc cam" else "") +

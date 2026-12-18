@@ -193,6 +193,20 @@ def nguoi_chot_so(d):
     return bool(d.get("so_tay")) or any(str(h.get("ly_do", "")).startswith("Người dùng xác nhận") for h in d.get("hieu_chinh") or [])
 
 
+def so_chot(d):
+    """Số cam NGƯỜI DÙNG đã chốt cho điểm (None nếu chưa chốt). 18/12 TT36: nhập 2 rồi lượt cài tự nâng lên 3 → lần chốt gần nhất của người dùng
+    thắng mọi số app tự đếm sau đó. Một nguồn cho Trang chủ, Kiểm tra từ xa, Giám sát."""
+    if not nguoi_chot_so(d):
+        return None
+    for h in reversed(d.get("hieu_chinh") or []):
+        if str(h.get("ly_do", "")).startswith("Người dùng xác nhận"):
+            try:
+                return max(1, int(h.get("moi")))
+            except (TypeError, ValueError):
+                break
+    return max(1, int(d.get("so_thuc") or d.get("so") or 0))
+
+
 def cam_theo_so_cap(da, k):
     """Số cam cao nhất app từng cấp IP ở điểm này (cam 1 → 1, cam 2 → 2…)."""
     return max([int(r.get("so") or 0) + 1 for r in ((da.get("cap_ip") or {}).get(str(k)) or {}).values()] or [0])
@@ -202,7 +216,7 @@ def so_cam_biet(d, ho_so=None, cap=0):
     """17/12 điểm 42: hồ sơ lượt cài dở ghi 1 cam từng ĐÈ số 2 của LiteMark → app báo 1/1 đạt. Số app tự đếm chỉ được nâng lên, không được hạ xuống;
     chỉ người dùng chốt tay mới hạ được. Trả (số cam, nguồn)."""
     if nguoi_chot_so(d):
-        return max(1, int(d.get("so_thuc") or d.get("so") or 0)), "số cam thực tế đã sửa trong app"
+        return min(so_chot(d), len(C.HTTP)), "số cam thực tế đã sửa trong app"
     cam = (ho_so or {}).get("cam") or []
     ds = [(int(d.get("so") or 0), "số cam theo file khảo sát (Camera + Camera BS)"), (int(d.get("so_thuc") or 0), "số cam đếm thực tế lúc cài"),
           (max([len(cam)] + [int(c.get("so") or 0) for c in cam]), "số cam tìm thấy lúc cài"), (int(cap or 0), "số cam app đã cấp IP lúc cài")]
@@ -1012,10 +1026,10 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
         log(f"↻ Lượt 2: đo lại song song {len(nghi_ngo)} điểm có cam im lặng (tránh kết luận rớt do mạng điện thoại chập chờn)")
     if nghi_ngo:      # 2.17.2: hiện bảng NGAY sau lượt 1 (cam lên có hình), lượt 2 cập nhật dần từng thẻ
         try:
-            log("LUOT1_XONG " + json.dumps({"du_an": da["ten"], "ma": ma, "luc": time.strftime("%d/%m/%Y %H:%M"), "giay": round(time.time() - t0),
+            log("LUOT1_XONG " + json.dumps(_gan_doi_chieu({"du_an": da["ten"], "ma": ma, "luc": time.strftime("%d/%m/%Y %H:%M"), "giay": round(time.time() - t0),
                                            "dang_luot2": len(nghi_ngo), "tong_cam": sum(len(p["cam"]) for p in kqs),
                                            "dat": sum(1 for p in kqs for c in p["cam"] if c["muc"] == XANH),
-                                           "diem": sorted(kqs, key=lambda p: (int(p["stt"]) if str(p["stt"]).isdigit() else 0))},
+                                           "diem": sorted(kqs, key=lambda p: (int(p["stt"]) if str(p["stt"]).isdigit() else 0))}, ma, kqs),
                                           ensure_ascii=False, default=str).replace("\n", " "))
         except Exception:
             pass
@@ -1285,6 +1299,7 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
     if ds_la:
         log(f"⚠ CAM LẠ: theo file {tong_file} cam + {len(ds_la)} cam lạ scan thấy ở "
             + "; ".join(f"điểm {x['stt']} ({x['domain']}:{x['http']}{', MỚI' if x['moi'] else ''})" for x in ds_la))
+    _gan_doi_chieu(out, ma, out["diem"])
     for p in out["diem"]:      # chi tiết cuối cùng (sau đối chiếu chéo / tự sửa) đè lên bản gửi giữa chừng
         _gui_ct(log, p)
     tien_do(100, f"Xong: {dat}/{tong_cam} cam đạt · {out['giay']} giây")
@@ -1554,6 +1569,19 @@ def ai_xu_ly(p, c, da_lam=None):
 CHAY_DUOC = ("khoi_dong_cam", "dat_port_rtsp", "dat_port_http", "khoi_phuc_mang", "nhap_lai_ddns", "tra_ten_mien")
 
 
+def _gan_doi_chieu(kq, ma, diem_kq):
+    """Gắn vào kết quả kiểm các số tính theo đúng nguồn của Trang chủ (tổng cam kế hoạch, cam lên trong kế hoạch, điểm lệch số cam)."""
+    try:
+        import camlink_core as K
+        dc = K.doi_chieu_kiem(ma, diem_kq)
+        for k in ("tong_kh", "dat_kh", "lech", "chua_ghi", "diem_mat"):
+            kq.pop(k, None)
+        kq.update(dc)
+    except Exception:
+        pass
+    return kq
+
+
 def _bo_dong_bam(viec):
     return [v for v in viec if not v.startswith("Bấm Sửa") and "bấm nút Sửa" not in v and not v.startswith("App đã tự thử")]
 
@@ -1574,6 +1602,7 @@ def _tinh_lai(kq, diem):
                 if c["muc"] != XANH:
                     dem[c.get("nhan", "")] = dem.get(c.get("nhan", ""), 0) + 1
     kq["nhom_loi"] = dem
+    _gan_doi_chieu(kq, kq.get("ma", ""), ds)
     return kq
 
 
