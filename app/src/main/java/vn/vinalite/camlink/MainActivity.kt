@@ -1209,7 +1209,7 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("Xác nhận trước khi cài")
             .setMessage(noiDung.toString())
-            .setPositiveButton("ĐÚNG, BẮT ĐẦU CÀI") { _, _ -> chayDiem(ma, stt, ten, "bấm Cài điểm này") }
+            .setPositiveButton("ĐÚNG, BẮT ĐẦU CÀI") { _, _ -> hoiSoCam(ma, stt, ten) }
             .setNeutralButton("Việc khác…") { _, _ ->
                 AlertDialog.Builder(this).setTitle(ten)
                     .setItems(arrayOf("🔁 Đổi tên miền cho điểm này", "🔍 Chỉ kiểm tra từ xa (không cài)")) { _, i ->
@@ -1304,6 +1304,23 @@ class MainActivity : Activity() {
             cm.getNetworkCapabilities(n)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
         }
         cm.bindProcessToNetwork(wifi)
+    }
+
+    /** 18/12 (anh Huan): cài THỦ CÔNG — người cài nhập số cam của điểm, app đổi IP đúng bấy nhiêu cam, không quét để đếm. Cài tự động không qua đây. */
+    private fun hoiSoCam(ma: String, stt: String, ten: String) {
+        val gy = try { core.callAttr("so_cam_goi_y", ma, stt).toString().split("|") } catch (e: Exception) { listOf("0", "6") }
+        val dang = gy.getOrNull(0)?.toIntOrNull() ?: 0
+        val toiDa = gy.getOrNull(1)?.toIntOrNull() ?: 6
+        val nhan = (1..toiDa).map { "$it cam" + (if (it == dang) "   ← đang ghi" else "") }
+        AlertDialog.Builder(this)
+            .setTitle("Điểm này mấy cam?")
+            .setItems(nhan.toTypedArray()) { _, i ->
+                val loi = try { core.callAttr("dat_so_cam_nhap", ma, stt, i + 1).toString() } catch (e: Exception) { e.message ?: "lỗi" }
+                if (loi.isNotEmpty()) Toast.makeText(this, loi, Toast.LENGTH_LONG).show()
+                else chayDiem(ma, stt, ten, "bấm Cài điểm này (nhập ${i + 1} cam)")
+            }
+            .setNegativeButton("Chưa cài", null)
+            .show()
     }
 
     private var diemCuoi: Pair<String, String>? = null      // điểm vừa cài — để nhập user/pass riêng rồi cài lại khi chưa đạt

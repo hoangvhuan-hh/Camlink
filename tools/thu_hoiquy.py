@@ -58,6 +58,7 @@
 #   54 Cam điểm A khai nhầm tên miền điểm B → tên miền nhảy giữa hai modem, điểm B lúc ra cam mình lúc ra cam điểm A (42/43, 18/12) . thu_gianh_tenmien.py (G1–G6)
 #   55 Cài một điểm chậm: cam cấu hình nối tiếp, modem mở cổng sau cùng, đứng chờ No-IP rồi mới cho xem hình . thu_tocdo_cai.py (1 / 2 / 4 cam, so với mốc 2.33.9)
 #   56 Điểm 1 cam hiện 2 ô cam: số cam app tự nâng qua tên miền không còn là của điểm (TT08 18/12) . thu_dem_lai_cam.py (D1–D5)
+#   57 Cài thủ công phải đứng chờ quét lại IP gốc để đếm cam: nhập số cam, đổi IP đúng số đó (18/12) ............ thu_nhap_so_cam.py (S1–S6)
 import os, sys, json, shutil, tempfile, time, socket
 os.environ["CAMLINK_THU_NOI_BO"] = "1"
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/python"))

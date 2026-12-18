@@ -113,6 +113,7 @@ MA_DO = {}       # 2.33.0 — {ip: {mã ONVIF riêng từng cam}} của lần d�
 CAP = {}
 CAP_GHI = None
 SO_DICH = 0             # số cam điểm cần có (LiteMark / file) ở lượt đang chạy
+SO_NHAP = 0             # 18/12 (anh Huan): cài THỦ CÔNG — số cam người cài vừa nhập cho điểm. > 0 thì đổi IP đúng bấy nhiêu cam, không quét lại IP gốc để đếm
 MO_SOM = set()          # (cổng, IP) đã mở trên modem ở lần cài này — các lượt tự làm tiếp khỏi đăng nhập modem lại
 CAP_HAN = 15 * 60       # cam đã cấp mà quá 15 phút không thấy lên → coi như hỏng / đã tháo, nhả số cho cam thay thế
 CHO_LEN_IP = 180        # giây chờ chung cho mọi cam vừa đổi IP lên lại (các cam khởi động cùng lúc)
@@ -844,6 +845,10 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
     tien_do(5)
     global LY_DO_0CAM, TM_LECH, GHI_DE_DDNS, DUNG_VI_MAT_MODEM, CAI_THIEU, T0_CHAY, MODEM_TU_CHOI, _TK_CAM, SO_DICH
     SO_DICH = max(int(d.get("so") or 0), int(d.get("so_thuc") or 0))
+    so_nhap = min(int(SO_NHAP or 0), len(HTTP))
+    if so_nhap:
+        SO_DICH = so_nhap
+        log(f"Số cam của điểm do người cài nhập: {so_nhap} → không quét lại IP gốc để đếm")
     MODEM_TU_CHOI, _TK_CAM = False, (cam_user, cam_pw)
     T0_CHAY = time.time()
     DUNG.clear()
@@ -1092,7 +1097,7 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
         cau = (f"Cam UNV {ip_s}: {unv_tt[ip_s][1]}" if ip_s in unv_tt and unv_tt[ip_s][1] else
                f"Cam {ip_s} từ chối user «{cam_user}» / mật khẩu cam đã lưu")
         return _dung(stt, d, gw, "cam", "sai_pass", cau + " — nhập lại user và mật khẩu cam của điểm này", xong, ip=ip_s)
-    so_file = int(d.get("so") or 0)
+    so_file = so_nhap or int(d.get("so") or 0)
     thieu = max(0, so_file - len(cams))
     xong.append("Đăng nhập cam")
     log(f"✔ Bước 3/6 · Đăng nhập cam: vào được {len(cams)} cam")
@@ -1121,6 +1126,15 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
         o = int(c[0].rsplit(".", 1)[1]) - IP_TU
         if 0 <= o < len(HTTP) and o not in da_lay and c[0] not in trung_san:
             so_cua[c[0]], _ = o, da_lay.add(o)
+    if so_nhap:      # người cài đã nhập số cam: đủ số đó rồi thì cam lạ còn ở IP gốc để yên, không lấy thêm
+        giu = set(da_lay) | set(cho_cap)
+        for c in list(cams):
+            if c[0] in so_cua or (mac_cua[c[0]] and mac_cua[c[0]] in CAP):
+                continue
+            if len(giu) >= so_nhap:
+                cams.remove(c)
+            else:
+                giu.add(c[0])
     dang_dung = set(tim) | {gw, may}
     for c in cams:
         if c[0] in so_cua:
@@ -1139,7 +1153,7 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
         ngoai = _nham_diem(stt, d, cams[0], gw, xong, ket_qua) if cams else None
         if ngoai:
             return None
-        gioi = len(HTTP)      # 17/12: không dừng theo số LiteMark / số tối đa của dự án, chỉ dừng khi hết cam ở IP gốc (hoặc hết suất IP/cổng)
+        gioi = so_nhap or len(HTTP)      # 17/12: không dừng theo số LiteMark / số tối đa của dự án, chỉ dừng khi hết cam ở IP gốc (hoặc hết suất IP/cổng)
         hang, ds_moi, da_doi, da_dat_tai, xem_lai = list(cams), [], set(), {}, []
 
         def _them(ip, port, con, t_doi):
@@ -1190,7 +1204,7 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
             da_dat_tai[ip] = da_dat_tai.get(ip, 0) + 1
             con = dem_goc.get(ip, 0) - da_dat_tai[ip]
             if dem_co() >= gioi:
-                if con > 0:
+                if con > 0 and not so_nhap:      # người cài đã nhập số cam: làm đủ số đó là xong, không báo cam dư
                     VIEC_CON.append(f"Điểm có hơn {gioi} cam (dò ONVIF còn {con} cam ở {ip}) — vượt số cam tối đa mỗi điểm của dự án, "
                                     f"cam dư chưa cài: kiểm lại, cần thì tăng 'Số cam tối đa mỗi điểm'")
                     log(f"   ⚠ Đã đủ {gioi} cam (tối đa mỗi điểm) mà dò ONVIF còn {con} cam ở {ip} → không cài thêm")
@@ -1526,7 +1540,7 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
         return [x for x in can if (x[1], x[2]) in MO_SOM]
 
     # Quét IP gốc LẦN CUỐI khi mọi cam đã lên: cam lên nguồn muộn / điện thoại vừa nhận ra → chưa hết, app tự làm tiếp lượt nữa (core lặp)
-    if o_goc and len(da_lay) < len(HTTP) and not DUNG_VI_MAT_MODEM:
+    if o_goc and len(da_lay) < len(HTTP) and not DUNG_VI_MAT_MODEM and not so_nhap:
         do_onvif(1.5)
         nghi, sot, het_s = dict(o_goc), [], time.time() + 10      # gói dò báo còn mà chưa vào được: chờ thêm tối đa 10 giây (điện thoại còn nhớ địa chỉ cam cũ)
         while nghi:

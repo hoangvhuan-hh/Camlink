@@ -908,6 +908,44 @@ def thong_ke_cai_chu():
     return "\n".join(dong)
 
 
+_NHAP_CUOI = {}    # lượt cài thủ công gần nhất: {"khoa": (dự án, điểm), "n": số cam đã nhập}
+_SO_NHAP = {}      # (dự án, điểm) → số cam người cài vừa nhập, dùng cho ĐÚNG lượt cài kế tiếp của điểm đó
+
+
+def dat_so_cam_nhap(ma, stt, n):
+    """18/12 (anh Huan): cài thủ công thì người cài nhập số cam của điểm; app đổi IP đúng bấy nhiêu cam, không quét để đếm. Trả '' nếu nhận."""
+    try:
+        n = int(n)
+    except (TypeError, ValueError):
+        return "Số cam không hợp lệ."
+    if not 1 <= n <= len(C.HTTP):
+        return f"Số cam phải từ 1 đến {len(C.HTTP)}."
+    da = _doc_du_an(ma)
+    x = da.get("diem", {}).get(str(stt))
+    if x is None:
+        return "Không tìm thấy điểm này trong dự án."
+    cu = int(x.get("so") or 0)
+    if cu != n or not x.get("so_tay"):
+        x.setdefault("goc", {"so": x.get("so"), "bs": x.get("bs")})
+        x["so"], x["so_tay"] = n, True
+        if x.get("so_thuc"):
+            x["so_thuc"] = n
+        x.setdefault("hieu_chinh", []).append({"luc": time.strftime("%d/%m/%Y %H:%M"), "ly_do": "Người dùng xác nhận số cam lúc bấm Cài điểm này", "cu": cu, "moi": n})
+        _ghi_du_an(ma, da)
+    _SO_NHAP[(str(ma), str(stt))] = n
+    return ""
+
+
+def so_cam_goi_y(ma, stt):
+    """Hộp "Điểm này mấy cam?": 'số đang ghi|số tối đa chọn được'."""
+    try:
+        x = _doc_du_an(ma).get("diem", {}).get(str(stt)) or {}
+        n = max(int(x.get("so") or 0), int(x.get("so_thuc") or 0))
+    except (OSError, ValueError, TypeError):
+        n = 0
+    return f"{min(n, len(C.HTTP))}|{len(C.HTTP)}"
+
+
 def chay(ma, stt, may_ip, gw, log, nguon=""):
     """Cài một điểm. Đang có lượt cài khác → trả "BAN|<câu báo>" ngay, không đụng gì tới lượt đang chạy. Xong thì trả ""."""
     if not _KHOA_CAI.acquire(blocking=False):
@@ -1547,6 +1585,14 @@ def _chay_that(ma, stt, may_ip, gw, log, nguon=""):
     C.CAP_GHI = _luu_cap
     C.MO_SOM.clear()
     co_ghi_de, co_cai_thieu, truoc = C.GHI_DE_DDNS, C.CAI_THIEU, None
+    khoa_n = (str(ma), str(stt))
+    n_nhap = _SO_NHAP.pop(khoa_n, 0)      # chỉ lượt cài thủ công vừa nhập số cam mới có; cài tự động thì 0 → quét đếm như cũ
+    if not n_nhap and str(nguon).startswith("cài lại") and _NHAP_CUOI.get("khoa") == khoa_n:
+        n_nhap = _NHAP_CUOI.get("n", 0)      # chạy lại cùng điểm (nhập lại mật khẩu): vẫn theo số người cài vừa nhập
+    _NHAP_CUOI.clear()
+    if n_nhap:
+        _NHAP_CUOI.update(khoa=khoa_n, n=n_nhap)
+    C.SO_NHAP = n_nhap
     try:
         for luot in range(1, LUOT_TOI_DA + len(C.HTTP) + 1):      # 2.33.0: còn cam dở vì chưa lên kịp thì app TỰ làm tiếp, không bắt thợ bấm lại
             C.chay(stt, cd["cam_user"], cd["cam_pw"], cd.get("modem_user", "admin"), cd.get("modem_pw", "admin"))
@@ -1558,6 +1604,7 @@ def _chay_that(ma, stt, may_ip, gw, log, nguon=""):
             C.GHI_DE_DDNS, C.CAI_THIEU = co_ghi_de, co_cai_thieu
     finally:
         C.CAP_GHI = None
+        C.SO_NHAP = 0
     for loai, kd in list(C.KHOA_DUNG.items()):      # thiết bị vào được bằng khoá dự phòng → ghi nhớ RIÊNG cho điểm (mặc định giữ nguyên)
         r = da["diem"][stt].setdefault("rieng", {})
         r[loai + "_user"], r[loai + "_pw"] = kd[0], kd[1]

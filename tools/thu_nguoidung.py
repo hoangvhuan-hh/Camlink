@@ -343,4 +343,13 @@ for _t in ("GiamSatActivity", "XemLiveActivity"):
     _k = _re2.search(r'<activity android:name="\.' + _t + r'".*?>', _mf, _re2.S).group(0)
     kt(f"N33h: xoay màn không dựng lại {_t} (dựng lại là mất video đang xem)", all(x in _k for x in ("orientation", "screenSize", "smallestScreenSize", "screenLayout")))
 
+# N34 (18/12, anh Huan): cài THỦ CÔNG thì hỏi số cam của điểm rồi mới chạy; cài TỰ ĐỘNG không hỏi (app tự quét đếm)
+_m34 = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/java/vn/vinalite/camlink/MainActivity.kt"), encoding="utf-8").read()
+_hoi = _m34[_m34.find("private fun hoiSoCam("):][:1600] if "private fun hoiSoCam(" in _m34 else ""
+print("   HỘP HỎI SỐ CAM:", re.findall(r'setTitle\("([^"]+)', _hoi), "· các dòng:", re.findall(r'"(\$\{?[^"]*cam[^"]*)"', _hoi))
+kt("N34a: bấm BẮT ĐẦU CÀI ở màn xác nhận → hỏi 'Điểm này mấy cam?' rồi mới chạy", 'setPositiveButton("ĐÚNG, BẮT ĐẦU CÀI") { _, _ -> hoiSoCam(ma, stt, ten) }' in _m34 and "Điểm này mấy cam?" in _hoi)
+kt("N34b: chọn số → ghi số vừa nhập vào lõi TRƯỚC khi chạy lượt cài; lõi từ chối thì báo, không chạy", _hoi.find('"dat_so_cam_nhap"') > 0 and _hoi.find('"dat_so_cam_nhap"') < _hoi.find("chayDiem(ma, stt, ten") and "Toast" in _hoi)
+kt("N34c: cài tự động (theo GPS) không hỏi số cam", "hoiSoCam" not in _m34[_m34.find("Tự cài: $ten") - 400:_m34.find("Tự cài: $ten") + 400] and _m34.count("hoiSoCam(") == 2)
+kt("N34d: hộp hỏi chỉ một chạm (danh sách 1…tối đa, dòng đang ghi được đánh dấu), bấm ra ngoài = không cài", "setItems(" in _hoi and "đang ghi" in _hoi and "setNegativeButton" in _hoi)
+
 print(f"\n✓ đi thử như người dùng: {dat}/{dat} đạt")
