@@ -1562,6 +1562,14 @@ def _chay_that(ma, stt, may_ip, gw, log, nguon=""):
         r = da["diem"][stt].setdefault("rieng", {})
         r[loai + "_user"], r[loai + "_pw"] = kd[0], kd[1]
         log(f"✎ Điểm {stt}: {loai} vào được bằng mật khẩu mặc định của hệ thống (mật khẩu riêng của điểm không đúng) → đã sửa lại phần riêng của điểm (kiểm tra / sửa từ xa sau này dùng đúng mật khẩu đó).")
+    if C.TM_LECH.get("chac") and str(C.TM_LECH.get("stt")) == str(stt):      # 18/12: tên miền trên cam trỏ đúng IP của điểm → là tên miền của điểm, tự nhận
+        tm_c, tm_a = C.TM_LECH["cam"], C.TM_LECH.get("app") or "(chưa có)"
+        loi_tm = _nhan_tm_cam(da, stt, tm_c, "cam đang chạy tên miền này và nó trỏ đúng IP của điểm, tự nhận lúc cài")
+        if loi_tm:
+            log("⚠ " + loi_tm)
+        else:
+            C.TM_LECH = {}
+            log(f"✎ Điểm {stt}: tên miền của điểm là {tm_c} (đang chạy trên cam, trỏ đúng IP của điểm). Tên cũ {tm_a} đã trả về danh sách chờ.")
     if C.KQ_CUOI.get("stt") == stt and da_cai_xong(C.KQ_CUOI, C.DUNG):      # trước đây: có chữ "ĐẠT" bất kỳ (kể cả "thử No-IP: ĐẠT") là coi đã cài
         da.setdefault("da_xong", {})[stt] = time.strftime("%d/%m %H:%M")
     else:
@@ -1592,15 +1600,10 @@ def _chay_that(ma, stt, may_ip, gw, log, nguon=""):
             log(f"✎ Điểm {stt}: ghi nhận {n_that} cam thực tế (trước ghi {cu_so}) → Giám sát và Kiểm tra từ xa sẽ hiện đủ {n_that} cam.")
     _ghi_du_an(ma, da)
     try:   # ghi ngược tên miền + MAC về ghim LiteMark (lúc này đang trong WiFi modem: chỉ xếp hàng, gửi khi có 4G)
-        import camlink_litemark as L
-        if L.lien_ket(ma).get("id") and stt in da.get("ho_so", {}):
-            cho = L._doc(f"gan_{ma}.json", {})
-            x = da["diem"].get(str(stt), {})
-            hs = da["ho_so"][stt]
-            cho[str(x.get("lm_stt") or stt)] = {"domain": x.get("domain", ""), "mac": [c.get("mac", "") for c in hs.get("cam", []) if c.get("mac")],
-                                                "ip": hs.get("wan", ""), "so_cam_thuc": len(hs.get("cam", [])),
-                                                "luc": time.strftime("%Y-%m-%dT%H:%M:%S%z")[:-2] + ":" + time.strftime("%z")[-2:], "nguon": "camlink"}
-            L._ghi(f"gan_{ma}.json", cho)
+        if str(C.TM_LECH.get("stt")) == str(stt) and C.TM_LECH.get("cam"):      # 18/12 (TT08): tên miền còn lệch với cam → chưa ghi gì lên ghim, chờ người dùng chốt
+            log(f"   · Chưa ghi tên miền lên ghim LiteMark: cam đang dùng {C.TM_LECH['cam']}, app lưu {C.TM_LECH.get('app') or '(chưa có)'} — chốt tên miền xong app mới ghi")
+        else:
+            _xep_gan_nguoc(ma, da, stt)
     except Exception as e:
         log(f"⚠ xếp hàng ghi ngược LiteMark: {e}")
     # đổi tên nhật ký cho có tên dự án, tránh lẫn giữa các dự án
@@ -1789,7 +1792,12 @@ def bang_chung(ma, stt, log):
     # → chờ và kiểm lại, không kết luận vội "modem chặn" khi tên miền còn trỏ IP cũ.
     wan = str(kq.get("wan") or "")
     chua_tro = False
-    if dom and wan and re.fullmatch(r"\d{1,3}(\.\d{1,3}){3}", wan) and ip != wan:
+    lech = C.TM_LECH if str(C.TM_LECH.get("stt")) == str(stt) and C.TM_LECH.get("cam") else None
+    if lech:      # 18/12: tên miền của điểm chưa chốt → không ngồi chờ 3 phút một tên miền mà cam không dùng
+        chua_chot = (f"tên miền của điểm chưa chốt: cam đang dùng {lech['cam']}, app lưu {lech.get('app') or '(chưa có)'} "
+                     "→ chọn tên miền trong hộp vừa hiện rồi bấm Kiểm tra từ xa")
+        C.log("   ⚠ " + chua_chot)
+    if dom and wan and not lech and re.fullmatch(r"\d{1,3}(\.\d{1,3}){3}", wan) and ip != wan:
         C.log(f"   {dom} đang trỏ {ip or '(chưa có IP)'}, IP của điểm là {wan} → chờ cam báo IP lên No-IP (tối đa 3 phút) …")
         het = time.time() + 180
         while time.time() < het and ip != wan:
@@ -1813,6 +1821,9 @@ def bang_chung(ma, stt, log):
         c["anh"] = ""
         c["live"] = ""
         c["loi_ngoai"] = ""
+        if lech:
+            c["loi_ngoai"] = chua_chot
+            continue
         if not ip:
             c["loi_ngoai"] = "tên miền không phân giải được"
             continue
@@ -3579,13 +3590,9 @@ def ten_mien_lech(ma, stt):
     return json.dumps({"cam": k.get("cam", ""), "app": k.get("app", "")}, ensure_ascii=False)
 
 
-def nhan_ten_mien_cam(ma, stt):
-    """Người dùng chọn: lấy tên miền ĐANG CÓ TRÊN CAM làm tên miền của điểm (cam không bị đổi gì). Trả '' nếu xong, hoặc câu báo lỗi."""
-    k = getattr(C, "TM_LECH", {})
-    if str(k.get("stt")) != str(stt) or not k.get("cam"):
-        return "Không còn thông tin tên miền trên cam — cài lại điểm này để app đọc lại."
-    dom = k["cam"]
-    da = _doc_du_an(ma)
+def _nhan_tm_cam(da, stt, dom, ly_do):
+    """Đặt tên miền ĐANG CÓ TRÊN CAM làm tên miền của điểm (không đổi gì trên cam), trả tên cũ về kho. Trả '' nếu xong, hoặc câu báo lỗi. Chưa ghi file."""
+    dom = str(dom or "").strip().lower()
     for s2, d2 in da["diem"].items():
         if s2 != str(stt) and str(d2.get("domain") or "").lower() == dom:
             return f"Tên miền {dom} đang gán cho điểm {s2}. {d2.get('ten', '')} trong app — hai điểm không thể chung một tên miền. Kiểm tra lại điểm {s2}."
@@ -3599,9 +3606,41 @@ def nhan_ten_mien_cam(ma, stt):
         if dm == dom:
             dong["dung"] = str(stt)               # tên miền trên cam: đánh dấu đã dùng → loại khỏi các điểm khác
             u, p = dong.get("u", ""), dong.get("p", "")
-    x.update(domain=dom, u=u, p=p, dom_nguon=f"lấy theo tên miền đang có trên cam {time.strftime('%d/%m %H:%M')}")
+    x.update(domain=dom, u=u, p=p, dom_nguon=f"{ly_do} {time.strftime('%d/%m %H:%M')}" + (f" (trước lưu {cu})" if cu and cu != dom else ""))
+    return ""
+
+
+def _xep_gan_nguoc(ma, da, stt):
+    """Xếp hàng ghi tên miền + MAC của điểm về ghim LiteMark (gửi khi có mạng). Tên miền của điểm còn lệch với cam thì KHÔNG xếp."""
+    import camlink_litemark as L
+    if not L.lien_ket(ma).get("id") or stt not in da.get("ho_so", {}):
+        return
+    cho = L._doc(f"gan_{ma}.json", {})
+    x = da["diem"].get(str(stt), {})
+    hs = da["ho_so"][stt]
+    cho[str(x.get("lm_stt") or stt)] = {"domain": x.get("domain", ""), "mac": [c.get("mac", "") for c in hs.get("cam", []) if c.get("mac")],
+                                        "ip": hs.get("wan", ""), "so_cam_thuc": len(hs.get("cam", [])),
+                                        "luc": time.strftime("%Y-%m-%dT%H:%M:%S%z")[:-2] + ":" + time.strftime("%z")[-2:], "nguon": "camlink"}
+    L._ghi(f"gan_{ma}.json", cho)
+
+
+def nhan_ten_mien_cam(ma, stt):
+    """Người dùng chọn: lấy tên miền ĐANG CÓ TRÊN CAM làm tên miền của điểm (cam không bị đổi gì). Trả '' nếu xong, hoặc câu báo lỗi."""
+    k = getattr(C, "TM_LECH", {})
+    if str(k.get("stt")) != str(stt) or not k.get("cam"):
+        return "Không còn thông tin tên miền trên cam — cài lại điểm này để app đọc lại."
+    da = _doc_du_an(ma)
+    loi = _nhan_tm_cam(da, stt, k["cam"], "lấy theo tên miền đang có trên cam")
+    if loi:
+        return loi
     _ghi_du_an(ma, da)
     C.TM_LECH = {}
+    try:      # 18/12: ghim LiteMark phải mang tên miền vừa chốt (trước đây giữ tên cũ đã ghi lúc cài)
+        import camlink_litemark as L
+        _xep_gan_nguoc(ma, da, str(stt))
+        threading.Thread(target=lambda: L.gui_bu_gan(ma, lambda *a: None), daemon=True).start()
+    except Exception:
+        pass
     return ""
 
 

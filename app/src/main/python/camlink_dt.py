@@ -1524,7 +1524,26 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
         log("   ⚠ Chưa biết IP của điểm (modem chưa có Internet?) → chưa đối chiếu được tên miền")
     wan = ip_ngoai or wan_modem      # tên miền (DDNS) bám theo IP nhìn từ ngoài
     dom_dung = None
-    if wan and d.get("domain"):
+    tm_dung = d.get("domain")
+    lech = TM_LECH if str(TM_LECH.get("stt")) == str(stt) and TM_LECH.get("cam") else None
+    if lech and wan:
+        # 18/12 (anh Huan, TT08): cam đang chạy tên miền khác tên app lưu. Tên miền trên cam mà trỏ ĐÚNG IP của điểm thì nó là tên miền của điểm này
+        # (đo được, không đoán) → app tự nhận, không hỏi, không ngồi chờ tên miền sai.
+        try:
+            ip_c = socket.gethostbyname(lech["cam"])
+        except OSError:
+            ip_c = None
+        if ip_c == wan:
+            lech["chac"], tm_dung, dom_dung = True, lech["cam"], True
+            cau_tm = f"DDNS đang chạy trên cam: {tm_dung} (trỏ đúng IP của điểm {wan}) — giữ nguyên"
+            if ket_qua:
+                ket_qua[0]["ghi"] = [cau_tm if "CHƯA ghi đè" in g else g for g in ket_qua[0]["ghi"]]
+            log(f"   ✔ Cam đang chạy tên miền {tm_dung} và tên miền này trỏ đúng IP của điểm {wan} → đây là tên miền của điểm. "
+                f"Tên app đang lưu ({lech.get('app') or 'chưa có'}) không phải của điểm này → trả về danh sách chờ. Không đổi gì trên cam.")
+        else:
+            log(f"   ⚠ Cam đang dùng {lech['cam']} (đang trỏ {ip_c or 'chưa có IP'}), app lưu {lech.get('app') or '(chưa có)'}; IP của điểm là {wan} "
+                "→ chưa đủ căn cứ tự chọn, chờ bạn chọn tên miền cho điểm")
+    if wan and d.get("domain") and not lech:
         # Điểm 44 (03/12): tên miền mới cấp còn trỏ IP lúc tạo, cam cập nhật No-IP vài phút sau mới về đúng IP → CHỜ rồi mới kết luận
         het, lan = time.time() + CHO_DDNS, 0
         while True:
@@ -1554,7 +1573,7 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
         hong = next((x for x in g0 if "DDNS CHƯA" in x or "CHƯA ghi đè" in x or "DDNS bỏ trống" in x or x.startswith("LỖI")), "")
         if not hong and dom_dung is False:
             hong = f"tên miền chưa về IP của điểm {wan} sau {max(1, CHO_DDNS // 60)} phút"
-        bao_cao.append({"ngan": "Tên miền DDNS", "viec": f"Tên miền DDNS {d.get('domain') or '(chưa có)'} trên cam 1", "xong": not hong, "ly_do": hong[:200]})
+        bao_cao.append({"ngan": "Tên miền DDNS", "viec": f"Tên miền DDNS {tm_dung or '(chưa có)'} trên cam 1", "xong": not hong, "ly_do": hong[:200]})
     for ip, port in sai_pass:
         bao_cao.append({"ngan": f"Cam {ip}", "viec": f"Cam {ip}:{port}", "xong": False,
                         "ly_do": (unv_tt.get(ip) or ("", "cam từ chối user/pass cam đã lưu trong app"))[1][:220]})
@@ -1578,7 +1597,7 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
     bao_cao.append({"ngan": "Sửa modem từ xa", "viec": f"Mở cửa vào modem từ xa (port {web_modem or PORT_GW}) để sau này sửa modem không phải ra điểm",
                     "xong": bool(web_modem), "ly_do": "" if web_modem else ly_do_cua, "ghi_chu": True})      # ghi chú, không tính là việc chưa xong
     global KQ_CUOI
-    KQ_CUOI = {"stt": stt, "ten": d["ten"], "domain": d["domain"], "gw": gw, "wan": wan or "", "wan_modem": wan_modem, "ip_ngoai": ip_ngoai,
+    KQ_CUOI = {"stt": stt, "ten": d["ten"], "domain": tm_dung or d["domain"], "gw": gw, "wan": wan or "", "wan_modem": wan_modem, "ip_ngoai": ip_ngoai,
                "web_modem": web_modem, "https": kq_https["mo"] if kq_https else [], "modem_kieu": getattr(mdm, "kieu", "") if mdm is not None else "",
                "sua_tu_xa": {"duoc": None, "ly_do": "" if web_modem else ly_do_cua},
                "upnp": bool(igd), "luat": [{"ten": t, "port": p, "ip": ip} for t, p, ip in luat], "viec_con": list(VIEC_CON), "bao_cao": bao_cao,
@@ -1586,13 +1605,13 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
                "cam": [{"so": k["so"], "ip": k["ip"], "http": k["http"], "rtsp": k["rtsp"], "model": k.get("model", ""),
                         "mac": k.get("mac", ""), "ok": bool(k.get("ok")), "ghi": "; ".join(k["ghi"])} for k in ket_qua]}
     log("")
-    log(f"BẢNG KẾT QUẢ ĐIỂM {stt} — {d['domain']}")
+    log(f"BẢNG KẾT QUẢ ĐIỂM {stt} — {tm_dung or d['domain']}")
     for k in ket_qua:
         log(f" Cam {k['so']}: {k['ip']}  HTTP {k['http']}  RTSP {k['rtsp']}  {'ĐẠT' if k.get('ok') else 'CHƯA'}  ({'; '.join(k['ghi'])})")
     log(" Bảng mở port modem (ngoài = trong, TCP):")
     for ten, p, ip in luat:
         log(f"   {ten:<10} {p:<6} → {ip}")
-    log(f" Kiểm tra port: {d['domain']}  " + ", ".join(str(p) for _, p, _ in luat))
+    log(f" Kiểm tra port: {tm_dung or d['domain']}  " + ", ".join(str(p) for _, p, _ in luat))
     log("BÁO CÁO TỪNG VIỆC:")
     for b_c in bao_cao:
         log(f" {'✔ ĐÃ HOÀN TẤT' if b_c['xong'] else '✖ CHƯA'} — {b_c['viec']}" + ("" if b_c["xong"] else f" — lý do: {b_c['ly_do']}"))
@@ -1600,6 +1619,9 @@ def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
         log(f"VIỆC CÒN PHẢI LÀM TAY ({len(VIEC_CON)}):")
         for i_v, v_c in enumerate(VIEC_CON, 1):
             log(f" {i_v}. {v_c}")
+    elif [b_c for b_c in bao_cao if not b_c["xong"] and not b_c.get("ghi_chu")]:      # 18/12: có dòng ✖ ở trên thì không được ghi "đã làm trọn"
+        con_bc = [b_c["ngan"] for b_c in bao_cao if not b_c["xong"] and not b_c.get("ghi_chu")]
+        log(f"⚠ CÒN {len(con_bc)} VIỆC CHƯA XONG: {', '.join(con_bc)} — xem lý do ở dòng ✖ phía trên.")
     else:
         log("✔ App đã làm trọn các bước của điểm này, không còn việc phải làm tay.")
     _ghi_nhat_ky(stt)
