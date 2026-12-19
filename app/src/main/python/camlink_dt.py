@@ -2070,6 +2070,16 @@ def _thu_modem(z, thu_muc, goc, tk, khong_dn=False):
             v.dang_xuat()
         return
 
+    # ---- 2.35.0 (iGate GW040-HS): modem có trang đăng nhập riêng, đếm số lần thử → đăng nhập MỘT lần bằng khoá đã lưu, chỉ ĐỌC trang mở port
+    try:
+        import camlink_dotrang as DT_
+        if DT_.la_trang_chuyen(goc):
+            if khong_dn:
+                ghi("do_trang_bao_cao.json", {"dang_nhap": "bỏ qua — modem đã từ chối trong lượt cài"})
+            else:
+                ghi("do_trang_bao_cao.json", {"so_trang_da_luu": DT_.thu_trang(goc, [(tk[0], tk[1], "mật khẩu modem đã lưu")], ghi)})
+    except Exception as e:
+        ghi("do_trang.LOI.txt", str(e)[:300])
     # ---- modem khác: lấy các tệp phổ biến + dò ubus/LuCI chuẩn OpenWrt
     hd = {"User-Agent": "Mozilla/5.0", "Referer": goc + "/"}
     for f in ("login.js", "main.js", "index.js", "common.js", "menu.js", "home.html", "index.html", "main.html", "luci-static/resources/luci.js",

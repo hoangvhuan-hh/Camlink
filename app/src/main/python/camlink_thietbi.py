@@ -12,7 +12,7 @@ import os
 TRINH = {"vnpt_luci", "owrt", "bcm", "thao_tac"}       # bộ trình có sẵn trong app; "thao_tac" = chạy hồ sơ thao tác (GĐ2, camlink_dotrang)
 KHOA = {"ma", "ten", "dong", "may", "trinh", "khop", "mat_khau_tem", "nguon", "phan_mem", "chung", "phien_ban", "ghi_chu",
         "dang_nhap", "them_nat", "doc_nat", "dang_xuat", "kiem_dang_nhap"}
-_KHOA_BUOC = {"lam", "duong", "du_lieu", "an_tu"}
+_KHOA_BUOC = {"lam", "duong", "du_lieu", "an_tu", "cookie_b64"}      # cookie_b64 (2.35.0, iGate GW040-HS): {tên cookie: chuỗi mẫu} — vẫn chỉ là dữ liệu
 
 
 def _buoc_ok(b):
@@ -22,6 +22,9 @@ def _buoc_ok(b):
     if not isinstance(b.get("duong"), str) or not b["duong"].startswith("/") or ("an_tu" in b and not (isinstance(b["an_tu"], str) and b["an_tu"].startswith("/"))):
         return False
     d = b.get("du_lieu", {})
+    ck = b.get("cookie_b64", {})
+    if not (isinstance(ck, dict) and all(isinstance(k, str) and k.isidentifier() and len(k) <= 32 and isinstance(v, str) and len(v) < 200 for k, v in ck.items())):
+        return False
     return isinstance(d, dict) and all(isinstance(k, str) and isinstance(v, str) and len(v) < 200 for k, v in d.items())
 
 _DONG_VNPT = "VNPT AX3000 / iGate"

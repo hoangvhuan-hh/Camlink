@@ -62,6 +62,7 @@
 #   58 Nhập 2 cam mà báo "2/3": chỗ giữ IP cũ của cam không còn trả lời làm cam thật thành cam 3 (TT36 18/12) .. thu_nhap_so_cam.py (S7–S8)
 #   59 Trang chủ 81/88 mà Kiểm tra 74/93; số cam người dùng chốt bị lượt cài / hồ sơ tự nâng lại (18/12) ...... thu_doi_chieu_tong.py (D1–D14), thu_nhap_so_cam.py (S9)
 #   60 Điểm quét đủ cam mà bị báo "tên miền đang bị chính điểm đó giành" (TT25, file Excel 18/12 22:27) ........ thu_gianh_tenmien.py (G7)
+#   61 Modem iGate GW040-HS bị nhận nhầm OpenWrt, không đăng nhập được (trang riêng, cookie base64, 3 lần thử) ...... thu_gw040hs.py (W1–W19)
 import os, sys, json, shutil, tempfile, time, socket
 os.environ["CAMLINK_THU_NOI_BO"] = "1"
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/python"))

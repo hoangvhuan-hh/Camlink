@@ -126,7 +126,8 @@ class Owrt:
         try:
             r = self.s.get(f"{self.goc}/cgi-bin/luci", timeout=self.cho)      # theo chuyển hướng sang https
             self.trang = r.text[:6000]
-            la = "x-luci-login-required" in {k.lower() for k in r.headers} or "luci" in r.text[:3000].lower()
+            # 18/12 mẫu iGate GW040-HS: /cgi-bin/luci trả 404 "The requested URL /cgi-bin/luci was not found" → có chữ luci nhưng KHÔNG phải LuCI
+            la = "x-luci-login-required" in {k.lower() for k in r.headers} or (r.status_code != 404 and "luci" in r.text[:3000].lower())
             if la:
                 m = re.match(r"(https?://[^/]+)", r.url)
                 if m:
@@ -558,6 +559,21 @@ def _cho_mac_dinh(giay, cau, log):
         con -= 15
 
 
+def _qua_do_trang(gw, ds, log):
+    """2.17.0 GĐ2 — không trình có sẵn nào nhận ra: hồ sơ thao tác trong kho → dò trang như người dùng → AI (nếu đã bật)."""
+    import camlink_dotrang as DOTRANG
+    try:
+        t, loai = DOTRANG.vao(gw, ds, log)
+    except Exception as e:
+        t, loai = None, "chua_biet"
+        log(f"   · dò trang modem lỗi: {str(e)[:80]}")
+    if t is not None:
+        KET.update(kieu="thao_tac", loai="", ten=t.hs.get("ten", ""), ho_so=t.hs.get("ma", ""))
+        return t
+    KET.update(kieu="thao_tac" if loai in ("sai", "khoa") else "", loai=loai)
+    return None
+
+
 def chuan_bi(gw, user, pw, log=print, yeu=None, them=None, cho=None):
     """Lúc cài điểm: vào trang quản trị modem bằng CHÙM KHOÁ (mật khẩu đã lưu → các mật khẩu dự phòng `them` = [(user, pass, nhãn)]);
     modem còn mật khẩu xuất xưởng thì đổi sang mật khẩu của hệ thống. Trả đối tượng modem đã đăng nhập, hoặc None.
@@ -568,6 +584,9 @@ def chuan_bi(gw, user, pw, log=print, yeu=None, them=None, cho=None):
     KET.update(kieu="", loai="chua_biet")
     ds = _chum(user, pw, them)
     cho = cho or (lambda giay, cau: _cho_mac_dinh(giay, cau, log))
+    import camlink_dotrang as DOTRANG
+    if DOTRANG.la_trang_chuyen(gw):      # 2.35.0 (iGate GW040-HS): trang gốc chỉ chuyển sang trang đăng nhập riêng, modem đếm số lần thử → không thử kiểu Basic / LuCI lên nó
+        return _qua_do_trang(gw, ds, log)
     m = Bcm(gw, user, pw)
     if m.vao_duoc():
         log("   ✔ Đăng nhập trang quản trị modem bằng mật khẩu đã lưu")
@@ -670,15 +689,4 @@ def chuan_bi(gw, user, pw, log=print, yeu=None, them=None, cho=None):
         DA_THU.append("mật khẩu xuất xưởng ✔")
         return m0
     DA_THU.append("mật khẩu xuất xưởng ✖")
-    # 2.17.0 GĐ2 — không trình có sẵn nào nhận ra: hồ sơ thao tác trong kho → dò trang như người dùng → AI (nếu đã bật)
-    import camlink_dotrang as DOTRANG
-    try:
-        t, loai = DOTRANG.vao(gw, ds, log)
-    except Exception as e:
-        t, loai = None, "chua_biet"
-        log(f"   · dò trang modem lỗi: {str(e)[:80]}")
-    if t is not None:
-        KET.update(kieu="thao_tac", loai="", ten=t.hs.get("ten", ""), ho_so=t.hs.get("ma", ""))
-        return t
-    KET.update(kieu="thao_tac" if loai == "sai" else "", loai=loai)
-    return None
+    return _qua_do_trang(gw, ds, log)

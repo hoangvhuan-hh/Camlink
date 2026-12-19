@@ -1,0 +1,377 @@
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+    <title>iGate GW040-HS</title>
+    <meta http-equiv=content-type content="text/html; charset=gb2312">
+    <link rel="stylesheet" type="text/css" href="/style.css" tppabs="/style.css">
+    <style type="text/css">
+        body {
+            font-family: Roboto,sans-serief;
+            background-color: #ffffff;
+            margin: 0px;
+            padding: 0px;
+        }
+
+        div.loginBox {
+            display: block;
+            position: relative;
+            text-align: center;
+        }
+
+        .noteDiv {
+            color: gray;
+            font-family: Arial;
+            width: 395px;
+            text-align: left;
+            margin: 0px auto;
+            font-size: 14px;
+        }
+
+        div.panelThre {
+            margin-top:10px;
+        }
+
+        div.picDiv {
+            width: 395px;
+            height: 276px;
+            /*background: url(/login_bg2.gif); */
+            position: relative;
+            color: #38455E;
+        }
+
+        input.password{
+            width: 300px;
+            height: 50px;
+            line-height: 50px;
+            padding-left: 20px;
+        }
+
+        ul {
+            margin: 0px;
+            list-style: none;
+        }
+
+        ul li {
+            height: 34px;
+            width: 222px;
+        }
+
+        li.unLi {
+            background: url(/login_idselect.gif);
+        }
+
+        li.pwLi {
+            background: url(/login_pwselect.gif);
+        }
+
+        li.blank {
+            height: 15px;
+        }
+
+        button.loginBtn {
+            height: 30px;
+            display: inline-block;
+            width: 250px;
+            margin-top: 15px;
+            cursor: pointer;
+            background: #0066B2;
+            border: none;
+            border-radius: 3px;
+        }
+
+        button.loginBtn:hover {
+            background: #035795;
+        }
+
+        input.text {
+            border: #dadada 1px solid;
+            border-radius: 4px;
+            height: 30px;
+            line-height: 30px;
+            width: 250px;
+            padding-left: 10px;
+            font-size: 14px;
+            color: #6a6969;
+            font-family: Verdana,Arial;
+            font-weight: regular;
+            outline: none; /* For chrome textbox border */
+        }
+
+        #ban {
+            height: 90px;
+            background: #0ffffff url(/lan2.gif) repeat-x;
+        }
+
+        input.text:focus {
+            border: 1px #7dccff solid;
+        }
+    </style>
+    <script language=javascript type=text/javascript>
+        function utf8_encode(str)
+        {
+            str = str.replace(/\r\n/g,"\n");
+            var utftext = "";
+            for (var n = 0; n < str.length; n++) 
+            {
+                var c = str.charCodeAt(n);
+                if (c < 128)
+                {
+                    utftext += String.fromCharCode(c);
+                }
+                else if ((c > 127) && (c < 2048)) 
+                {
+                    utftext += String.fromCharCode((c >> 6) | 192);
+                    utftext += String.fromCharCode((c & 63) | 128);
+                }
+                else
+                {
+                    utftext += String.fromCharCode((c >> 12) | 224);
+                    utftext += String.fromCharCode(((c >> 6) & 63) | 128);
+                    utftext += String.fromCharCode((c & 63) | 128);
+                }
+            }
+
+            return utftext;
+        }
+
+        function Base64Encoding(input)
+        {
+            var keyStr = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=";
+            var output = "";
+            var chr1, chr2, chr3, enc1, enc2, enc3, enc4;
+            var i = 0;
+
+            input = utf8_encode(input);
+            while (i < input.length)
+            {
+                chr1 = input.charCodeAt (i++);
+                chr2 = input.charCodeAt (i++);
+                chr3 = input.charCodeAt (i++);
+                enc1 = chr1 >> 2;
+                enc2 = ((chr1 & 3) << 4) | (chr2 >> 4);
+                enc3 = ((chr2 & 15) << 2) | (chr3 >> 6);
+                enc4 = chr3 & 63;
+
+                if (isNaN(chr2))
+                {
+                    enc3 = enc4 = 64;
+                }
+                else if (isNaN(chr3))
+                {
+                    enc4 = 64;
+                }
+                output = output + keyStr.charAt(enc1) + keyStr.charAt(enc2) + keyStr.charAt(enc3) + keyStr.charAt(enc4);
+            }
+            return output;
+        }
+
+        function delCookie(name)
+        {  
+            var exp = new Date();  
+            exp.setTime(exp.getTime() - 10000);  
+            document.cookie = name + "=del;path=/;expires=" + exp.toGMTString();  
+        }
+
+        document.onkeypress = function(e)
+        {
+            var code;
+            if (!e)
+            {
+                var e=window.event;
+            }
+            if(e.keyCode)
+            {
+                code = e.keyCode;
+            }
+            else if(e.which)
+            {
+                code = e.which;
+            }
+            if(code == 13)
+            {
+                if (document.getElementById("login_button").disabled == false)
+                {
+                    submitform();
+                    return false;
+                }
+            }
+        }
+
+        function page_refresh ()
+        {
+            if (document.getElementById ('username').value == ''
+                && document.getElementById ('password').value == '')
+            {
+                top.location.replace ("/cgi-bin/login.asp");
+            }
+        }
+
+        function doLoad()
+        {
+            var again = 3;
+            var weblogin = 1;
+            
+            if (weblogin == 0)
+            {
+                delCookie("base64");
+                delCookie("md5"); 
+            }
+
+            if(again == 0)
+            {
+                console.log("Run count down.");
+                document.getElementById("username").disabled = true;
+                document.getElementById("password").disabled = true;
+                document.getElementById("login_button").disabled = true;
+
+                var timeRemain = 0;
+                timeRemain = timeRemain*1000;
+                // Update the count down every 1 second
+                var x = setInterval(function() 
+                {
+                    var minutes = Math.floor((timeRemain % (1000 * 60 * 60)) / (1000 * 60));
+                    var seconds = Math.floor((timeRemain % (1000 * 60)) / 1000);
+                    
+                    // Output the result in an element with id="note"
+                    document.getElementById("note").innerHTML = "You have exceeded 3 attempts in 3 minute, please try again in " + minutes + "m " + seconds + "s ";
+                    
+                    // If the count down is over, write some text 
+                    if (timeRemain <= 0) 
+                    {
+                        delCookie("base64");
+                        delCookie("md5");
+                        top.location.replace("/cgi-bin/index.asp");
+                    }
+
+                    timeRemain = timeRemain - 1000;
+
+                }, 1000);
+            }
+            else
+            {
+                document.getElementById("username").disabled = false;
+                document.getElementById("password").disabled = false;
+                document.getElementById("login_button").disabled = false;
+
+                document.configform.username.focus();
+            }
+
+            setTimeout (page_refresh, 20000);
+        }
+        
+        function submitform()
+        {
+            var username = document.getElementById('username');
+            var password = document.getElementById('password');
+            
+            if (username.value == "")
+            {
+                alert("Account can't be blank!");
+                return false;
+            }
+            
+            if (password.value == "")
+            {
+                alert("Password can't be blank!");
+                return false;
+            }
+
+            delCookie ("uid");
+            delCookie ("pwd");
+            delCookie ("md5");
+
+            var auth = "uid =" + username.value + "; psw=" + password.value;
+            var cookie = "base64 = " + Base64Encoding (auth) + ";path=/;";
+            document.cookie = cookie;
+            
+            document.configform.submit();
+            
+            return true;
+        }
+
+        function doSubmit(index)
+        {
+            document.configform.StatusActionFlag.value = index;
+            document.configform.submit();
+        }
+    </script>
+</head>
+<body onload="doLoad()">
+<div align="center" id="ban">
+    
+        
+                <img src="/banner_GW040-HS.gif" width="1140px">
+        
+    
+</div>
+<div class="tableW" height="55px" style="margin: auto;">
+    <span style="float: left; width: 280px;">
+        
+            
+                <INPUT TYPE="HIDDEN" NAME="StatusActionFlag" VALUE="">
+               
+              
+        <div style="float: left;line-height: 45px;">
+            <font style="font-weight: bold; font-size: 14px;">Language:</font>
+        </div>
+        <div style="float: right; padding-right: 100px;">
+            <button TYPE="submit" NAME="StatusTurBTN" onClick="doSubmit(2);" style="border: none;background-color: white; padding-top: 12px;"><img src="/vietnamese.gif" style="cursor: pointer;"/></button> 
+            <button TYPE="submit" NAME="StatusEngBTN" onClick="doSubmit(1);" style="border: none;background-color: white;"><img src="/english.gif" style="cursor: pointer;"/></button>
+        </div>  
+            
+            
+            
+    </span>
+    <span style="float:  right; line-height: 45px; color: #0066B2; font-weight: 300;">
+        
+    </span>
+    <br>
+    <img class="tableW" id="bhr" src="/lan3.gif" style="height:1px; display:block;"/>
+</div>
+
+<div id="div_visite">
+    <form id="configform" name="configform" action="/cgi-bin/login.asp" method="POST">
+        <input type="hidden" name="StatusActionFlag" value="">  
+        <div class="loginBox">
+            <div class="noteDiv">
+                <span id="note"></span>
+                <span id="tip"></span>
+            </div>
+            <div align="center">
+                <div class="picDiv">
+                    <ul id="ulNode">
+                        <li align="left" style="height:fit-content;margin-top: 90px; margin-bottom: 40px;text-align: left;">
+                            <font style="font-size: 24px; font-weight: bold;">Sign In</font>
+                        </li>
+                        <li align="left" style="height:fit-content; margin-bottom: 4px;text-align: left;">
+                            <font style="font-size: 18px;">Username</font>
+                        </li>
+                        <li align="left" id="unLi" class="">
+                            <td><input style="width: 250px;" id="username" class="text" name="Auth_LoginID" size="20"></td>
+                        </li>
+                        <li align="left" style="height:fit-content;  margin-bottom: 4px; margin-top: 10px;text-align: left;">
+                            <font style="font-size: 18px;margin-top: 18px;margin-bottom: 10px;">Password</font>
+                        </li>
+                        <li align="left" id="pwLi" class="">
+                        <td><input id="password" class="text" type="password" name="Auth_Password" size="20"></td>
+                        </li>
+                        <li>
+                            <button id="login_button" type="button" class="loginBtn" onclick="submitform(); return false;" >
+                                <label><b>
+                                <font style="font-family:  Roboto, sans-serif;font-size: 14px;font-weight: 300;" color="#FFFFFF">Login</font></b></label>
+                            </button>
+                        </li>
+                        <li>
+                            <div id="warn" align="center" style="margin-top: 30px;">
+                                <font style="font-size: 12px;">
+                                    You have 3 times try to login.
+                                </font>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+</body>
+</html>

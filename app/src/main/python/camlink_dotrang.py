@@ -10,6 +10,7 @@ Thang bậc khi các trình có sẵn (vnpt_luci / owrt / bcm) không nhận ra 
 Hồ sơ thao tác chỉ có: đường dẫn, các ô cần điền (chỗ giữ {user} {pw} {port} {ip} {ten}), chỗ đọc lại. Không có code
 (luật Google Play / Apple 2.5.2 cho phép tải dữ liệu, cấm tải code).
 """
+import base64
 import json
 import re
 import time
@@ -101,12 +102,45 @@ def _doc(html):
     return p
 
 
+CHUYEN = re.compile(r"location(?:\.href)?\s*(?:=|\.replace\s*\()\s*[\"']([^\"']+)[\"']|http-equiv\s*=\s*[\"']?refresh[^>]*url\s*=\s*([^\"'>\s]+)", re.I)
+CON_LAN = re.compile(r"var\s+again\s*=\s*(\d+)")      # iGate GW040-HS (mẫu 18/12): số lần đăng nhập còn lại ghi ngay trong trang; 0 = đang khoá
+
+
+def _chuyen(t):
+    """Trang chỉ có lệnh chuyển sang trang khác (JavaScript / meta refresh) và không có form → đường dẫn đích; không thì ''."""
+    if "<form" in (t or "").lower():
+        return ""
+    m = CHUYEN.search(t or "")
+    return (m.group(1) or m.group(2) or "") if m else ""
+
+
+def _trang_dau(s, goc):
+    """Mở trang gốc, đi theo tối đa 2 lần chuyển trang để tới trang đăng nhập thật. Trả (response, chữ)."""
+    r = s.get(goc + "/", timeout=CHO)
+    for _ in range(2):
+        d = _chuyen(_chu(r))
+        if not d:
+            break
+        r = s.get(urljoin(r.url, d), timeout=CHO)
+    return r, _chu(r)
+
+
+def la_trang_chuyen(gw):
+    """Trang gốc trả 401 KHÔNG kèm hỏi mật khẩu kiểu Basic mà chỉ chuyển sang trang đăng nhập riêng (iGate GW040-HS, mẫu thật 18/12/2026)."""
+    goc = gw if gw.startswith("http") else f"http://{gw}"
+    try:
+        r = requests.get(goc + "/", timeout=CHO)
+    except requests.RequestException:
+        return False
+    return r.status_code == 401 and "www-authenticate" not in {k.lower() for k in r.headers} and bool(_chuyen(_chu(r)))
+
+
 def _da_vao(s, goc, duong):
     try:
         r = s.get(urljoin(goc, duong or "/"), timeout=CHO)
     except requests.RequestException:
         return False
-    return r.status_code < 400 and not O_MK.search(r.text)
+    return r.status_code < 400 and not O_MK.search(r.text) and "login" not in _chuyen(r.text).lower()
 
 
 def _thay(v, gt):
@@ -123,7 +157,10 @@ def _buoc_hop_le(b):
     d = b.get("du_lieu", {})
     if not isinstance(d, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in d.items()):
         return False
-    return set(b) <= {"lam", "duong", "du_lieu", "an_tu", "muc"}
+    ck = b.get("cookie_b64", {})
+    if not isinstance(ck, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in ck.items()):
+        return False
+    return set(b) <= {"lam", "duong", "du_lieu", "an_tu", "muc", "cookie_b64"}
 
 
 class ThaoTac:
@@ -145,19 +182,25 @@ class ThaoTac:
                             du[o["name"]] = o["value"]
             except requests.RequestException:
                 pass
+        for ten_ck, mau in (b.get("cookie_b64") or {}).items():      # trang đăng nhập đặt cookie = base64(chuỗi) bằng JavaScript trước khi gửi form (iGate GW040-HS)
+            self.s.cookies.set(ten_ck, base64.b64encode(_thay(mau, gt).encode("utf-8")).decode(), path="/")
         u = urljoin(self.goc, _thay(b["duong"], gt))
         return self.s.post(u, data=du, timeout=CHO) if b["lam"] == "post" else self.s.get(u, params=du or None, timeout=CHO)
 
     def dang_nhap(self):
         gt = {"user": self.user, "pw": self.pw}
-        self.sau_dn = "/"
+        self.sau_dn, kiem = "/", ""
         try:
             for b in self.hs.get("dang_nhap", []):
                 r = self._chay(b, gt)
                 self.sau_dn = urlparse(r.url).path or "/"      # trang modem đưa tới sau đăng nhập (nơi bắt đầu đi tìm menu)
+                d = _chuyen(_chu(r))
+                if d and "login" not in d.lower():      # đăng nhập xong modem trả một trang chỉ có lệnh chuyển tiếp → đó mới là trang sau đăng nhập
+                    self.sau_dn = urlparse(urljoin(r.url, d)).path or "/"
+                    kiem = self.sau_dn
         except requests.RequestException:
             return False
-        return _da_vao(self.s, self.goc, self.hs.get("kiem_dang_nhap") or self.hs.get("doc_nat", {}).get("duong", "/"))
+        return _da_vao(self.s, self.goc, self.hs.get("doc_nat", {}).get("duong") or kiem or self.hs.get("kiem_dang_nhap") or "/")
 
     def them_nat(self, ten, port, ip, port_trong=None):
         gt = {"user": self.user, "pw": self.pw, "port": port, "ip": ip, "ten": ten, "trong": port_trong or port}
@@ -232,10 +275,9 @@ def do_tim(gw, ds_khoa, log):
     goc = gw if gw.startswith("http") else f"http://{gw}"
     s = requests.Session()
     try:
-        r0 = s.get(goc + "/", timeout=CHO)
+        r0, trang0 = _trang_dau(s, goc)
     except requests.RequestException as e:
         return None, "chua_biet", f"không mở được trang modem ({type(e).__name__})"
-    trang0 = _chu(r0)
     p0 = _doc(trang0)
     fm_dn = next((f for f in p0.forms if any(o["type"] == "password" for o in f["o"])), None)
     if not fm_dn:
@@ -243,27 +285,44 @@ def do_tim(gw, ds_khoa, log):
     o_mk = next(o for o in fm_dn["o"] if o["type"] == "password")
     o_u = next((o for o in fm_dn["o"] if o["type"] in ("text", "email", "") and o["name"]), None)
     duong_dn = urlparse(urljoin(r0.url, fm_dn["action"] or r0.url)).path or "/"
-    buoc_dn = {"lam": "post" if fm_dn["method"] == "post" else "get", "duong": duong_dn, "an_tu": "/",
+    trang_dn = urlparse(r0.url).path or "/"
+    buoc_dn = {"lam": "post" if fm_dn["method"] == "post" else "get", "duong": duong_dn, "an_tu": trang_dn,
                "du_lieu": {**({o_u["name"]: "{user}"} if o_u else {}), o_mk["name"]: "{pw}"}}
+    m_ck = re.search(r"[\"'](\w+)\s*=\s*[\"']\s*\+\s*Base64Encoding", trang0)
+    m_ch = re.search(r"[\"'](uid\s*=)[\"']\s*\+[^;\n]*?\+\s*[\"'](;\s*psw=)[\"']", trang0)
+    if m_ck and m_ch:      # mẫu thật GW040-HS: var auth = "uid =" + user + "; psw=" + pass; cookie = "base64 = " + Base64Encoding(auth)
+        buoc_dn["cookie_b64"] = {m_ck.group(1): m_ch.group(1) + "{user}" + m_ch.group(2) + "{pw}"}
     ten = _ten_khop(trang0) or urlparse(goc).hostname
     hs = {"ma": "tt_" + re.sub(r"\W+", "_", ten.lower()).strip("_")[:40], "ten": ten, "trinh": "thao_tac", "khop": [ten], "mat_khau_tem": [],
           "nguon": f"app tự học từ trang modem ({time.strftime('%d/%m/%Y')})", "dang_nhap": [buoc_dn]}
     log(f"   · dò trang modem «{ten}»: thấy ô đăng nhập ({duong_dn})")
-    tt = None
+    tt, da_sai = None, 0
     for u, pw, nhan in ds_khoa[:2]:
+        con = CON_LAN.search(trang0)
+        if con and int(con.group(1)) == 0:
+            log(f"   ✖ Modem «{ten}» đang khoá đăng nhập (đã nhập sai nhiều lần) → app không thử; chờ modem hết khoá rồi cài lại")
+            return None, "khoa", "modem đang khoá đăng nhập"
+        if con and int(con.group(1)) == 1:
+            log(f"   ✖ Modem «{ten}» chỉ còn 1 lần thử đăng nhập trước khi khoá → app không thử để khỏi khoá modem; nhập đúng user / mật khẩu modem của điểm rồi cài lại")
+            return None, "khoa" if tt is None and not da_sai else "sai", "modem chỉ còn 1 lần thử"
         t = ThaoTac(gw, dict(hs, kiem_dang_nhap="/"), u, pw, luu_khi_dat=True)
         if t.dang_nhap():
             tt = t
             log(f"   ✔ Đăng nhập modem «{ten}» bằng user «{u}» và {nhan}")
             break
         log(f"   · modem «{ten}» không nhận {nhan}")
+        da_sai += 1
+        try:
+            trang0 = _chu(s.get(urljoin(goc, trang_dn), timeout=CHO))      # đọc lại số lần thử còn lại trước khi thử khoá kế
+        except requests.RequestException:
+            break
     if not tt:
         return None, "sai", "sai user hoặc mật khẩu"
     # đi theo liên kết tìm form NAT
-    da, hang, ung = set(), [tt.sau_dn, "/"], []
-    while hang and len(da) < TRANG_TOI_DA:
+    da, hang, ung = {trang_dn} - {"/"}, [tt.sau_dn, "/"], []      # không mở lại trang đăng nhập khi đã vào
+    while hang and len(da) < TRANG_TOI_DA + 1:
         d = hang.pop(0)
-        if d in da or NGUY_HIEM.search(d):
+        if d in da or NGUY_HIEM.search(d) or _rieng(d):      # trang WAN / WiFi (mật khẩu PPPoE, WiFi của khách): không có việc gì ở đó
             continue
         da.add(d)
         try:
@@ -280,7 +339,7 @@ def do_tim(gw, ds_khoa, log):
                 ung.append((diem, urlparse(r.url).path, fm, o_ip, o_ng))
         for lk, chu in p.links:
             u2 = urlparse(urljoin(r.url, lk))
-            if u2.netloc != urlparse(goc).netloc or NGUY_HIEM.search(lk + " " + chu) or HANH_DONG.search(u2.path):
+            if u2.netloc != urlparse(goc).netloc or NGUY_HIEM.search(lk + " " + chu) or HANH_DONG.search(u2.path) or _rieng(u2.path + " " + chu):
                 continue
             uu = 0 if KHOA_NAT.search(lk + " " + chu) else 1      # đi liên kết có chữ NAT / chuyển tiếp trước
             (hang.insert(0, u2.path) if uu == 0 else hang.append(u2.path))
@@ -314,6 +373,54 @@ def do_tim(gw, ds_khoa, log):
     tt.hs.pop("kiem_dang_nhap", None)
     log(f"   ✔ Thấy trang mở port «{trang_nat}» (ô {', '.join(du)}) — thêm luật xong sẽ đọc lại bảng rồi mới lưu cách làm")
     return tt, "", ""
+
+
+# Trang có mật khẩu của khách (PPPoE, WiFi, tài khoản quản trị, TR-069, VoIP): KHÔNG mở, KHÔNG lưu khi thu mẫu
+RIENG_TU = re.compile(r"wan|wlan|wifi|wi-fi|wireless|pppoe|passw|tr069|tr-069|cwmp|voip|voice|(?<![a-z])sip(?![a-z])|backup", re.I)
+_rieng = lambda x: bool(RIENG_TU.search(x)) and not KHOA_NAT.search(x)
+
+
+def _che_o(t):
+    """Xoá giá trị của mọi ô mật khẩu / khoá trong trang trước khi lưu mẫu."""
+    t = re.sub(r"(<input[^>]*type\s*=\s*[\"']?password[^>]*value\s*=\s*[\"'])[^\"']*", r"\1***", t, flags=re.I)
+    t = re.sub(r"(<input[^>]*value\s*=\s*[\"'])[^\"']*([\"'][^>]*type\s*=\s*[\"']?password)", r"\1***\2", t, flags=re.I)
+    return re.sub(r"((?:passw\w*|psk|wpakey|secret)\s*[=:]\s*[\"'])[^\"']{1,80}", r"\1***", t, flags=re.I)
+
+
+def thu_trang(gw, ds_khoa, ghi):
+    """Thu mẫu modem kiểu trang HTML: đăng nhập MỘT lần bằng khoá đã lưu rồi chỉ ĐỌC các trang đi tới được (không mở đăng xuất / khởi động lại / lệnh),
+    ghi(tên, nội dung đã che mật khẩu). Để có mẫu thật trang mở port khi app chưa tự thêm luật được. Trả số trang đã lưu."""
+    goc = gw if gw.startswith("http") else f"http://{gw}"
+    nk = []
+    t, _ = vao(gw, ds_khoa[:1], nk.append)
+    if t is None:
+        ghi("do_trang_nhat_ky.txt", "\n".join(_che(x, ds_khoa[0][1]) if ds_khoa else x for x in nk))
+        return 0
+    u, pw = t.user, t.pw
+    che = lambda x: _che(x, pw).replace(base64.b64encode(f"uid ={u}; psw={pw}".encode()).decode(), "***")
+    dn = {str(b.get("duong")) for b in t.hs.get("dang_nhap", [])} | {str(b.get("an_tu")) for b in t.hs.get("dang_nhap", [])}
+    da, hang, n = set(), [t.sau_dn, t.hs.get("doc_nat", {}).get("duong") or "/", "/"], 0
+    try:
+        while hang and len(da) < TRANG_TOI_DA:
+            d = hang.pop(0)
+            if d in da or d in dn or NGUY_HIEM.search(d) or HANH_DONG.search(d) or _rieng(d):
+                continue
+            da.add(d)
+            try:
+                r = t.s.get(urljoin(goc, d), timeout=CHO)
+            except requests.RequestException:
+                continue
+            tr = _chu(r)
+            if d == t.sau_dn or KHOA_NAT.search(d) or len(da) <= 4:      # chỉ LƯU trang khung / thực đơn đầu và trang mở port; trang khác chỉ đi qua để tìm đường
+                ghi("dn_" + re.sub(r"\W+", "_", d).strip("_")[:60] + ".txt", f"{r.status_code}\n\n{che(_che_o(tr))}")
+                n += 1
+            for lk, chu in _doc(tr).links:
+                u2 = urlparse(urljoin(r.url, lk))
+                if u2.netloc == urlparse(goc).netloc and not NGUY_HIEM.search(lk + " " + chu) and not _rieng(lk + " " + chu) and not HANH_DONG.search(u2.path) and re.search(r"\.(asp|htm|html|cgi|php|js)$|/$", u2.path):
+                    (hang.insert(0, u2.path) if KHOA_NAT.search(lk + " " + chu) else hang.append(u2.path))
+    finally:
+        ghi("do_trang_nhat_ky.txt", "\n".join(che(x) for x in nk))
+    return n
 
 
 def _che(t, pw):
@@ -387,18 +494,30 @@ def vao(gw, ds_khoa, log):
         trang = _chu(requests.get(goc + "/", timeout=CHO))
     except requests.RequestException:
         return None, "chua_biet"
+    try:
+        trang = _trang_dau(requests.Session(), goc)[1]      # trang gốc chỉ chuyển tiếp thì nhận diện theo trang đăng nhập thật
+    except requests.RequestException:
+        pass
     hs = TB.nhan_dien("thao_tac", trang)
     if hs:
         ds = ds_khoa[:2] + [(a, b, "mật khẩu trên tem modem (xuất xưởng)") for a, b in hs.get("mat_khau_tem", [])][:1]
         for u, pw, nhan in ds:
+            con = CON_LAN.search(trang)
+            if con and int(con.group(1)) <= 1:      # modem đếm số lần thử: chừa lại lần cuối cho người, không để app làm khoá modem
+                log(f"   ✖ Modem «{hs['ten']}» " + ("đang khoá đăng nhập" if con.group(1) == "0" else "chỉ còn 1 lần thử đăng nhập trước khi khoá") + " → app không thử; nhập đúng user / mật khẩu modem của điểm rồi cài lại")
+                return None, "khoa" if u == ds[0][0] and pw == ds[0][1] else "sai"
             t = ThaoTac(gw, hs, u, pw)
             if t.dang_nhap():
                 log(f"   ✔ Đăng nhập modem «{hs['ten']}» theo hồ sơ ({hs.get('nguon', '')}) bằng {nhan}")
                 return t, ""
+            try:
+                trang = _trang_dau(requests.Session(), goc)[1]
+            except requests.RequestException:
+                break
         log(f"   ✖ Modem «{hs['ten']}» (theo hồ sơ): không nhận các khoá đã thử")
         return None, "sai"
     t, loai, ly_do = do_tim(gw, ds_khoa, log)
-    if t or loai == "sai":
+    if t or loai in ("sai", "khoa"):
         return t, loai
     log(f"   · dò trang: {ly_do}")
     t, loai2, ly_do2 = ai_tim(gw, ds_khoa, log)
