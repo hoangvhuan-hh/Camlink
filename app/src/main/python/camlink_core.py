@@ -2772,7 +2772,8 @@ def sua_so_cam(ma, stt, n):
     da = _doc_du_an(ma)
     _ghi_chot(da["diem"][str(stt)], n, "(sửa trong app)")
     _ghi_du_an(ma, da)
-    return f"Điểm {stt}: đã ghi {n} cam thực tế"
+    d = da["diem"][str(stt)]
+    return f"Điểm {_so_hien(d, str(stt))}. {d.get('ten', '')}: đã ghi {n} cam thực tế"
 
 
 def tuxa_sua_tat_ca(ma, json_kq, log):
@@ -3527,6 +3528,14 @@ def doi_chieu_kiem(ma, diem_kq):
         elif n != gop[k]:
             ra["lech"].append(dong)
     return ra
+
+
+def doi_chieu_json(ma, json_diem):
+    """Màn Kiểm tra từ xa gọi sau khi sửa số cam / kiểm lại một điểm: dòng tổng tính lại từ đúng nguồn của Trang chủ."""
+    try:
+        return json.dumps(doi_chieu_kiem(ma, json.loads(json_diem)), ensure_ascii=False)
+    except Exception:
+        return "{}"
 
 
 def tien_do_du_an(ma):

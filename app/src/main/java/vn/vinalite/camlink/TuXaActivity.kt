@@ -761,7 +761,7 @@ class TuXaActivity : Activity() {
             sb.append("\n• Điểm ${x.optString("so_hien")}. ${x.optString("ten")}: chưa ghi số cam, app thấy ${x.optInt("app")} cam")
         }
         if (k.optInt("diem_mat") > 0) sb.append("\n• ${k.optInt("diem_mat")} điểm không còn trên LiteMark: không tính vào tổng")
-        return if (sb.isEmpty()) null else "Số cam lệch với dự án (không cộng vào tổng — bấm điểm để sửa số cam):" + sb
+        return if (sb.isEmpty()) null else "Số cam lệch với dự án (không cộng vào tổng — bấm \"✎ Sửa số cam\" ở thẻ điểm để sửa):" + sb
     }
 
     private fun veBang(ghiChu: String) {
@@ -872,6 +872,7 @@ class TuXaActivity : Activity() {
         val wm = p.optString("web_modem")
         if (wm.isNotEmpty()) t.addView(link("🌐 Web modem: $wm") { moLink(wm) })
         t.addView(chu(p.optString("ghi_so"), 12f, mau = "#5B6776"))
+        t.addView(link("✎ Sửa số cam của điểm này") { suaSoCam(p) })      // 19/12: số cam thực tế do người dùng chốt, ngồi ở đâu cũng sửa được
         val cb = p.optJSONArray("canh_bao")
         if (cb != null) for (i in 0 until cb.length()) t.addView(chu("⚠ ${cb.getString(i)}", 13f, true, "#B42318"))
         if (muc != "xanh") theChanDoan(p)?.let { t.addView(it) }
@@ -1139,9 +1140,10 @@ class TuXaActivity : Activity() {
         val stt = p.optString("stt")
         val chon = arrayOf("1 cam", "2 cam", "3 cam", "4 cam")
         AlertDialog.Builder(this)
-            .setTitle("Điểm $stt thực tế có mấy cam?")
+            .setTitle("Điểm ${soHien(p)}. ${p.optString("ten")} — thực tế có mấy cam?")
             .setItems(chon) { _, i ->
-                core.callAttr("sua_so_cam", ma, stt, i + 1)
+                nk.ghi("✎ " + core.callAttr("sua_so_cam", ma, stt, i + 1).toString())
+                tinhLaiTong(); veBang("Đã ghi ${i + 1} cam cho điểm ${soHien(p)}")      // tổng đổi ngay, không chờ kiểm lại
                 if (dangChay) return@setItems
                 dangChay = true
                 thread {
@@ -1195,6 +1197,15 @@ class TuXaActivity : Activity() {
         }
     }
 
+    /** Dòng tổng (cam LÊN / tổng, điểm lệch) tính lại từ đúng nguồn của Trang chủ — sau khi sửa số cam hoặc kiểm lại một điểm. */
+    private fun tinhLaiTong() {
+        val k = ketQua ?: return
+        try {
+            val dc = JSONObject(core.callAttr("doi_chieu_json", ma, (k.optJSONArray("diem") ?: JSONArray()).toString()).toString())
+            for (ten in listOf("tong_kh", "dat_kh", "lech", "chua_ghi", "diem_mat")) if (dc.has(ten)) k.put(ten, dc.get(ten))
+        } catch (_: Exception) { }
+    }
+
     private fun thayDiem(moi: JSONObject) {
         val k = ketQua ?: return
         val ds = k.optJSONArray("diem") ?: return
@@ -1205,6 +1216,7 @@ class TuXaActivity : Activity() {
             for (j in 0 until cs.length()) { tong++; if (cs.getJSONObject(j).optString("muc") == "xanh") dat++ }
         }
         k.put("tong_cam", tong); k.put("dat", dat)
+        tinhLaiTong()
         veBang("Đã cập nhật điểm ${moi.optString("stt")} sau khi sửa")
     }
 

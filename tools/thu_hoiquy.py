@@ -64,6 +64,7 @@
 #   60 Điểm quét đủ cam mà bị báo "tên miền đang bị chính điểm đó giành" (TT25, file Excel 18/12 22:27) ........ thu_gianh_tenmien.py (G7)
 #   61 Modem iGate GW040-HS bị nhận nhầm OpenWrt, không đăng nhập được (trang riêng, cookie base64, 3 lần thử) ...... thu_gw040hs.py (W1–W19)
 #   62 Báo cáo ghi số điểm nội bộ, app ghi số ghim LiteMark → tra "điểm 3" ra hai điểm; báo giành khi hai IP khác nhau ... thu_so_diem.py (D1–D11)
+#   63 Hồ sơ PDF tự đếm tổng cam theo luật riêng (96, gồm điểm không còn trên LiteMark); hộp sửa số cam không nút nào gọi ........ thu_tong_hoso.py (H1–H18)
 import os, sys, json, shutil, tempfile, time, socket
 os.environ["CAMLINK_THU_NOI_BO"] = "1"
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/python"))

@@ -297,9 +297,14 @@ def du_lieu(goc, ma):
             c["link"] = _link_cam(dom, c.get("http"))
         return out
 
+    # 19/12 (anh Huan: hồ sơ ghi 96 cam, Trang chủ ít hơn): dự án LiteMark lấy số cam từng điểm từ ĐÚNG nguồn của Trang chủ / Kiểm tra từ xa
+    lm = da.get("nguon") == "litemark"
+    kh = {r["stt"]: r for r in K._tien_do_tung_diem(str(ma), da, K._lich_su_kiem(str(ma)))} if lm else {}
     ds = []
     for k in sorted(diem, key=_so):
         d = diem[k]
+        if lm and d.get("lm_mat"):
+            continue      # điểm không còn trên LiteMark: không thuộc hệ thống hiện tại
         c = K._chung(d)
         a = str(c["stt"]) if c else k
         tat_ca = cam_cua_modem(a) if a in diem else {}
@@ -311,6 +316,19 @@ def du_lieu(goc, ma):
             cams = [tat_ca[n] for n in sorted(tat_ca) if n not in cua_ghim_khac]
             ghi = ""
         dom = diem.get(a, {}).get("domain", "")
+        if lm and "lm_hien" in d and k in kh:
+            can_k = int(kh[k]["tong"])
+            if len(cams) > can_k:      # app từng thấy nhiều hơn số đã chốt: giữ cam đang lên trước, phần dư chỉ nêu ở dòng "số cam lệch"
+                cams = sorted(sorted(cams, key=lambda x: (not x["dat"], x["so"]))[:can_k], key=lambda x: x["so"])
+            n = 0
+            while not c and len(cams) < can_k and n < 16:      # LiteMark ghi nhiều hơn app đang ghi: vẫn đủ dòng cam, ghi rõ chưa có
+                n += 1
+                if n not in tat_ca:
+                    cd = C.cd_diem(d, C.doc_cai_dat())
+                    tat_ca[n] = {"so": n, "http": C_HTTP(n), "rtsp": C_RTSP(n), "dat": False, "anh": "", "gio": "", "_anh_url": "", "link": _link_cam(dom, C_HTTP(n)),
+                                 "user": cd.get("cam_user", "admin"), "pass": cd.get("cam_pw", ""),
+                                 "ly_do": "chưa cài" if not K.diem_da_cai(da, a, K._lich_su_kiem(ma)) else "chưa có lượt kiểm tra nào thấy cam này"}
+                    cams.append(tat_ca[n])
         cams = [dict(x) for x in cams]      # bản riêng của ghim này (cam ở ghim dùng chung modem mang tên ghim của nó)
         for x in cams:
             # QR = đường ảnh của cam kèm tài khoản admin → quét là ra ảnh cam chụp ngay lúc đó; cam chưa từng cho đường ảnh thì QR mở trang cam
@@ -318,12 +336,16 @@ def du_lieu(goc, ma):
             x["qr_anh"] = bool(x["qr"])
             x["qr"] = x["qr"] or x["link"]
         ds.append({"stt": k, "so_hien": T.so_diem(dict(d, stt=k)), "ten": d.get("ten", ""), "toa_do": td.get(k) or [], "chi_duong": _chi_duong(td.get(k) or []), "domain": dom, "ghi_chu": ghi, "cam": cams})
-    modem = [k for k in diem if not K._chung(diem[k])]
+    co = {p["stt"] for p in ds}
+    modem = [k for k in diem if k in co and not K._chung(diem[k])]
+    dc = (K.doi_chieu_kiem(str(ma), kq.get("diem") or []) or {}) if lm else {}
     ds = T.xep_so(ds)      # 19/12: xếp và ghi số điểm theo LiteMark, như màn app
     tat = [c for p in ds for c in p["cam"]]
     return {"tieu_de": TIEU_DE, "thuc_hien": THUC_HIEN, "ma": ma, "du_an": da.get("ten", ""), "lap_luc": time.strftime("%H:%M %d/%m/%Y"), "kiem_luc": str(kq.get("luc", "")),
-            "tong": {"dinh_vi": len(diem), "modem": len(modem), "cam": len(tat), "dat": sum(1 for c in tat if c["dat"]),
-                     "chua": sum(1 for c in tat if not c["dat"])},
+            "tong": {"dinh_vi": len(ds), "modem": len(modem), "cam": len(tat), "dat": sum(1 for c in tat if c["dat"]),
+                     "chua": sum(1 for c in tat if not c["dat"]),
+                     "lech": [x for x in dc.get("lech") or [] if x["app"] > x["kh"]], "chua_ghi": dc.get("chua_ghi") or [],
+                     "diem_mat": sum(1 for x in diem.values() if lm and x.get("lm_mat"))},
             "diem": ds}
 
 
@@ -373,6 +395,10 @@ def ve_pdf(m, duong, rong_anh=RONG_ANH):
     du = t["chua"] == 0 and t["cam"] > 0
     e += [P(f"{t['dinh_vi']} định vị   ·   {t['cam']} cam   ·   {t['modem']} modem", 12, dam, giua=1), Spacer(1, 1.5 * mm),
           P(f"ĐẠT {t['dat']}/{t['cam']} cam" + ("" if du else f"   ·   CHƯA ĐẠT {t['chua']} cam"), 13, dam, XANH if du else DO, giua=1), Spacer(1, 2 * mm),
+          *([P("Số cam lệch (không cộng vào tổng): " + " · ".join(
+                [f"{x['so_hien']}. {x['ten']}: app thấy {x['app']} cam, số đã chốt {x['kh']}" for x in t.get("lech") or []] +
+                [f"{x['so_hien']}. {x['ten']}: chưa ghi số cam, app thấy {x['app']} cam" for x in t.get("chua_ghi") or []]), 9, mau=MO, giua=1), Spacer(1, 1 * mm)]
+            if t.get("lech") or t.get("chua_ghi") else []),
           P("Ảnh trong hồ sơ được chụp qua tên miền của từng điểm, từ ngoài mạng (4G) — đúng như đơn vị sử dụng nhìn từ xa.", 9, mau=MO, giua=1), Spacer(1, 1 * mm),
           P("Quét mã QR cạnh từng cam để xem ảnh cam chụp ngay lúc quét — không cần cài app. Mỗi điểm có link chỉ đường Google Maps.", 9, mau=MO, giua=1), Spacer(1, 5 * mm)]
     dong = [[P(x, 9, dam) for x in ("STT", "Vị trí", "Tên miền", "Cam", "Kết quả")]]

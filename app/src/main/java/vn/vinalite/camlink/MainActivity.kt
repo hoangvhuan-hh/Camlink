@@ -2316,12 +2316,22 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this).setTitle("Cam đã cài từng điểm (bấm để sửa)")
             .setItems(dong) { _, i ->
                 val r = ds.getJSONObject(i); val tong = r.optInt("tong")
-                if (r.optBoolean("mat") || tong == 0) { chiTietTienDo(ma); return@setItems }
-                AlertDialog.Builder(this).setTitle("${r.optString("ten")}: đã cài mấy cam?")
+                if (r.optBoolean("mat")) { chiTietTienDo(ma); return@setItems }
+                // 19/12 (anh Huan: "điểm 15 chỉ có 2 cam, app ghi 3"): số cam CỦA ĐIỂM cũng sửa được ngay tại đây
+                val suaSo = {
+                    AlertDialog.Builder(this).setTitle("${r.optString("so_hien")} · ${r.optString("ten")}: thực tế có mấy cam?")
+                        .setItems(arrayOf<CharSequence>("1 cam", "2 cam", "3 cam", "4 cam")) { _, n ->
+                            try { nhatKy.ghi("✎ " + core.callAttr("sua_so_cam", ma, r.optString("stt"), n + 1).toString()) } catch (e: Exception) { nhatKy.ghi("⚠ " + (e.message ?: "")) }
+                            lamMoiTrangChu(); chiTietTienDo(ma)
+                        }.setNegativeButton("Đóng") { _, _ -> chiTietTienDo(ma) }.show()
+                }
+                if (tong == 0) { suaSo(); return@setItems }
+                AlertDialog.Builder(this).setTitle("${r.optString("so_hien")} · ${r.optString("ten")}: đã cài mấy cam?")
                     .setItems(Array<CharSequence>(tong + 1) { "$it/$tong cam" }) { _, n ->
                         try { core.callAttr("dat_da_cai", ma, r.optString("stt"), n) } catch (e: Exception) { nhatKy.ghi("⚠ " + (e.message ?: "")) }
                         lamMoiTrangChu(); chiTietTienDo(ma)
-                    }.setNegativeButton("Đóng", null).show()
+                    }.setNeutralButton("Điểm không phải $tong cam") { _, _ -> suaSo() }
+                    .setNegativeButton("Đóng", null).show()
             }.setNegativeButton("Đóng", null).show()
     }
 
