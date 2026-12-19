@@ -70,14 +70,13 @@ object Loi {
         if (!Python.isStarted()) Python.start(AndroidPlatform(app))
         val py = Python.getInstance()
         val th = File(app.filesDir, "capnhat")
-        val mf = File(th, "manifest.json")
         if (BuildConfig.KENH == "cho") th.deleteRecursively()      // bản trên chợ: không bao giờ chạy lõi tải về
-        else if (mf.exists()) {
-            // Chỉ dùng lõi cập nhật đè khi nó MỚI HƠN lõi trong APK; APK mới hơn thì bỏ thư mục capnhat cũ
-            val pbApk = try { py.getModule("camlink_phien_ban")["PHIEN_BAN"].toString() } catch (_: Exception) { "0" }
-            val pbCapNhat = try { org.json.JSONObject(mf.readText()).optString("phien_ban", "0") } catch (_: Exception) { "0" }
-            if (soSanh(pbCapNhat, pbApk) > 0) py.getModule("sys")["path"]!!.callAttr("insert", 0, th.absolutePath)
-            else th.deleteRecursively()
+        else {
+            // 19/12: việc chọn lõi giao cho hàm trong APK (có bài thử thu_goi_loi): gói phải đủ mọi tệp, đúng dấu kiểm, mới hơn APK và
+            // không đòi màn hình mới hơn bản đang cài; hỏng chỗ nào thì hàm tự bỏ gói, chạy lõi trong APK — không văng
+            @Suppress("DEPRECATION")
+            val maApk = try { app.packageManager.getPackageInfo(app.packageName, 0).versionCode } catch (_: Exception) { 0 }
+            try { py.getModule("camlink_phien_ban").callAttr("chon_loi", th.absolutePath, maApk) } catch (_: Exception) { th.deleteRecursively() }
         }
         py.getModule("camlink_core").callAttr("khoi_tao", app.filesDir.absolutePath)
         py.getModule("camlink_core").callAttr("dat_kenh", BuildConfig.KENH)

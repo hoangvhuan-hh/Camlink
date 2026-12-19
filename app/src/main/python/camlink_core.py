@@ -10,8 +10,9 @@ import threading
 import json, os, re, time, unicodedata
 import camlink_dt as C
 
+import camlink_phien_ban as PB
 from camlink_phien_ban import PHIEN_BAN as PHIEN_BAN_LOI  # phiên bản lõi ở camlink_phien_ban.py
-KENH_CAP_NHAT = "https://claude.ai/artifact/D5udnnkXEqbKMRBmsMhjGy"   # kênh cập nhật (đổi được bằng gói zip, không cần APK)   # phiên bản phần logic Python (cập nhật đè được, vài trăm KB)
+KENH_CAP_NHAT = "https://raw.githubusercontent.com/hoangvhuan-hh/Camlink/apk/loi"   # kênh cập nhật (đổi được bằng gói zip, không cần APK)   # phiên bản phần logic Python (cập nhật đè được, vài trăm KB)
 
 GOC = None
 
@@ -2889,7 +2890,7 @@ def tuxa_phieu(ma, json_kq, stt):
 
 
 # ------------------------------------------------------------------ cập nhật đè phần logic (không cần cài lại APK)
-TEP_LOI = {"camlink_phien_ban.py", "camlink_core.py", "camlink_dt.py", "camlink_tuxa.py", "camlink_oryza.py", "camlink_litemark.py"}
+TEP_LOI = set(PB.TEP)      # 19/12: gói phải mang đủ MỌI tệp lõi (trước đây chỉ nhận 6 tệp → nạp lệch nửa mới nửa cũ)
 
 
 def phien_ban_loi():
@@ -2914,96 +2915,113 @@ def nap_ho_so(du_lieu_json):
     return json.dumps(TB.nap(d), ensure_ascii=False)
 
 
+def _apk_code():
+    try:
+        return int(os.environ.get("CAMLINK_APK_CODE") or 0)
+    except ValueError:
+        return 0
+
+
+def trang_thai_loi():
+    """Một câu cho hộp Cập nhật: đang chạy lõi nào, và gói vừa bị bỏ vì sao (nếu có)."""
+    s = f"Đang chạy phần logic {PHIEN_BAN_LOI}."
+    try:
+        with open(os.path.join(GOC, "capnhat_bo.txt"), encoding="utf-8") as fh:
+            ly = fh.read().strip()
+        if ly and "không cần nạp" not in ly:
+            s += f"\nGói cập nhật trước đã bị bỏ: {ly}."
+    except OSError:
+        pass
+    return s
+
+
+def _cai_goi(tep, dau, pb, can_apk):
+    """MỘT chỗ ghi gói lõi xuống máy (file chọn tay lẫn kênh tự động): kiểm đủ + đúng TRƯỚC, ghi ra thư mục tạm, rồi thay nguyên khối.
+    Hỏng ở đâu cũng ném lỗi và không đụng gói đang có."""
+    import shutil
+    ly = PB.kiem_bo_tep(tep, dau, pb, can_apk, _apk_code(), PHIEN_BAN_LOI)
+    if ly:
+        raise RuntimeError(ly[0].upper() + ly[1:] + ".")
+    th, tam = os.path.join(GOC, "capnhat"), os.path.join(GOC, "capnhat.moi")
+    shutil.rmtree(tam, ignore_errors=True)
+    os.makedirs(tam)
+    for f, d in tep.items():
+        with open(os.path.join(tam, f), "wb") as fh:
+            fh.write(d)
+    with open(os.path.join(tam, "manifest.json"), "w", encoding="utf-8") as fh:
+        json.dump({"phien_ban": str(pb), "can_apk": int(can_apk or 0), "tep": {f: dau[f] for f in tep}}, fh, ensure_ascii=False)
+    shutil.rmtree(th, ignore_errors=True)
+    os.replace(tam, th)
+    try:
+        os.remove(os.path.join(GOC, "capnhat_bo.txt"))
+    except OSError:
+        pass
+    return f"Đã nạp phần logic {pb} ({len(tep)} tệp, {sum(len(d) for d in tep.values()) // 1024} KB). Mở lại app để dùng."
+
+
 def nap_cap_nhat_zip(duong_zip):
     """Nạp gói cập nhật: .zip HOẶC gói một tệp .camlink (JSON, không bị điện thoại tự giải nén) → áp dụng khi mở lại app."""
-    import base64, hashlib, zipfile
+    import base64, zipfile
     if KENH == "cho":
         raise RuntimeError("Bản trên chợ (CH Play / App Store) chỉ cập nhật qua chợ — không nạp gói lõi.")
-
-    def _moi_hon(pb):
-        a = [int(x) for x in re.findall(r"\d+", str(pb))]
-        b = [int(x) for x in re.findall(r"\d+", PHIEN_BAN_LOI)]
-        if a <= b:
-            raise RuntimeError(f"Gói này là lõi {pb}, app đang chạy lõi {PHIEN_BAN_LOI} (bằng hoặc mới hơn) → không cần nạp.")
-    th = os.path.join(GOC, "capnhat")
-    os.makedirs(th, exist_ok=True)
     with open(duong_zip, "rb") as fh:
-        dau = fh.read(4)
-    if dau[:1] == b"{":   # gói một tệp .camlink
-        with open(duong_zip, encoding="utf-8") as fh:
-            goi = json.load(fh)
-        if goi.get("loai") != "camlink-loi":
-            raise RuntimeError("Đây không phải gói cập nhật CamLink")
-        _moi_hon(goi.get("phien_ban", "0"))
-        for f, nd in goi["tep"].items():
-            if f not in TEP_LOI:
-                raise RuntimeError(f"Gói chứa tệp lạ: {f}")
-            d = base64.b64decode(nd["b64"])
-            if hashlib.sha256(d).hexdigest() != nd["sha256"]:
-                raise RuntimeError(f"Tệp {f} sai chữ ký — gói hỏng")
-            with open(os.path.join(th, f), "wb") as fh:
-                fh.write(d)
-        with open(os.path.join(th, "manifest.json"), "w", encoding="utf-8") as fh:
-            json.dump({"phien_ban": goi["phien_ban"], "tep": {f: nd["sha256"] for f, nd in goi["tep"].items()}}, fh)
-        return f"Đã nạp lõi {goi['phien_ban']} ({len(goi['tep'])} tệp). Mở lại app để dùng."
-    if dau[:2] != b"PK":
-        ten = os.path.basename(duong_zip)
-        raise RuntimeError("Tệp đã chọn không phải gói cập nhật (có thể điện thoại đã tự giải nén và bạn chọn nhầm tệp bên trong). "
-                           "Hãy chọn đúng tệp CamLink-loi-x.y.z.camlink hoặc .zip còn nguyên.")
-    with zipfile.ZipFile(duong_zip) as z:
-        ten = z.namelist()
-        if "manifest.json" not in ten:
-            raise RuntimeError("Gói không có manifest.json")
-        mf = json.loads(z.read("manifest.json").decode("utf-8"))
-        _moi_hon(mf.get("phien_ban", "0"))
-        for f, sha in mf["tep"].items():
-            if f not in TEP_LOI:
-                raise RuntimeError(f"Gói chứa tệp lạ: {f}")
-            d = z.read(f)
-            if hashlib.sha256(d).hexdigest() != sha:
-                raise RuntimeError(f"Tệp {f} sai chữ ký — gói hỏng")
-        for f in mf["tep"]:
-            with open(os.path.join(th, f), "wb") as fh:
-                fh.write(z.read(f))
-        with open(os.path.join(th, "manifest.json"), "w", encoding="utf-8") as fh:
-            json.dump(mf, fh, ensure_ascii=False)
-    return f"Đã nạp lõi {mf.get('phien_ban')} ({len(mf['tep'])} tệp, {sum(os.path.getsize(os.path.join(th, f)) for f in mf['tep']) // 1024} KB). Mở lại app để dùng."
+        dau4 = fh.read(4)
+    try:
+        if dau4[:1] == b"{":   # gói một tệp .camlink
+            with open(duong_zip, encoding="utf-8") as fh:
+                goi = json.load(fh)
+            if goi.get("loai") != "camlink-loi":
+                raise RuntimeError("Đây không phải gói cập nhật CamLink")
+            tep = {f: base64.b64decode(nd["b64"]) for f, nd in goi["tep"].items()}
+            return _cai_goi(tep, {f: nd["sha256"] for f, nd in goi["tep"].items()}, goi.get("phien_ban", "0"), goi.get("can_apk", 0))
+        if dau4[:2] != b"PK":
+            raise RuntimeError("Tệp đã chọn không phải gói cập nhật (có thể điện thoại đã tự giải nén và bạn chọn nhầm tệp bên trong). "
+                               "Hãy chọn đúng tệp CamLink-loi-x.y.z.camlink hoặc .zip còn nguyên.")
+        with zipfile.ZipFile(duong_zip) as z:
+            if "manifest.json" not in z.namelist():
+                raise RuntimeError("Gói không có manifest.json")
+            mf = json.loads(z.read("manifest.json").decode("utf-8"))
+            tep = {f: z.read(f) for f in z.namelist() if f != "manifest.json"}
+        return _cai_goi(tep, dict(mf.get("tep") or {}), mf.get("phien_ban", "0"), mf.get("can_apk", 0))
+    except (KeyError, ValueError, TypeError, zipfile.BadZipFile) as e:
+        raise RuntimeError(f"Gói hỏng, không đọc được ({type(e).__name__}).")
 
 
 def kiem_cap_nhat(url_goc, phien_ban_apk_code):
-    """Hỏi kênh cập nhật: có lõi mới (tải vài trăm KB) hay APK mới (chỉ khi phần Android đổi)."""
-    import hashlib
+    """Hỏi kênh cập nhật: có lõi mới (tải vài trăm KB) hay phải tải APK (chỉ khi lõi mới cần màn hình mới hơn bản đang cài)."""
     import requests
     if KENH == "cho":
         return json.dumps({"loi_moi": None, "apk_moi": None, "ghi_chu": "Bản trên chợ cập nhật qua CH Play / App Store, không tải lõi qua mạng."},
                           ensure_ascii=False)
-    url_goc = KENH_CAP_NHAT or url_goc
+    url_goc = (url_goc if url_goc and "camlink-capnhat" not in str(url_goc) else KENH_CAP_NHAT).rstrip("/")      # kênh cũ (kho camlink-capnhat) đã bỏ
+    os.environ["CAMLINK_APK_CODE"] = str(int(phien_ban_apk_code or 0))
     try:
-        r = requests.get(url_goc.rstrip("/") + "/phien_ban.json", timeout=15, headers={"Accept": "application/json"})
+        r = requests.get(url_goc + "/phien_ban.json", timeout=15, headers={"Accept": "application/json"})
         r.raise_for_status()
         pb = r.json()
     except Exception as e:
         return json.dumps({"loi_moi": None, "apk_moi": None,
-                           "ghi_chu": f"Kênh cập nhật tự động chưa mở được ({type(e).__name__}). Đang chạy lõi {PHIEN_BAN_LOI} — là bản mới nhất đã cài. "
-                                      "Khi Claude gửi gói .zip, dùng 'Từ file .zip'."}, ensure_ascii=False)
+                           "ghi_chu": f"Chưa nối được kênh cập nhật ({type(e).__name__}). Đang chạy phần logic {PHIEN_BAN_LOI}. "
+                                      "Nếu đã có tệp CamLink-loi-….camlink thì dùng 'Từ file'."}, ensure_ascii=False)
     kq = {"loi_moi": None, "apk_moi": None}
-    if pb.get("loi") and pb["loi"] != PHIEN_BAN_LOI:
-        th = os.path.join(GOC, "capnhat")
-        os.makedirs(th, exist_ok=True)
-        for f, sha in pb["tep"].items():
-            if f not in TEP_LOI:
-                continue
-            duong = (pb.get("url_tep") or {}).get(f, "py/" + f)
-            d = requests.get(duong if duong.startswith("http") else url_goc.rstrip("/") + "/" + duong, timeout=30).content
-            if hashlib.sha256(d).hexdigest() != sha:
-                raise RuntimeError(f"{f} tải về sai chữ ký")
-            with open(os.path.join(th, f), "wb") as fh:
-                fh.write(d)
-        with open(os.path.join(th, "manifest.json"), "w", encoding="utf-8") as fh:
-            json.dump({"phien_ban": pb["loi"], "tep": pb["tep"]}, fh)
+    apk = {"ten": pb.get("apk_ten"), "url": pb.get("apk_url"), "mb": pb.get("apk_mb"), "ly_do": pb.get("apk_ly_do", "")}
+    if not pb.get("loi") or PB._so(pb["loi"]) <= PB._so(PHIEN_BAN_LOI):
+        kq["ghi_chu"] = f"Đang là bản mới nhất (phần logic {PHIEN_BAN_LOI})."
+        return json.dumps(kq, ensure_ascii=False)
+    if int(pb.get("can_apk") or 0) > int(phien_ban_apk_code or 0):      # lõi mới gọi tới màn hình bản đang cài chưa có → không nạp
+        apk["ly_do"] = apk["ly_do"] or f"Bản {pb['loi']} có thay đổi màn hình nên lần này phải tải APK."
+        kq["apk_moi"] = apk
+        return json.dumps(kq, ensure_ascii=False)
+    try:
+        tep = {}
+        for f in pb["tep"]:
+            if not PB.ten_hop_le(f):
+                raise RuntimeError(f"Gói chứa tệp lạ: {f}.")
+            tep[f] = requests.get(url_goc + "/py/" + f, timeout=30).content
+        _cai_goi(tep, dict(pb["tep"]), pb["loi"], pb.get("can_apk", 0))
         kq["loi_moi"] = pb["loi"]
-    if int(pb.get("apk_code") or 0) > int(phien_ban_apk_code):
-        kq["apk_moi"] = {"ten": pb.get("apk_ten"), "url": pb.get("apk_url"), "mb": pb.get("apk_mb"), "ly_do": pb.get("apk_ly_do", "")}
+    except Exception as e:
+        kq["ghi_chu"] = f"Chưa nạp được phần logic {pb.get('loi')}: {e} App vẫn chạy bản {PHIEN_BAN_LOI}, không đổi gì."
     return json.dumps(kq, ensure_ascii=False)
 
 

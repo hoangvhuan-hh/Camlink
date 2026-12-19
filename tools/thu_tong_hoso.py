@@ -3,7 +3,7 @@
 # 21:24: "điểm 15 chỉ có 2 cam app đang ghi 3 cam" — hộp sửa số cam ở Kiểm tra từ xa không nút nào gọi tới.
 # Đạt khi: (1) dòng tổng PDF = Trang chủ = Kiểm tra từ xa; (2) điểm không còn trên LiteMark không nằm trong hồ sơ; (3) điểm thấy nhiều cam
 # hơn số chốt → một dòng "số cam lệch", không cộng ngầm; (4) sửa điểm 15 thành 2 cam → ba chỗ cùng giảm 1, kiểm lại vẫn 2.
-import os, sys, json, tempfile, subprocess
+import os, sys, json, tempfile
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/"); sys.path.insert(0, R + "python")
 import camlink_core as K
 import camlink_tuxa as T
@@ -40,8 +40,15 @@ kt("H5: điểm lệch nằm ở dòng riêng theo số LiteMark (15. TT36: app 
 kt("H6: điểm chưa ghi số cam mà có cam lên → dòng riêng, hồ sơ không tự thêm cam", [x["ten"] for x in t["chua_ghi"]] == ["TT03"] and theo["TT03"]["cam"] == [], t.get("chua_ghi"))
 kt("H7: LiteMark ghi 2 mà app mới thấy 1 → hồ sơ đủ 2 dòng cam (1 lên, 1 chưa)", [c["dat"] for c in theo["TT05"]["cam"]] == [True, False], theo["TT05"]["cam"])
 kt("H8: điểm không còn trên LiteMark được đếm riêng", t["diem_mat"] == 1)
-f = os.path.join(G, "a.pdf"); H.ve_pdf(m, f)
-chu_pdf = subprocess.run(["pdftotext", "-layout", f, "-"], capture_output=True, text=True).stdout
+# chữ in ra PDF: ghi lại mọi đoạn văn reportlab nhận lúc vẽ (không dựa vào công cụ ngoài — máy CI không có pdftotext)
+from reportlab.platypus.paragraph import Paragraph as _Pg
+_goc, _doan = _Pg.__init__, []
+def _ghi(self, text, *a, **k):
+    _doan.append(str(text)); _goc(self, text, *a, **k)
+_Pg.__init__ = _ghi
+f = os.path.join(G, "a.pdf"); H.ve_pdf(m, f); _Pg.__init__ = _goc
+chu_pdf = "\n".join(_doan)
+kt("H9a: PDF vẽ ra được file thật", os.path.getsize(f) > 2000 and open(f, "rb").read(4) == b"%PDF")
 kt("H9: PDF in dòng tổng 9 cam + dòng số cam lệch của điểm 15", "9 cam" in chu_pdf and "ĐẠT 5/9 cam" in chu_pdf and "Số cam lệch" in chu_pdf and "15. TT36" in chu_pdf and "TT40" not in chu_pdf, chu_pdf[:900])
 # anh Huan báo: điểm 15 chỉ có 2 cam — ở ví dụ trên LiteMark đã 2; dựng ca LiteMark cũng ghi 3 để thấy cả ba chỗ giảm 1
 da = K._doc_du_an("tt"); da["diem"]["17"]["lm_hien"] = 3; K._ghi_du_an("tt", da)

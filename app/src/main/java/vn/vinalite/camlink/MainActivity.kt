@@ -1791,7 +1791,7 @@ class MainActivity : Activity() {
     // ---------------- Gửi kết quả ----------------
     // ---------------- cập nhật đè ----------------
     private val maZip = 31
-    private val kenhCapNhat = "https://raw.githubusercontent.com/hoangvhuan-hh/camlink-capnhat/main"
+    private val kenhCapNhat = "https://raw.githubusercontent.com/hoangvhuan-hh/Camlink/apk/loi"
 
     private fun capNhat() {
         if (BuildConfig.KENH == "cho") {      // 2.16.0: bản trên chợ chỉ cập nhật qua CH Play / App Store
@@ -1800,7 +1800,8 @@ class MainActivity : Activity() {
             return
         }
         AlertDialog.Builder(this).setTitle("Cập nhật CamLink")
-            .setMessage("• Tự động: tải phần logic mới (vài trăm KB) từ kênh cập nhật; chỉ tải APK khi phần Android thay đổi.\n• Từ file: nạp gói .zip Claude gửi (vài trăm KB).")
+            .setMessage((try { core.callAttr("trang_thai_loi").toString() + "\n\n" } catch (_: Exception) { "" }) +
+                "• Tự động: tải phần logic mới (khoảng 1 MB); chỉ phải tải APK khi bản mới có đổi màn hình.\n• Từ file: nạp tệp CamLink-loi-….camlink đã nhận.")
             .setPositiveButton("Tự động") { _, _ ->
                 thread {
                     try {
@@ -1824,7 +1825,7 @@ class MainActivity : Activity() {
                     }
                 }
             }
-            .setNeutralButton("Từ file .zip") { _, _ ->
+            .setNeutralButton("Từ file") { _, _ ->
                 val i = Intent(Intent.ACTION_OPEN_DOCUMENT); i.addCategory(Intent.CATEGORY_OPENABLE); i.type = "*/*"
                 startActivityForResult(i, maZip)
             }

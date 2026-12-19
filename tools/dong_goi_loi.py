@@ -1,37 +1,73 @@
-"""Đóng gói lõi Python thành gói cập nhật .zip (manifest + sha256) + thư mục kênh cập nhật."""
-import hashlib, json, os, re, shutil, sys, zipfile
+"""Đóng gói lõi Python thành gói cập nhật nhẹ: thư mục kênh (phien_ban.json + py/) + một tệp CamLink-loi-<số>.camlink để gửi tay.
+
+19/12/2026: gói luôn mang ĐỦ mọi tệp lõi (danh sách lấy từ camlink_phien_ban.TEP — đúng danh sách app dùng để kiểm), kèm "can_apk" =
+bản APK tối thiểu chạy được lõi này. CI chỉ gọi tệp này ở bước build, tức là sau khi bộ thử đã xanh.
+
+  python3 tools/dong_goi_loi.py [thư mục ra] [--mb=98]     đóng gói
+  python3 tools/dong_goi_loi.py --ghi-dau                  phần màn hình (Kotlin / res) vừa đổi → ghi lại dấu, can_apk = versionCode hiện tại
+"""
+import base64, hashlib, json, os, re, sys, zipfile
 G = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PY = os.path.join(G, "app/src/main/python")
-TEP = ["camlink_phien_ban.py", "camlink_core.py", "camlink_dt.py", "camlink_tuxa.py", "camlink_oryza.py", "camlink_unv.py", "camlink_hoso.py", "camlink_modem.py", "camlink_litemark.py", "camlink_theodoi.py", "camlink_chandoan.py", "camlink_quantri.py"]
-src = open(os.path.join(PY, "camlink_phien_ban.py"), encoding="utf-8").read()
-pb = re.search(r'PHIEN_BAN = "([^"]+)"', src).group(1)
-out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(G, "kenh")
-os.makedirs(os.path.join(out, "py"), exist_ok=True)
-tep = {}
-for f in TEP:
-    d = open(os.path.join(PY, f), "rb").read()
-    tep[f] = hashlib.sha256(d).hexdigest()
-    shutil.copy(os.path.join(PY, f), os.path.join(out, "py", f))
-mf = {"phien_ban": pb, "tep": tep}
-zp = os.path.join(out, f"CamLink-loi-{pb}.zip")
-with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED) as z:
-    for f in TEP:
-        z.write(os.path.join(PY, f), f)
-    z.writestr("manifest.json", json.dumps(mf, ensure_ascii=False))
-# gói một tệp .camlink (JSON) — điện thoại không tự giải nén như .zip
-import base64
-goi = {"loai": "camlink-loi", "phien_ban": pb, "tep": {f: {"sha256": tep[f], "b64": base64.b64encode(open(os.path.join(PY, f), "rb").read()).decode()} for f in TEP}}
-cl = os.path.join(out, f"CamLink-loi-{pb}.camlink")
-json.dump(goi, open(cl, "w"), ensure_ascii=False)
-print(cl, os.path.getsize(cl) // 1024, "KB")
-gr = os.path.join(G, "app/build.gradle.kts")
-code = int(re.search(r"versionCode = (\d+)", open(gr).read()).group(1)); ten = re.search(r'versionName = "([^"]+)"', open(gr).read()).group(1)
-cu = {}
-try:
-    cu = json.load(open(os.path.join(out, "phien_ban.json")))
-except Exception:
-    pass
-json.dump({"loi": pb, "tep": tep, "apk_code": cu.get("apk_code", code), "apk_ten": cu.get("apk_ten", ten),
-           "apk_url": cu.get("apk_url", ""), "apk_mb": cu.get("apk_mb", ""), "apk_ly_do": cu.get("apk_ly_do", "")},
-          open(os.path.join(out, "phien_ban.json"), "w"), ensure_ascii=False, indent=1)
-print(zp, os.path.getsize(zp) // 1024, "KB")
+F_DAU = os.path.join(G, "tools/mau/dau_kotlin.json")
+KHO = "https://github.com/hoangvhuan-hh/Camlink/raw/apk"
+
+
+def _gradle():
+    return open(os.path.join(G, "app/build.gradle.kts"), encoding="utf-8").read()
+
+
+def ma_apk():
+    return int(re.search(r"versionCode = (\d+)", _gradle()).group(1))
+
+
+def dau_kotlin():
+    """Dấu của mọi thứ KHÔNG đi theo gói lõi: mã Kotlin, giao diện, manifest, cấu hình dựng (bỏ hai dòng số phiên bản)."""
+    h = hashlib.sha256()
+    goc = os.path.join(G, "app/src/main")
+    ds = [os.path.join(goc, "AndroidManifest.xml")]
+    for th in ("java", "res"):
+        for d, _, fs in os.walk(os.path.join(goc, th)):
+            ds += [os.path.join(d, f) for f in fs]
+    for f in sorted(ds):
+        if os.path.isfile(f):
+            h.update(os.path.relpath(f, goc).replace(os.sep, "/").encode() + b"\0" + open(f, "rb").read() + b"\0")
+    h.update(re.sub(r"version(Code|Name) = [^\n]+", "", _gradle()).encode())
+    return h.hexdigest()
+
+
+def ghi_dau():
+    json.dump({"dau": dau_kotlin(), "can_apk": ma_apk()}, open(F_DAU, "w", encoding="utf-8"), indent=1)
+    print("đã ghi dấu màn hình, can_apk =", ma_apk())
+
+
+def dong_goi(out, apk_mb=""):
+    sys.path.insert(0, PY)
+    import camlink_phien_ban as PB
+    pb, ds = PB.PHIEN_BAN, sorted(PB.TEP)
+    dau = json.load(open(F_DAU, encoding="utf-8"))
+    if dau["dau"] != dau_kotlin():
+        raise SystemExit("Phần màn hình (Kotlin / res) đã đổi mà chưa ghi lại dấu → chạy: python3 tools/dong_goi_loi.py --ghi-dau")
+    os.makedirs(os.path.join(out, "py"), exist_ok=True)
+    nd = {f: open(os.path.join(PY, f), "rb").read() for f in ds}
+    tep = {f: hashlib.sha256(d).hexdigest() for f, d in nd.items()}
+    for f, d in nd.items():
+        open(os.path.join(out, "py", f), "wb").write(d)
+    cl = os.path.join(out, f"CamLink-loi-{pb}.camlink")      # một tệp JSON — điện thoại không tự giải nén như .zip
+    json.dump({"loai": "camlink-loi", "phien_ban": pb, "can_apk": dau["can_apk"],
+               "tep": {f: {"sha256": tep[f], "b64": base64.b64encode(nd[f]).decode()} for f in ds}}, open(cl, "w"), ensure_ascii=False)
+    ten = re.search(r'versionName = "([^"]+)"', _gradle()).group(1)
+    json.dump({"loi": pb, "tep": tep, "can_apk": dau["can_apk"], "apk_code": ma_apk(), "apk_ten": f"CamLink-{ten}.apk",
+               "apk_url": f"{KHO}/CamLink-{ten}.apk", "apk_mb": apk_mb, "goi": f"CamLink-loi-{pb}.camlink"},
+              open(os.path.join(out, "phien_ban.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    print(cl, os.path.getsize(cl) // 1024, "KB ·", len(ds), "tệp · cần APK ≥", dau["can_apk"])
+    return cl
+
+
+if __name__ == "__main__":
+    if "--ghi-dau" in sys.argv:
+        ghi_dau()
+    else:
+        thu = [a for a in sys.argv[1:] if not a.startswith("--")]
+        mb = next((a[5:] for a in sys.argv[1:] if a.startswith("--mb=")), "")
+        dong_goi(thu[0] if thu else os.path.join(G, "kenh"), mb)
