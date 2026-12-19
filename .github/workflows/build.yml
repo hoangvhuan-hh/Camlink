@@ -76,7 +76,7 @@ jobs:
           if [ "${GITHUB_REF}" = "refs/heads/thu" ]; then NHANH=apk-thu; TEN="CamLink-thu"; else NHANH=apk; TEN="CamLink"; fi
           mkdir -p /tmp/out && cp app/build/outputs/apk/debug/app-debug.apk "/tmp/out/${TEN}.apk"
           cp app/build/outputs/apk/debug/app-debug.apk "/tmp/out/${TEN}-${VER}.apk"      # bản Thử: CamLink-thu-<số>.apk
-          # 19/12: gói cập nhật nhẹ (đủ mọi tệp lõi) đi cùng APK — bước này chỉ chạy khi bộ thử đã xanh (needs: test)
+          # 19/12: gói cập nhật nhẹ (đủ mọi tệp lõi) đi cùng APK — bước này chỉ chạy khi job test đã xanh
           python3 tools/dong_goi_loi.py /tmp/out/loi --mb=$(( $(stat -c%s app/build/outputs/apk/debug/app-debug.apk) / 1048576 ))
           cd /tmp/out && git init -q && git checkout -q -b "${NHANH}"
           git config user.name "camlink-ci" && git config user.email "ci@users.noreply.github.com"
