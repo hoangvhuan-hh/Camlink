@@ -839,7 +839,8 @@ def _cau_khac_dai(ip, port, gw):
 
 def chay(stt, cam_user, cam_pw, modem_user, modem_pw, ds_ip=None):
     d = PHU_LY[str(stt)]
-    log(f"=== Điểm {stt}: {d['ten']} — {d['domain']} — {d['so']} cam ===")
+    so_hien = str(d.get("so_lm") or stt)      # 19/12: nhật ký gọi điểm bằng số ghim LiteMark như màn app
+    log(f"=== Điểm {so_hien}: {d['ten']} — {d['domain']} — {d['so']} cam ===")
     may = ip_may()
     gw = GW or ".".join(may.split(".")[:3]) + ".1"
     log(f"Máy này {may}, modem {gw}")

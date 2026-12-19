@@ -317,8 +317,9 @@ def du_lieu(goc, ma):
             x["qr"] = link_anh(x.pop("_anh_url", ""), x["user"], x["pass"])
             x["qr_anh"] = bool(x["qr"])
             x["qr"] = x["qr"] or x["link"]
-        ds.append({"stt": k, "ten": d.get("ten", ""), "toa_do": td.get(k) or [], "chi_duong": _chi_duong(td.get(k) or []), "domain": dom, "ghi_chu": ghi, "cam": cams})
+        ds.append({"stt": k, "so_hien": T.so_diem(dict(d, stt=k)), "ten": d.get("ten", ""), "toa_do": td.get(k) or [], "chi_duong": _chi_duong(td.get(k) or []), "domain": dom, "ghi_chu": ghi, "cam": cams})
     modem = [k for k in diem if not K._chung(diem[k])]
+    ds = T.xep_so(ds)      # 19/12: xếp và ghi số điểm theo LiteMark, như màn app
     tat = [c for p in ds for c in p["cam"]]
     return {"tieu_de": TIEU_DE, "thuc_hien": THUC_HIEN, "ma": ma, "du_an": da.get("ten", ""), "lap_luc": time.strftime("%H:%M %d/%m/%Y"), "kiem_luc": str(kq.get("luc", "")),
             "tong": {"dinh_vi": len(diem), "modem": len(modem), "cam": len(tat), "dat": sum(1 for c in tat if c["dat"]),
@@ -377,7 +378,7 @@ def ve_pdf(m, duong, rong_anh=RONG_ANH):
     dong = [[P(x, 9, dam) for x in ("STT", "Vị trí", "Tên miền", "Cam", "Kết quả")]]
     for p in m["diem"]:
         n, ok = len(p["cam"]), sum(1 for c in p["cam"] if c["dat"])
-        dong.append([P(p["stt"], 9), P(p["ten"] + (f" ({p['ghi_chu'].lower()})" if p["ghi_chu"] else ""), 9), P(p["domain"] or "—", 9), P(n, 9),
+        dong.append([P(p["so_hien"], 9), P(p["ten"] + (f" ({p['ghi_chu'].lower()})" if p["ghi_chu"] else ""), 9), P(p["domain"] or "—", 9), P(n, 9),
                      P(f"ĐẠT {ok}/{n}" if n and ok == n else (f"CHƯA ĐẠT {n - ok}/{n}" if n else "chưa có cam"), 9, dam, XANH if n and ok == n else DO)])
     b = Table(dong, colWidths=[12 * mm, 58 * mm, 56 * mm, 16 * mm, 36 * mm], repeatRows=1)
     b.setStyle(khung())
@@ -413,7 +414,7 @@ def ve_pdf(m, duong, rong_anh=RONG_ANH):
     for p in m["diem"]:
         n, ok = len(p["cam"]), sum(1 for c in p["cam"] if c["dat"])
         kq_d = f"ĐẠT {ok}/{n} cam" if n and ok == n else (f"CHƯA ĐẠT {n - ok}/{n} cam" if n else "Chưa có cam")
-        dau = [Paragraph(f'<font name="{dam}" size="11.5">Điểm {_xml(p["stt"])}. {_xml(p["ten"])}</font>   ' + fd(kq_d, "#067647" if n and ok == n else "#B42318"), st(10))]
+        dau = [Paragraph(f'<font name="{dam}" size="11.5">Điểm {_xml(p["so_hien"])}. {_xml(p["ten"])}</font>   ' + fd(kq_d, "#067647" if n and ok == n else "#B42318"), st(10))]
         tt = []
         if p["toa_do"]:
             tt.append(f"Toạ độ: {p['toa_do'][0]:.6f}, {p['toa_do'][1]:.6f}")

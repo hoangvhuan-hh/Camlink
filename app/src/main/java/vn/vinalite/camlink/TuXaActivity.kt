@@ -810,7 +810,7 @@ class TuXaActivity : Activity() {
             h.addView(chu("✎ Đã tự hiệu chỉnh hồ sơ theo thực tế (file khảo sát gốc vẫn giữ để đối chiếu)", 15f, true, "#0F5D8C"))
             for (i in 0 until hc.length()) {
                 val x = hc.getJSONObject(i)
-                h.addView(chu("• Điểm ${x.optString("stt")}. ${x.optString("ten")}: ${x.optInt("cu")} → ${x.optInt("moi")} cam (BS ${x.optInt("bs_cu")} → ${x.optInt("bs_moi")})\n  ${x.optString("ly_do")}", 13f))
+                h.addView(chu("• Điểm ${x.optString("so_hien", x.optString("stt"))}. ${x.optString("ten")}: ${x.optInt("cu")} → ${x.optInt("moi")} cam (BS ${x.optInt("bs_cu")} → ${x.optInt("bs_moi")})\n  ${x.optString("ly_do")}", 13f))
             }
             h.addView(chu("Bấm \"Xuất Excel + gửi\" để nhận kèm file khảo sát đã hiệu chỉnh.", 12f, mau = "#5B6776"))
             tt.addView(h)
@@ -822,7 +822,7 @@ class TuXaActivity : Activity() {
             la.addView(chu("Theo file $tongFile cam + ${dsLa.length()} cam lạ scan thấy. Có thể đơn vị khác nâng cấp/lắp thêm không báo, hoặc có người biết pass đã thêm/can thiệp.", 14f))
             for (i in 0 until dsLa.length()) {
                 val x = dsLa.getJSONObject(i)
-                la.addView(chu("• Điểm ${x.optString("stt")}. ${x.optString("ten")} — ${x.optString("domain")}:${x.optInt("http")}" +
+                la.addView(chu("• Điểm ${x.optString("so_hien", x.optString("stt"))}. ${x.optString("ten")} — ${x.optString("domain")}:${x.optInt("http")}" +
                     (if (x.optString("model").isNotEmpty()) " — ${x.optString("hang")} ${x.optString("model")}" else "") +
                     (if (x.optString("mac").isNotEmpty()) " — MAC ${x.optString("mac")}" else "") +
                     "\n  thấy lần đầu ${x.optString("lan_dau")}" + (if (x.optBoolean("moi")) "   🆕 MỚI PHÁT HIỆN" else ""), 14f, x.optBoolean("moi"), "#17202B"))

@@ -90,18 +90,20 @@ dung(nham=False); da = du_an(); r = kiem(da); d = {p["stt"]: p for p in r["diem"
 kt("G6: hai điểm bình thường không bị báo", d["42"]["tong"] == d["43"]["tong"] == "ĐẠT" and "GIÀNH" not in json.dumps(r["diem"], ensure_ascii=False))
 # G7 — dữ liệu thật 18/12 22:27 (file Excel anh Huan): điểm 3 TT25 quét đủ 3/3 cam mà bị báo "TÊN MIỀN ĐANG BỊ ĐIỂM 3 GIÀNH" — tự giành chính mình.
 #      MAC đo lúc cài nằm trong hồ sơ của MỘT BẢN GHI CŨ CỦA CHÍNH ghim đó (LiteMark đánh số lại / điểm không còn trên LiteMark / cùng tên miền).
-def thu7(cu):
+def thu7(cu, ip3=""):
     da7 = {"diem": {"3": dict({"ten": "TT25 (bản ghi cũ)", "so_lm": "3"}, **cu), "60": {"ten": "TT25", "so_lm": "3", "lm_stt": "3", "domain": "tt-25.ddns.net"},
                     "7": {"ten": "TT28", "so_lm": "7", "lm_stt": "7", "domain": "tt-28.ddns.net"}},
            "ho_so": {"3": {"cam": [{"so": i + 1, "mac": f"CC:00:00:00:00:0{i + 1}"} for i in range(3)]}}}
     p7 = {"stt": "60", "domain": "tt-25.ddns.net", "ip": "14.0.0.9", "muc": T.XANH, "tong": "ĐẠT", "viec": [], "cam": [{"so": i + 1, "mac": f"CC:00:00:00:00:0{i + 1}", "muc": T.XANH, "anh": "a.jpg"} for i in range(3)]}
-    T.gianh_ten_mien(da7, [p7])
+    T.gianh_ten_mien(da7, [p7] + ([{"stt": "3", "domain": cu.get("domain", ""), "ip": ip3, "muc": T.XANH, "tong": "ĐẠT", "viec": [], "cam": []}] if ip3 else []))
     return p7
 for ten, cu in (("điểm không còn trên LiteMark", {"lm_mat": True, "domain": "tt-cu.ddns.net"}), ("cùng tên miền", {"domain": "TT-25.ddns.net"}),
                 ("cùng số ghim LiteMark", {"lm_stt": "3", "domain": "tt-cu.ddns.net"}), ("bản ghi cũ không có tên miền", {})):
     p7 = thu7(cu)
     kt(f"G7: MAC nằm ở bản ghi cũ của chính ghim này ({ten}) → không báo giành, cam giữ xanh và giữ ảnh", "gianh" not in p7 and p7["tong"] == "ĐẠT" and all(c["muc"] == T.XANH and c["anh"] for c in p7["cam"]))
-p7 = thu7({"lm_stt": "9", "so_lm": "9", "domain": "tt-khac.ddns.net"})
-kt("G7: MAC thuộc một điểm KHÁC thật sự (ghim khác, tên miền khác, còn trên LiteMark) → vẫn báo giành như cũ", p7.get("gianh", {}).get("stt") == "3")
+p7 = thu7({"lm_stt": "9", "so_lm": "9", "domain": "tt-khac.ddns.net"}, ip3="14.0.0.9")
+kt("G7: MAC thuộc một điểm KHÁC thật sự và hai tên miền đang về CÙNG một IP → vẫn báo giành như cũ", p7.get("gianh", {}).get("stt") == "3")
+p7 = thu7({"lm_stt": "9", "so_lm": "9", "domain": "tt-khac.ddns.net"}, ip3="14.0.0.77")
+kt("G8 (19/12, TT25 / TT43 thật): điểm kia ở IP khác → MAC nằm nhầm hồ sơ, không phải giành: giữ ĐẠT, giữ hình", "gianh" not in p7 and all(c["anh"] for c in p7["cam"]))
 
 print(f"KẾT QUẢ: {dat[0]} mục đạt — thu_gianh_tenmien")

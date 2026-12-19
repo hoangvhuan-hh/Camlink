@@ -193,6 +193,20 @@ def nguoi_chot_so(d):
     return bool(d.get("so_tay")) or any(str(h.get("ly_do", "")).startswith("Người dùng xác nhận") for h in d.get("hieu_chinh") or [])
 
 
+def so_diem(p):
+    """Số điểm ĐƯA RA CHO NGƯỜI DÙNG: số ghim LiteMark (so_hien); dự án theo file thì là số trong file. 19/12: báo cáo ghi số nội bộ
+    trong khi màn app và LiteMark ghi số ghim → anh Huan tra "điểm 3" ra hai điểm khác nhau, tưởng app đổ sai tên miền."""
+    return str(p.get("so_hien") or p.get("so_lm") or p.get("stt") or "")
+
+
+def xep_so(ds, khoa=so_diem):
+    """Xếp theo số điểm người dùng thấy (số trước, chữ sau)."""
+    def k(x):
+        v = khoa(x)
+        return (0, int(v), "") if str(v).isdigit() else (1, 0, str(v))
+    return sorted(ds, key=k)
+
+
 def so_chot(d):
     """Số cam NGƯỜI DÙNG đã chốt cho điểm (None nếu chưa chốt). 18/12 TT36: nhập 2 rồi lượt cài tự nâng lên 3 → lần chốt gần nhất của người dùng
     thắng mọi số app tự đếm sau đó. Một nguồn cho Trang chủ, Kiểm tra từ xa, Giám sát."""
@@ -756,7 +770,7 @@ def tu_sua_diem(p, d, cd, anh_dir, ma, ho_so, log):
     if p.get("du_phong"):      # tên miền hỏng nhưng cam còn sống qua IP → vào bằng IP, nhập lại DDNS (tên miền đằng nào cũng đang hỏng)
         ip, http = p["du_phong"]["ip"], p["du_phong"]["http"]
         cdd = C.cd_diem(d, cd)
-        log(f"   🔧 Điểm {p['stt']}: tên miền hỏng → vào cam qua IP dự phòng {ip}:{http}, nhập lại DDNS …")
+        log(f"   🔧 Điểm {so_diem(p)}: tên miền hỏng → vào cam qua IP dự phòng {ip}:{http}, nhập lại DDNS …")
         ok, tb = nhap_ddns_qua(ip, http, cdd.get("cam_user", "admin"), cdd.get("cam_pw", ""), d["domain"], d.get("u", ""), d.get("p", ""))
         if ok:
             time.sleep(CHO_DDNS)
@@ -768,7 +782,7 @@ def tu_sua_diem(p, d, cd, anh_dir, ma, ho_so, log):
         if moi.get("du_phong"):
             moi["viec"] = [("App đã nhập lại DDNS qua IP dự phòng; tên miền cần 1–5 phút mới cập nhật — kiểm tra lại sau ít phút." if ok
                             else f"App đã thử nhập lại DDNS qua IP dự phòng nhưng chưa được: {tb}")] + moi.get("viec", [])
-        log(f"   → Điểm {p['stt']}: {ghi}; sau đó: {moi['tong']}")
+        log(f"   → Điểm {so_diem(p)}: {ghi}; sau đó: {moi['tong']}")
         return _xong(moi)
     nhat_ky = {}
     can = [c for c in p["cam"] if c["muc"] != XANH and any(v in TU_SUA_DUOC for v in c.get("sua", []))]
@@ -776,7 +790,7 @@ def tu_sua_diem(p, d, cd, anh_dir, ma, ho_so, log):
         return p
     for c in can:
         for v in [v for v in c["sua"] if v in TU_SUA_DUOC]:
-            log(f"   🔧 Điểm {p['stt']} cam {c['so']}: {TEN_SUA[v]} …")
+            log(f"   🔧 Điểm {so_diem(p)} cam {c['so']}: {TEN_SUA[v]} …")
             ok, tb = sua(d, c["so"], v, cd, log)
             nhat_ky.setdefault(c["http"], []).append(f"{TEN_SUA[v]} → {'XONG' if ok else 'CHƯA ĐƯỢC'}: {tb}")
     moi = kiem_diem(p["stt"], d, cd, anh_dir, ma, ho_so)
@@ -806,7 +820,7 @@ def tu_sua_diem(p, d, cd, anh_dir, ma, ho_so, log):
             c["da_sua"] = nhat_ky[c["http"]]
             if c["muc"] != XANH:
                 c["viec"] = [f"App đã tự thử: {'; '.join(nhat_ky[c['http']])} — vẫn chưa được."] + c.get("viec", [])
-    log(f"   → Điểm {p['stt']} sau khi tự sửa: {moi['tong']}")
+    log(f"   → Điểm {so_diem(p)} sau khi tự sửa: {moi['tong']}")
     return _xong(moi)
 
 
@@ -851,6 +865,11 @@ def gianh_ten_mien(da, kqs):
         tm_q, tm_p = str(dq.get("domain") or "").lower(), str(p.get("domain") or dp.get("domain") or "").lower()
         cung_ghim = any(dq.get(k) and str(dq.get(k)) == str(dp.get(k)) for k in ("lm_stt", "so_lm", "lm_id"))
         if dq.get("lm_mat") or not tm_q or tm_q == tm_p or cung_ghim:
+            continue
+        # 19/12 TT25 / TT43 (dữ liệu thật): giành tên miền nghĩa là HAI tên miền đang về CÙNG một modem. Tên miền điểm kia về IP khác
+        # (hoặc chưa biết về đâu) thì MAC nằm nhầm hồ sơ (lượt cài ghi vào nhầm điểm), không phải cam khai nhầm → không kết luận, không giấu hình.
+        ip_q = next((str(x.get("ip") or "") for x in kqs if str(x.get("stt")) == str(q)), "")
+        if not ip_q or not p.get("ip") or ip_q != str(p.get("ip")):
             continue      # 18/12 TT25 (dữ liệu thật): MAC nằm ở bản ghi cũ của CHÍNH ghim này → không phải điểm khác giành
         ten_q = f"{diem[q].get('so_lm') or q}"
         p["gianh"] = {"stt": q, "ip": p.get("ip", ""), "mac": thay}
@@ -1047,7 +1066,7 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
         p = kqs[i]
         with khoa_ll:
             dem_ll[0] += 1
-            tien_do(76 + 12 * (dem_ll[0] - 1) / max(len(nghi_ngo), 1), f"Lượt 2: đo lại điểm {p['stt']} ({dem_ll[0]}/{len(nghi_ngo)})")
+            tien_do(76 + 12 * (dem_ll[0] - 1) / max(len(nghi_ngo), 1), f"Lượt 2: đo lại điểm {so_diem(p)} ({dem_ll[0]}/{len(nghi_ngo)})")
         log(f"RADA_BD {p['stt']}")
         dom = p["domain"]
         ports = [c["http"] for c in p["cam"] if c["muc"] != XANH] or [C.HTTP[0]]
@@ -1064,7 +1083,7 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
                 if sum(1 for c in moi["cam"] if c["muc"] == XANH) > sum(1 for c in p["cam"] if c["muc"] == XANH):
                     with khoa_ll:
                         lat_lai += 1
-                    log(f"   ↻ điểm {p['stt']}: lượt 1 báo {p['tong']} nhưng đo lại được → {moi['tong']} (lượt 1 rớt do mạng điện thoại)")
+                    log(f"   ↻ điểm {so_diem(p)}: lượt 1 báo {p['tong']} nhưng đo lại được → {moi['tong']} (lượt 1 rớt do mạng điện thoại)")
                 kqs[i] = moi
                 log(f"RADA_KQ {moi['stt']}|{moi['muc']}")
                 _gui_ct(log, moi)
@@ -1089,7 +1108,7 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
                 try:
                     kqs[i] = tu_sua_diem(p, diem[p["stt"]], cd, anh_dir, ma, ho_so.get(p["stt"]), log)
                 except Exception as e:
-                    log(f"   ✖ Tự sửa điểm {p['stt']} lỗi: {e}")
+                    log(f"   ✖ Tự sửa điểm {so_diem(p)} lỗi: {e}")
     gan_ghim(da, kqs)
     # so với lần trước
     f = _f_lich_su(goc, ma)
@@ -1100,7 +1119,7 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
     for i, p in enumerate(kqs):
         nghi = [c for c in p["cam"] if c.get("t_http") == "im_lang" and tr_muc.get((p["domain"], c["http"])) == XANH]
         if nghi and any(cham(p["domain"], c["http"], 6) == "mo" for c in nghi):
-            log(f"   ↻ điểm {p['stt']}: cam từng đạt nay im lặng nhưng đo lại thấy mở → kiểm lại điểm")
+            log(f"   ↻ điểm {so_diem(p)}: cam từng đạt nay im lặng nhưng đo lại thấy mở → kiểm lại điểm")
             try:
                 kqs[i] = kiem_diem(p["stt"], diem[p["stt"]], cd, anh_dir, ma, ho_so.get(p["stt"]))
                 kqs[i]["lat"], kqs[i]["lng"], kqs[i]["map"], kqs[i]["map_goc"] = p.get("lat"), p.get("lng"), p.get("map", ""), p.get("map_goc", "")
@@ -1116,11 +1135,11 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
         for c in p["cam"]:
             k = c.get("serial") or c.get("mac")
             if k and not p.get("gianh"):
-                vet.setdefault(k, []).append(f"điểm {p['stt']} ({p['domain']}:{c['http']})")
+                vet.setdefault(k, []).append(f"điểm {so_diem(p)} ({p['domain']}:{c['http']})")
     theo_ip = {}
     for p in kqs:
         if p.get("ip") and not p.get("gianh"):
-            theo_ip.setdefault(p["ip"], []).append(f"điểm {p['stt']} ({p['domain']})")
+            theo_ip.setdefault(p["ip"], []).append(f"điểm {so_diem(p)} ({p['domain']})")
     for p in kqs:
         if p.get("gianh"):
             continue
@@ -1141,7 +1160,7 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
             if k and k_cu and k != k_cu and mac_cua.get(str(c.get("mac") or "").upper()) != str(p["stt"]):      # MAC đo lúc cài là của chính điểm này thì không nghi
                 cb.append(f"Cam ở {p['domain']}:{c['http']} KHÁC lần kiểm trước (mã {k_cu} → {k}) → tên miền có thể đã bị đổi sang điểm khác.")
             if mac_hs and c.get("mac") and c["mac"].upper() not in mac_hs and c["so"] in so_hs:      # cam mà lượt cài dở chưa lưu thì không có MAC để so
-                cb.append(f"MAC {c['mac']} không có trong hồ sơ lúc cài điểm {p['stt']} → cam này không phải cam đã cài ở điểm này.")
+                cb.append(f"MAC {c['mac']} không có trong hồ sơ lúc cài điểm {so_diem(p)} → cam này không phải cam đã cài ở điểm này.")
             if cb:
                 c["canh_bao"] = cb
                 c.setdefault("viec", [])
@@ -1236,7 +1255,7 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
                 c["bo_sung"] = True
                 if c.get("anh"):
                     c["muc"], c["nhan"] = XANH, "Đạt (bổ sung theo thực tế)"
-                    c["nguyen_nhan"] = f"Cam thật tại tên miền này, file khảo sát chưa ghi — đã tự bổ sung vào hồ sơ điểm {p['stt']}"
+                    c["nguyen_nhan"] = f"Cam thật tại tên miền này, file khảo sát chưa ghi — đã tự bổ sung vào hồ sơ điểm {so_diem(p)}"
                     c["viec"] = []
             p["so"] = so_moi
             hong = [c for c in p["cam"] if c["muc"] != XANH]
@@ -1304,6 +1323,10 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
     if ds_la:
         log(f"⚠ CAM LẠ: theo file {tong_file} cam + {len(ds_la)} cam lạ scan thấy ở "
             + "; ".join(f"điểm {x['stt']} ({x['domain']}:{x['http']}{', MỚI' if x['moi'] else ''})" for x in ds_la))
+    so_cua = {str(p["stt"]): so_diem(p) for p in out["diem"]}
+    for x in list(out.get("hieu_chinh") or []) + list(out.get("cam_la") or []):      # mục nào hiện ra màn hình cũng mang số điểm theo LiteMark
+        if isinstance(x, dict) and "stt" in x:
+            x["so_hien"] = so_cua.get(str(x["stt"]), str(x["stt"]))
     _gan_doi_chieu(out, ma, out["diem"])
     for p in out["diem"]:      # chi tiết cuối cùng (sau đối chiếu chéo / tự sửa) đè lên bản gửi giữa chừng
         _gui_ct(log, p)
@@ -1334,9 +1357,9 @@ def xuat_excel(goc, ket_qua):
         from PIL import Image as PImg
     except Exception:
         XImg = None
-    for p in ket_qua["diem"]:
+    for p in xep_so(ket_qua["diem"]):
         for c in p["cam"]:
-            ws.append([p["stt"], p["ten"], p["domain"], c["so"], chu[c["muc"]], "" if c.get("anh") else "KHÔNG CÓ ẢNH",
+            ws.append([so_diem(p), p["ten"], p["domain"], c["so"], chu[c["muc"]], "" if c.get("anh") else "KHÔNG CÓ ẢNH",
                        "\n".join(c.get("bang_chung", [])), c.get("nguyen_nhan", ""),
                        "\n".join(f"{i + 1}) {v}" for i, v in enumerate(c.get("viec", []))), c["web"], c["live"],
                        c["user"], c["pass"], p.get("noip_user", ""), p.get("noip_pass", ""), p.get("web_modem", ""),
@@ -1374,9 +1397,9 @@ def xuat_excel(goc, ket_qua):
     for c in th[3]:
         c.font = Font(bold=True, color="FFFFFF")
         c.fill = PatternFill("solid", fgColor="0F5D8C")
-    for p in ket_qua["diem"]:
+    for p in xep_so(ket_qua["diem"]):
         q = p.get("quet") or {}
-        th.append([p["stt"], p["ten"], p["domain"], p.get("so_file", ""), q.get("so_quet", "—"),
+        th.append([so_diem(p), p["ten"], p["domain"], p.get("so_file", ""), q.get("so_quet", "—"),
                    ", ".join(map(str, q.get("cam_port", []))), sum(1 for c in p["cam"] if c["muc"] == XANH),
                    p["tong"], "\n".join(p.get("canh_bao", [])),
                    (f"{p['lat']:.6f}, {p['lng']:.6f}" if p.get("lat") else "chưa có"), p.get("map", ""), p.get("ip", ""),
@@ -1714,7 +1737,7 @@ def phieu_bao_mang(kq, p, ho_so=None):
     hs = ho_so or {}
     cam_hong = [c for c in p["cam"] if c["muc"] != XANH]
     dong = [f"PHIẾU BÁO SỰ CỐ ĐIỂM CAMERA — {kq['du_an']}",
-            f"Điểm {p['stt']}: {p['ten']}",
+            f"Điểm {so_diem(p)}: {p['ten']}",
             f"Vị trí (bấm để dẫn đường): {p.get('map') or p.get('map_goc') or 'chưa có toạ độ'}",
             (f"Toạ độ: {p['lat']:.6f}, {p['lng']:.6f}" if p.get("lat") else "Toạ độ: chưa có"),
             f"Tên miền: {p['domain']} → IP hiện tại: {p.get('ip') or 'không phân giải'}",
@@ -1743,7 +1766,7 @@ def ban_do_html(kq, goc):
         if not p.get("lat"):
             continue
         hong = [c for c in p["cam"] if c["muc"] != XANH]
-        nd = f"<b>Điểm {p['stt']}. {H.escape(p['ten'])}</b><br>{H.escape(p['tong'])}<br>{H.escape(p['domain'])}"
+        nd = f"<b>Điểm {so_diem(p)}. {H.escape(p['ten'])}</b><br>{H.escape(p['tong'])}<br>{H.escape(p['domain'])}"
         for c in hong[:3]:
             nd += f"<br>• Cam {c['so']}: {H.escape(c.get('nhan', ''))}"
         nd += f"<br><a href='{p['map']}'>Dẫn đường</a> · <a href='camlink://phieu/{p['stt']}'>Phiếu báo mạng</a>"
@@ -1779,13 +1802,13 @@ def xuat_khao_sat_hieu_chinh(goc, da, kq):
     for h in kq.get("hieu_chinh", []):
         hc.setdefault(h["stt"], []).append(h)
     theo = {p["stt"]: p for p in kq["diem"]}
-    for stt, d in da["diem"].items():
+    for stt, d in xep_so(da["diem"].items(), lambda x: so_diem(dict(x[1], stt=x[0]))):
         p = theo.get(stt, {})
         so_f, bs_f = int(d.get("so") or 0), int(d.get("bs") or 0)
         hs = hc.get(stt, [])
         so_t = hs[-1]["moi"] if hs else (p.get("quet") or {}).get("so_quet", so_f)
         bs_t = hs[-1]["bs_moi"] if hs else bs_f
-        ws.append([stt, d["ten"], d["domain"], so_f - bs_f, bs_f, so_f, so_t, bs_t, p.get("tong", ""),
+        ws.append([so_diem(dict(d, stt=stt)), d["ten"], d["domain"], so_f - bs_f, bs_f, so_f, so_t, bs_t, p.get("tong", ""),
                    "\n".join(h["ly_do"] for h in hs), (f"{p['lat']:.6f}, {p['lng']:.6f}" if p.get("lat") else "")])
         if hs:
             for cell in ws[ws.max_row]:
