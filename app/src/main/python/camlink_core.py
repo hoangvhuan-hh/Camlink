@@ -970,6 +970,8 @@ def so_cam_goi_y(ma, stt):
 
 def chay(ma, stt, may_ip, gw, log, nguon=""):
     """Cài một điểm. Đang có lượt cài khác → trả "BAN|<câu báo>" ngay, không đụng gì tới lượt đang chạy. Xong thì trả ""."""
+    if _sua_khung_dang(ma, stt):
+        return "BAN|Điểm này đang được sửa từ xa — chờ sửa xong rồi mới cài."
     if not _KHOA_CAI.acquire(blocking=False):
         try:
             ten = ten_diem(_DANG_CAI.get("ma"), _DANG_CAI.get("stt"))
@@ -1040,6 +1042,8 @@ def cai_tu_xa(ma, stt, host, log=print):
     """2.20.0 — cài phần CAM của điểm qua địa chỉ WAN (IP WAN / tên miền) khi modem đã mở cổng tới cam. Chung khoá một-lượt với cài tại chỗ.
     Trả JSON kết quả (dat, dung, cau, cam, nhat_ky) hoặc "BAN|<câu báo>" khi đang có lượt cài khác."""
     import camlink_caixa
+    if _sua_khung_dang(ma, stt):
+        return "BAN|Điểm này đang được sửa từ xa — chờ sửa xong rồi mới cài."
     if not _KHOA_CAI.acquire(blocking=False):
         try:
             ten = ten_diem(_DANG_CAI.get("ma"), _DANG_CAI.get("stt"))
@@ -2775,6 +2779,174 @@ def sua_so_cam(ma, stt, n):
     _ghi_du_an(ma, da)
     d = da["diem"][str(stt)]
     return f"Điểm {_so_hien(d, str(stt))}. {d.get('ten', '')}: đã ghi {n} cam thực tế"
+
+
+# ------------------------------------------------------------------ 2.36.0 (anh Huan chốt 20/12/2026 07:23): SỬA TỪ XA NGAY TRÊN KHUNG CAM RỚT
+# Bấm một lần: sửa nhanh → kiểm lại → chưa lên thì tự kiểm sâu + sửa tiếp. Trạng thái (bước, %, đếm ngược, câu hỏi, câu kết) nằm Ở ĐÂY chứ không
+# ở màn hình, nên thoát màn rồi quay lại vẫn thấy. Một điểm một lượt; không chạy chồng với lượt cài.
+_SUA_KHUNG, _SUA_KHOA = {}, threading.Lock()
+SUA_NANG = {"dat_port_rtsp": 1, "dat_port_http": 1, "khoi_phuc_mang": 2, "nhap_lai_ddns": 2, "tra_ten_mien": 2, "them_nat": 3, "khoi_dong_cam": 6, "khoi_dong_modem": 9}
+SUA_CHO = {"khoi_dong_cam": 180, "khoi_dong_modem": 240, "dat_port_rtsp": 60, "dat_port_http": 60, "them_nat": 60, "khoi_phuc_mang": 60, "nhap_lai_ddns": 90, "tra_ten_mien": 90}
+SUA_CHO_HOI = 180      # giây chờ người dùng trả lời câu "khởi động lại modem?"; quá thì coi như Không
+
+
+def _sua_khung_dang(ma, stt):
+    t = _SUA_KHUNG.get((str(ma), str(stt)))
+    return bool(t and t.get("chay"))
+
+
+def sua_khung_tt(ma, stt):
+    """Trạng thái lượt sửa của điểm cho màn hình: {chay, buoc, pt, han, hoi, kq, nhat_ky, http}. Chưa từng sửa → chay False, kq null."""
+    t = _SUA_KHUNG.get((str(ma), str(stt))) or {}
+    return json.dumps({"chay": bool(t.get("chay")), "buoc": t.get("buoc", ""), "pt": int(t.get("pt", 0)), "han": t.get("han", 0), "hoi": t.get("hoi", ""),
+                       "kq": t.get("kq"), "nhat_ky": list(t.get("nhat_ky", []))[-12:], "http": int(t.get("http", 0))}, ensure_ascii=False)
+
+
+def sua_khung_tra_loi(ma, stt, tra_loi):
+    t = _SUA_KHUNG.get((str(ma), str(stt)))
+    if t and t.get("hoi"):
+        t["tra_loi"] = str(tra_loi)
+        t["su_kien"].set()
+    return ""
+
+
+def sua_khung_xoa(ma, stt):
+    """Màn hình đã nhận kết quả → dọn. Lượt đang chạy thì không dọn."""
+    with _SUA_KHOA:
+        if not _sua_khung_dang(ma, stt):
+            _SUA_KHUNG.pop((str(ma), str(stt)), None)
+    return ""
+
+
+def _sua_khung_cho(ma, stt, giay):
+    t = _SUA_KHUNG.get((str(ma), str(stt)))
+    if t and t.get("luong"):
+        t["luong"].join(giay)
+        return not t["luong"].is_alive()
+    return True
+
+
+def sua_khung_luu_mk(ma, stt, loai, user, pw):
+    """Người dùng nhập lại tài khoản CAM / MODEM cho riêng điểm này ngay tại khung (chỉ đổi đúng cặp đó, phần riêng khác của điểm giữ nguyên)."""
+    if loai not in ("cam", "modem"):
+        return "Không rõ tài khoản của thiết bị nào."
+    da = _doc_du_an(ma)
+    r = da["diem"][str(stt)].setdefault("rieng", {})
+    if str(user or "").strip():
+        r[loai + "_user"] = str(user).strip()
+    r[loai + "_pw"] = str(pw or "")
+    _ghi_du_an(ma, da)
+    return ""
+
+
+def sua_khung_bat_dau(ma, stt, http=0):
+    """Bắt đầu sửa từ xa (http = port web của cam được bấm; 0 = cả điểm). Trả "" nếu đã chạy (ở luồng nền), hoặc "BẬN|<câu>"."""
+    ma, stt, http = str(ma), str(stt), int(http or 0)
+    with _SUA_KHOA:
+        if _sua_khung_dang(ma, stt):
+            return "BẬN|Điểm này đang được sửa từ xa — chờ lượt này xong."
+        if _DANG_CAI and str(_DANG_CAI.get("stt")) == stt and str(_DANG_CAI.get("ma")) == ma:
+            return "BẬN|Điểm này đang được cài — chờ cài xong rồi mới sửa từ xa."
+        t = {"chay": True, "buoc": "Bắt đầu…", "pt": 5, "han": 0, "hoi": "", "kq": None, "nhat_ky": [], "http": http, "su_kien": threading.Event(), "tra_loi": ""}
+        _SUA_KHUNG[(ma, stt)] = t
+        t["luong"] = threading.Thread(target=_sua_khung_chay, args=(ma, stt, http, t), daemon=True)
+        t["luong"].start()
+    return ""
+
+
+def _sua_khung_chay(ma, stt, http, t):
+    import camlink_tuxa as T
+    p = None
+    try:
+        da, cd = _doc_du_an(ma), C.doc_cai_dat()
+        d = da["diem"][stt]
+        ten = f"Điểm {_so_hien(d, stt)}. {d.get('ten', '')}".strip()
+        kq = T.doc_lich_su(GOC, ma) or {"luc": time.strftime("%d/%m/%Y %H:%M"), "du_an": da.get("ten", ""), "diem": []}
+        kq.setdefault("diem", [])
+
+        def log(s):
+            t["nhat_ky"] = (t["nhat_ky"] + [str(s)[:200]])[-30:]
+
+        def buoc(s, pt=None, han=0):
+            t["buoc"], t["han"] = s, (time.time() + han if han else 0)
+            t["pt"] = min(92, pt if pt is not None else t["pt"] + 12)
+            log("▶ " + s)
+
+        diem = lambda: next((x for x in kq["diem"] if str(x.get("stt")) == stt), None)
+        dich = lambda x: [c for c in (x or {}).get("cam", []) if not http or int(c.get("http") or 0) == http]
+        hong = lambda x: [c for c in dich(x) if c.get("muc") != T.XANH]
+        co_viec = lambda x: any(v in T.CHAY_DUOC or v in T.VIEC_MODEM for c in hong(x) for v in c.get("sua", []))
+
+        def kiem_sau():
+            buoc("Kiểm tra sâu điểm (hỏi từng cam và modem)…")
+            r = T.kiem_du_an(GOC, da, ma, cd, log, chi_diem=[stt], tu_sua=False)
+            moi = next((x for x in r.get("diem", []) if str(x.get("stt")) == stt), None)
+            if moi:
+                kq["diem"] = [x for x in kq["diem"] if str(x.get("stt")) != stt] + [moi]
+
+        p = diem()
+        if p is None or not dich(p) or not co_viec(p):      # lần quét cũ chưa có cách sửa (hoặc còn ghi cam "lên" mà cam vừa rớt) → kiểm sâu trước, không bắt người dùng bấm
+            kiem_sau()
+            p = diem()
+        da_lam, hoi_modem = {}, {"tu_choi": False, "da_chay": False}
+
+        def truoc(m, v):
+            if v == "khoi_dong_modem":
+                if hoi_modem["da_chay"]:
+                    return "đã khởi động lại modem một lần cho cả điểm"
+                con_len = [c for c in (diem() or {}).get("cam", []) if c.get("muc") == T.XANH]
+                if con_len:      # sẽ làm rớt cả cam đang lên vài phút → hỏi một câu ngay trên khung
+                    t["hoi"], t["tra_loi"], t["buoc"], t["han"] = "modem", "", "Chờ anh/chị trả lời: có khởi động lại modem không?", time.time() + SUA_CHO_HOI
+                    t["su_kien"].clear()
+                    t["su_kien"].wait(SUA_CHO_HOI)
+                    dong_y, t["hoi"] = t["tra_loi"] == "co", ""
+                    if not dong_y:
+                        hoi_modem["tu_choi"] = True
+                        return f"điểm còn {len(con_len)} cam đang lên, khởi động lại modem sẽ làm các cam đó rớt vài phút — chưa được đồng ý"
+                hoi_modem["da_chay"] = True
+            buoc(f"Cam {m['so']}: {T.TEN_SUA.get(v, v)}…", han=SUA_CHO.get(v, 60))
+            return ""
+
+        def luot(**k):
+            nonlocal kq
+            kq = T.sua_tat_ca(GOC, da, ma, kq, cd, log, chi_diem=[stt], chi_cam={http} if http else None, xep=SUA_NANG, tung_viec=True, truoc=truoc, **k)
+            for b in kq.get("bao_cao_sua", []):
+                da_lam.setdefault(b["cam"], [])
+                da_lam[b["cam"]] += [x for x in b.get("da_lam", []) if x not in da_lam[b["cam"]] and not x.startswith("App không có cách")]
+            return kq.get("bao_cao_sua", [])
+
+        bc = luot(bo_viec=("khoi_dong_modem",))      # lệnh nặng nhất để cuối cùng
+        p = diem()
+        if hong(p) and any("khoi_dong_modem" in c.get("sua", []) for c in hong(p)):
+            bc = luot(chi_viec=("khoi_dong_modem",))
+            p = diem()
+        con = hong(p)
+        tat_ca_lam = [x for v in da_lam.values() for x in v]
+        so_cam = ", ".join(str(c.get("so")) for c in dich(p)) if http else ""
+        if not con and dich(p):
+            cau = f"{ten}: " + (f"cam {so_cam} đã lên hình lại." if http else f"cả điểm đã lên hình lại ({len(dich(p))}/{len(dich(p))} cam).")
+            t["kq"] = {"len": True, "cau": cau, "nguyen_nhan": "", "viec": [], "ai": "", "can": "", "da_lam": tat_ca_lam, "p": p}
+        else:
+            b0 = next((b for b in bc if b.get("ket_qua") != "HOÀN THÀNH"), {})
+            c0 = con[0] if con else {}
+            nn = b0.get("nguyen_nhan") or c0.get("nguyen_nhan") or (p or {}).get("tong") or "chưa xác định được"
+            viec = [g for g in (b0.get("giai_phap") or c0.get("viec") or []) if not str(g).startswith("Ai xử lý")] or ["Ra điểm kiểm tra trực tiếp."]
+            ai = b0.get("ai") or T.ai_xu_ly(p, c0, tat_ca_lam)
+            can = "mk_modem" if any("Không vào được modem" in x for x in tat_ca_lam) else ("mk_cam" if any("Sai user/pass" in str(c.get("nhan", "")) for c in con) else "")
+            cau = f"{ten}: chưa sửa được từ xa " + (f"cam {', '.join(str(c.get('so')) for c in con)}" if con else "điểm này") + f" — {nn}."
+            if hoi_modem["tu_choi"]:
+                cau += " Còn một cách chưa làm: khởi động lại modem (các cam đang lên sẽ rớt vài phút) — bấm Sửa từ xa lại nếu đồng ý."
+            t["kq"] = {"len": False, "cau": cau, "nguyen_nhan": nn, "viec": viec[:3], "ai": ai, "can": can, "da_lam": tat_ca_lam, "p": p}
+        try:
+            _nho_cam_len(ma, [p])
+        except Exception:
+            pass
+    except BaseException as e:
+        t["kq"] = {"len": False, "cau": f"Lượt sửa từ xa dừng giữa chừng ({type(e).__name__}: {str(e)[:120]}). Bấm Sửa từ xa để thử lại.", "nguyen_nhan": str(e)[:160],
+                   "viec": ["Kiểm tra mạng của điện thoại rồi bấm Sửa từ xa lại."], "ai": "", "can": "", "da_lam": [], "p": p}
+    finally:
+        t["hoi"], t["han"], t["pt"], t["chay"] = "", 0, 100, False
+        t["buoc"] = "Xong" if (t.get("kq") or {}).get("len") else "Chưa sửa được"
 
 
 def tuxa_sua_tat_ca(ma, json_kq, log):

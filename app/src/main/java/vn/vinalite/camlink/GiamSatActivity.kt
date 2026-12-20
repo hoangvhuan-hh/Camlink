@@ -320,6 +320,19 @@ class GiamSatActivity : Activity() {
     private var tieuDe: TextView? = null
     @Volatile private var dangDo = false
     private var pMo: JSONObject? = null       // điểm đang mở, để vẽ lại khi quay về (vd sau khi bật/tắt cam AI)
+    // 2.36.0 (anh Huan chốt 20/12): sửa từ xa ngay trên khung cam rớt — vùng sửa của từng khung (port web → vùng), phiếu chẩn đoán của điểm đang mở
+    private val vungSua = HashMap<Int, LinearLayout>()
+    private var pdMo: JSONObject? = null
+    private var kySua = ""
+    private val nhipSua = object : Runnable {
+        override fun run() {
+            ui.removeCallbacks(this)
+            val p = pMo
+            if (p == null || dangMo == null || !dangMoMan) return
+            veSua(p)
+            ui.removeCallbacks(this); ui.postDelayed(this, 1000)
+        }
+    }
     private var daRoiMan = false
     /** Một cam đã bật AI ở điểm đang mở. */
     private class AiO(val stt: String, val so: Int, val khung: FrameLayout, val lop: LopVeAI, val nut: Button) {
@@ -541,7 +554,7 @@ class GiamSatActivity : Activity() {
             o.nhan.text = "C${o.c.optInt("so")}" + o.c.optString("ten_ghim").let { g -> if (g.isNotEmpty()) " · $g " else " " } + when (tt) {
                 "xanh" -> if (dangHinh) "🔴 trực tiếp" else "● ${tuoi}s"
                 "vang" -> "◐ ${t?.ly}"
-                "do" -> "✖ ${t?.ly} · từ ${java.text.SimpleDateFormat("HH:mm").format(java.util.Date(t!!.rotTu))}"
+                "do" -> "🔧 ✖ ${t?.ly} · từ ${java.text.SimpleDateFormat("HH:mm").format(java.util.Date(t!!.rotTu))}"
                 else -> "· đang đo…"
             }
             o.nhan.setBackgroundColor(Color.parseColor(when (tt) { "xanh" -> "#B01D7A46"; "vang" -> "#B0A86F00"; "do" -> "#C0B42318"; else -> "#80000000" }))
@@ -697,6 +710,8 @@ class GiamSatActivity : Activity() {
     private fun moDiem(p: JSONObject, phong: String? = null) {
         thoatFull(false); oMo.clear()
         pMo = p
+        vungSua.clear(); kySua = ""; ui.removeCallbacks(nhipSua)
+        pdMo = try { JSONObject(core().callAttr("chandoan_tinh", ma, bangChung(p).toString(), "dang_mat").toString()) } catch (_: Exception) { null }
         ui.removeCallbacks(aiTick); ui.removeCallbacks(aiNhanh); aiCam.clear(); aiTT.clear(); aiIdx = 0
         boPhat.dungHet(); dangMo = p.optString("stt"); dangPhatO.clear()
         goc.removeAllViews()
@@ -863,6 +878,8 @@ class GiamSatActivity : Activity() {
                     })
                 }
             }
+            val vs = LinearLayout(this); vs.orientation = LinearLayout.VERTICAL      // nút Sửa từ xa / thanh trạng thái / câu kết của CHÍNH khung này
+            oCam.addView(vs); vungSua[c.optInt("http")] = vs
             o.addView(oCam, GridLayout.LayoutParams(GridLayout.spec(GridLayout.UNDEFINED, 1f), GridLayout.spec(GridLayout.UNDEFINED, 1f)).apply { width = 0; setMargins(dp(3), dp(3), dp(3), dp(3)) })
         }
         goc.addView(o)
@@ -889,6 +906,7 @@ class GiamSatActivity : Activity() {
         ui.removeCallbacks(aiTick); ui.removeCallbacks(aiNhanh)
         oMo[phong]?.let { x -> phatO(x.khung, x.c, x.tt, x.cao); phongTo(x) }      // các cam còn lại phát khi thoát phóng to
         if (aiCam.isNotEmpty()) { xinQuyenThongBao(); ui.postDelayed(aiTick, 1000) }   // chạy AI cho cam đã bật ở điểm đang mở
+        veSua(p); ui.removeCallbacks(nhipSua); ui.postDelayed(nhipSua, 1000)      // khung rớt: nút sửa ngay trên khung; đang sửa dở (thoát ra quay lại) thì hiện tiếp thanh trạng thái
     }
 
     // ---------------- CHẨN ĐOÁN THEO % KHẢ NĂNG LỖI (không khẳng định) ----------------
@@ -969,12 +987,7 @@ class GiamSatActivity : Activity() {
         if (nut == "an") {
             the.addView(chu("⚠ ${pd.optString("loi_nut")}\nViệc cần làm: ${dau?.optString("viec")}\nAi xử lý: ${dau?.optString("ai")}", 12f, true, "#FF8A80").apply { setPadding(0, dp(6), 0, dp(4)) })
         } else {
-            the.addView(Button(this).apply {
-                text = if (nut == "sang") "🔧 Sửa từ xa (khả năng sửa được ${pd.optInt("p_tu_xa")}%)" else "Thử sửa từ xa (chỉ ${pd.optInt("p_tu_xa")}%)"
-                isAllCaps = false; textSize = 13f; setTextColor(Color.WHITE)
-                background = GradientDrawable().apply { setColor(Color.parseColor(if (nut == "sang") "#1D7A46" else "#4A5563")); cornerRadius = dp(8).toFloat() }
-                setOnClickListener { suaTuXa(p, pd) }
-            }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(6), 0, 0) })
+            the.addView(chu(if (nut == "sang") "✔ Khả năng sửa được từ xa ${pd.optInt("p_tu_xa")}% — bấm 🔧 Sửa từ xa ngay trên khung cam đang rớt." else "Khả năng sửa được từ xa chỉ ${pd.optInt("p_tu_xa")}% — vẫn thử được bằng nút trên khung cam.", 12f, true, if (nut == "sang") "#7ED6A0" else "#C6D0DA").apply { setPadding(0, dp(6), 0, 0) })
             if (nut != "sang") the.addView(chu(pd.optString("loi_nut"), 10f, false, "#9AA8B5"))
         }
         the.addView(Button(this).apply {
@@ -985,36 +998,129 @@ class GiamSatActivity : Activity() {
         goc.addView(the, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(3), dp(2), dp(3), dp(6)) })
     }
 
-    /** Chỉ chạy đúng thao tác sửa từ xa của các nguyên nhân có khả năng (không "cái gì cũng fix"). */
-    private fun suaTuXa(p: JSONObject, pd: JSONObject) {
+    // ---------------- 2.36.0: SỬA TỪ XA NGAY TRÊN KHUNG CAM RỚT (một chạm, có thanh trạng thái, không im lặng) ----------------
+    private fun nutSuaKhung(t: String, mau: String, bam: () -> Unit) = Button(this).apply {
+        text = t; isAllCaps = false; textSize = 12f; setTextColor(Color.WHITE)
+        background = GradientDrawable().apply { setColor(Color.parseColor(mau)); cornerRadius = dp(8).toFloat() }
+        setOnClickListener { bam() }
+    }
+
+    /** Bấm là chạy: lõi tự sửa nhanh → kiểm lại → kiểm sâu → sửa tiếp (bài thử thu_sua_khung); màn hình chỉ hỏi trạng thái mỗi giây. */
+    private fun batDauSua(p: JSONObject, http: Int) {
+        val r = try { core().callAttr("sua_khung_bat_dau", ma, p.optString("stt"), http).toString() } catch (e: Exception) { "BẬN|" + (e.message ?: "lỗi").take(120) }
+        if (r.isNotEmpty()) Toast.makeText(this, r.substringAfter("|"), Toast.LENGTH_LONG).show()
+        kySua = ""; veSua(p)
+    }
+
+    private fun traLoiSua(stt: String, tl: String) {
+        try { core().callAttr("sua_khung_tra_loi", ma, stt, tl) } catch (_: Exception) {}
+        kySua = ""
+    }
+
+    /** Điểm vừa kiểm / sửa do lõi trả về thiếu vài thứ màn này tự gắn (số điểm LiteMark, bản đồ, tên ghim của cam) → lấy lại từ bản đang hiện. */
+    private fun boSung(moi: JSONObject, cu: JSONObject): JSONObject {
+        for (k in cu.keys()) if (!moi.has(k)) moi.put(k, cu.get(k))
+        val a = moi.optJSONArray("cam") ?: return moi
+        val b = cu.optJSONArray("cam") ?: return moi
+        for (i in 0 until a.length()) {
+            val c = a.getJSONObject(i)
+            val cc = (0 until b.length()).map { b.getJSONObject(it) }.firstOrNull { it.optInt("http") == c.optInt("http") } ?: continue
+            for (k in listOf("ten_ghim", "live_phu")) if (!c.has(k) && cc.has(k)) c.put(k, cc.get(k))
+        }
+        return moi
+    }
+
+    private fun ghiDiemMoi(moi: JSONObject) {
+        val stt = moi.optString("stt")
+        val ds = kq.optJSONArray("diem") ?: return
+        for (i in 0 until ds.length()) if (ds.getJSONObject(i).optString("stt") == stt) ds.put(i, moi)
+        try { File(intent.getStringExtra("file")!!).writeText(kq.toString()) } catch (_: Exception) {}
+    }
+
+    private fun hoiMatKhau(p: JSONObject, http: Int, can: String) {
+        val loai = if (can == "mk_cam") "cam" else "modem"
+        val u = android.widget.EditText(this).apply { hint = "Tên đăng nhập $loai (để trống = giữ như cũ)"; setSingleLine() }
+        val m = android.widget.EditText(this).apply { hint = "Mật khẩu $loai"; setSingleLine(); inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD }
+        val hop = LinearLayout(this); hop.orientation = LinearLayout.VERTICAL; hop.setPadding(dp(16), dp(8), dp(16), 0)
+        hop.addView(u); hop.addView(m)
+        AlertDialog.Builder(this).setTitle("Điểm ${soHien(p)}. ${p.optString("ten")} — tài khoản $loai").setView(hop)
+            .setPositiveButton("Lưu và sửa tiếp") { _, _ ->
+                val r = try { core().callAttr("sua_khung_luu_mk", ma, p.optString("stt"), loai, u.text.toString(), m.text.toString()).toString() } catch (e: Exception) { e.message ?: "lỗi" }
+                if (r.isNotEmpty()) Toast.makeText(this, r, Toast.LENGTH_LONG).show() else batDauSua(p, http)
+            }.setNegativeButton("Đóng", null).show()
+    }
+
+    /** Vẽ vùng sửa trên từng khung của điểm đang mở theo trạng thái lõi đang giữ. Gọi mỗi giây; chỉ vẽ lại khi có gì đổi. */
+    private fun veSua(p: JSONObject) {
+        val stt = p.optString("stt")
+        val t = try { JSONObject(core().callAttr("sua_khung_tt", ma, stt).toString()) } catch (_: Exception) { JSONObject() }
         val cs = p.optJSONArray("cam") ?: JSONArray()
-        val viec = ArrayList<Triple<Int, String, String>>()        // (số cam, mã việc, tên việc)
+        val now = System.currentTimeMillis()
+        val rot = java.util.TreeSet<Int>()      // khung đang rớt: theo lần quét, hoặc đang xem mà rớt quá 20 giây
         for (i in 0 until cs.length()) {
             val c = cs.getJSONObject(i)
-            val t = ttCam[khoa(p, c)]
-            val loi = if (t != null && t.tt.isNotEmpty()) t.tt != "xanh" else c.optString("muc") != "xanh"
-            if (!loi) continue
-            val coSan = c.optJSONArray("sua") ?: JSONArray()
-            val ds = try { JSONArray(core().callAttr("chandoan_viec_sua", pd.toString(), coSan.toString()).toString()) } catch (_: Exception) { JSONArray() }
-            for (j in 0 until ds.length()) viec.add(Triple(c.optInt("so"), ds.getString(j), try { core().callAttr("ten_sua", ds.getString(j)).toString() } catch (_: Exception) { ds.getString(j) }))
+            val live = c.optString("live")
+            val rl = if (live.isEmpty()) 0L else boPhat.rotLuc(live)
+            if (c.optString("muc") != "xanh" || live.isEmpty() || (rl > 0L && now - rl >= 20_000)) rot.add(c.optInt("http"))
         }
-        if (viec.isEmpty()) {
-            AlertDialog.Builder(this).setTitle("Chưa có thao tác từ xa phù hợp")
-                .setMessage("Nguyên nhân có khả năng sửa từ xa nhưng app chưa có thao tác tự động cho cam này (hoặc chưa vào được web modem). Bấm \"Kiểm tra sâu\" để app quét lại và đề xuất thao tác.")
-                .setPositiveButton("Kiểm tra sâu") { _, _ -> xacMinhDiem(p, true) }.setNegativeButton("Đóng", null).show(); return
+        val chay = t.optBoolean("chay")
+        val kqS = t.optJSONObject("kq")
+        val hoi = t.optString("hoi")
+        val con = if (t.optDouble("han", 0.0) > 0.0) (t.optDouble("han") - now / 1000.0).toInt().coerceAtLeast(0) else -1
+        val ky = "$stt|$rot|$chay|${t.optString("buoc")}|${t.optInt("pt")}|$hoi|${if (hoi.isEmpty()) con else -2}|${kqS?.optString("cau") ?: ""}"
+        if (ky == kySua) return
+        kySua = ky
+        if (!chay && kqS != null) {
+            val moi = kqS.optJSONObject("p")?.let { boSung(it, p) }
+            if (kqS.optBoolean("len")) {      // lên rồi: dọn trạng thái, vẽ lại điểm → khung tự phát hình
+                try { core().callAttr("sua_khung_xoa", ma, stt) } catch (_: Exception) {}
+                Toast.makeText(this, "✔ " + kqS.optString("cau"), Toast.LENGTH_LONG).show()
+                val m2 = moi ?: p
+                ghiDiemMoi(m2); moDiem(m2)
+                return
+            }
+            if (moi != null) ghiDiemMoi(moi)
         }
-        AlertDialog.Builder(this).setTitle("Sửa từ xa — điểm ${soHien(p)}")
-            .setMessage("App sẽ làm:\n" + viec.joinToString("\n") { "• Cam ${it.first}: ${it.third}" } + "\n\nXong tự kiểm tra lại điểm.")
-            .setPositiveButton("Sửa") { _, _ ->
-                Toast.makeText(this, "Đang sửa từ xa…", Toast.LENGTH_SHORT).show()
-                Thread {
-                    val kqs = viec.map { v -> try { val r = core().callAttr("tuxa_sua", ma, p.optString("stt"), v.first, v.second, null).asList(); "Cam ${v.first} · ${v.third}: ${if (r[0].toString() == "OK") "✓" else "✖"} ${r[1]}" } catch (e: Exception) { "Cam ${v.first} · ${v.third}: lỗi ${e.message?.take(60)}" } }
-                    runOnUiThread {
-                        AlertDialog.Builder(this).setTitle("Kết quả sửa từ xa").setMessage(kqs.joinToString("\n")).setPositiveButton("OK", null).show()
-                        xacMinhDiem(p, true)
-                    }
-                }.start()
-            }.setNegativeButton("Huỷ", null).show()
+        val pd = pdMo
+        val nutSua = pd?.optString("nut_sua") ?: ""
+        val ptx = pd?.optInt("p_tu_xa") ?: 0
+        val caDiem = cs.length() > 1 && rot.size == cs.length()
+        val httpChay = t.optInt("http")
+        for ((http, vs) in vungSua) {
+            vs.removeAllViews()
+            val cuaToi = httpChay == 0 || httpChay == http
+            if (chay && cuaToi && (http in rot || httpChay == http)) {
+                vs.addView(android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100; progress = t.optInt("pt") },
+                    LinearLayout.LayoutParams(-1, dp(10)).apply { setMargins(0, dp(6), 0, dp(2)) })
+                vs.addView(chu("🔧 ${t.optInt("pt")}% · ${t.optString("buoc")}" + (if (con >= 0 && hoi.isEmpty()) " · còn tối đa ${con}s" else ""), 12f, true, "#FFD27A"))
+                if (hoi == "modem") {
+                    vs.addView(chu("Các cách nhẹ đã thử chưa được. Còn một cách: khởi động lại modem — các cam đang lên của điểm sẽ rớt vài phút. Không trả lời trong 3 phút thì app bỏ qua cách này.", 12f, false, "#E7EDF2"))
+                    val h = LinearLayout(this); h.orientation = LinearLayout.HORIZONTAL
+                    h.addView(nutSuaKhung("Khởi động lại modem", "#B45309") { traLoiSua(stt, "co") }, LinearLayout.LayoutParams(0, -2, 1f))
+                    h.addView(nutSuaKhung("Không", "#4A5563") { traLoiSua(stt, "khong") }, LinearLayout.LayoutParams(0, -2, 1f))
+                    vs.addView(h)
+                }
+                continue
+            }
+            if (http !in rot) continue
+            if (kqS != null && cuaToi) {      // sửa xong mà chưa lên: MỘT câu rõ + việc cần làm + ai xử lý
+                vs.addView(chu("✖ " + kqS.optString("cau"), 12f, true, "#FF8A80").apply { setPadding(0, dp(6), 0, 0) })
+                val vj = kqS.optJSONArray("viec") ?: JSONArray()
+                if (vj.length() > 0) vs.addView(chu("Việc cần làm: " + (0 until vj.length()).joinToString(" · ") { vj.getString(it) }, 11f, false, "#E7EDF2"))
+                if (kqS.optString("ai").isNotEmpty()) vs.addView(chu("Ai xử lý: " + kqS.optString("ai"), 11f, false, "#C6D0DA"))
+                val can = kqS.optString("can")
+                if (can == "mk_cam" || can == "mk_modem")
+                    vs.addView(nutSuaKhung(if (can == "mk_cam") "Nhập tài khoản cam rồi sửa tiếp" else "Nhập tài khoản modem rồi sửa tiếp", "#1D7A46") { hoiMatKhau(p, if (caDiem) 0 else http, can) })
+                vs.addView(nutSuaKhung("↻ Thử sửa lại", "#4A5563") { batDauSua(p, if (caDiem) 0 else http) })
+                continue
+            }
+            if (nutSua == "an") {      // app tính là không sửa từ xa được (mất điện, đứt đường truyền): nói việc cần làm, không bày nút
+                val dau = pd?.optJSONArray("kha_nang")?.optJSONObject(0)
+                vs.addView(chu("⚠ Không sửa từ xa được: ${pd?.optString("loi_nut")}\nViệc cần làm: ${dau?.optString("viec")}\nAi xử lý: ${dau?.optString("ai")}", 11f, true, "#FF8A80").apply { setPadding(0, dp(6), 0, 0) })
+                continue
+            }
+            vs.addView(nutSuaKhung((if (caDiem) "🔧 Sửa từ xa cả điểm" else "🔧 Sửa từ xa") + (if (pd != null) " · khả năng $ptx%" else ""), if (nutSua == "sang" || pd == null) "#1D7A46" else "#4A5563") { batDauSua(p, if (caDiem) 0 else http) })
+        }
     }
 
     private fun xacNhanNguyenNhan(stt: String) {
@@ -1116,7 +1222,7 @@ class GiamSatActivity : Activity() {
     }
 
     override fun onBackPressed() { if (full != null) thoatFull() else if (dangMo != null) veLuoi() else super.onBackPressed() }
-    override fun onPause() { dangMoMan = false; daRoiMan = true; ui.removeCallbacks(nhipDo); ui.removeCallbacks(dongHo); ui.removeCallbacks(aiTick); ui.removeCallbacks(aiNhanh); boPhat.tamDung(); super.onPause() }
+    override fun onPause() { dangMoMan = false; daRoiMan = true; ui.removeCallbacks(nhipDo); ui.removeCallbacks(dongHo); ui.removeCallbacks(aiTick); ui.removeCallbacks(aiNhanh); ui.removeCallbacks(nhipSua); boPhat.tamDung(); super.onPause() }
     override fun onResume() {
         TheoDoi.damBaoChay(this)
         super.onResume(); dangMoMan = true; boPhat.tiepTuc()

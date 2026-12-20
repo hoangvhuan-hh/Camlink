@@ -213,6 +213,8 @@ class BoPhat(private val act: Activity) {
 
     fun dungHet() { dungHan = true; canh.values.forEach { ui.removeCallbacks(it) }; canh.clear(); ArrayList(dang.keys).forEach { dung(it) } }
     /** Cam này vừa có hình trong 90 giây qua (hoặc đang phát)? */
+    /** Giờ luồng này bắt đầu rớt (ms), 0 = đang không rớt — màn Giám sát dùng để hiện nút Sửa từ xa khi rớt đủ lâu. */
+    fun rotLuc(url: String): Long = ngatLuc[url] ?: 0L
     fun vuaCoHinh(url: String) = System.currentTimeMillis() - (coHinhLuc[url] ?: 0L) < 90_000
     @Volatile private var tiepLuc = 0L
     // ---- 2.29.0 — hình cho cam AI lấy THẲNG từ video đang phát, không mở thêm kết nối tới cam ----

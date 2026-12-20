@@ -66,6 +66,7 @@
 #   62 Báo cáo ghi số điểm nội bộ, app ghi số ghim LiteMark → tra "điểm 3" ra hai điểm; báo giành khi hai IP khác nhau ... thu_so_diem.py (D1–D11)
 #   63 Hồ sơ PDF tự đếm tổng cam theo luật riêng (96, gồm điểm không còn trên LiteMark); hộp sửa số cam không nút nào gọi ........ thu_tong_hoso.py (H1–H18)
 #   64 Đường cập nhật nhẹ hỏng: công cụ gói 12 tệp, app nhận 6, lõi 23 tệp → nạp lệch; gói hỏng không có đường lui ................ thu_goi_loi.py (G1–G25)
+#   65 Giám sát: cam rớt phải tìm nút sửa ở thẻ dưới, qua hộp xác nhận, chạy im lặng, phải tự bấm Kiểm tra sâu; hai đường sửa khác nhau ..... thu_sua_khung.py (S1–S13)
 import os, sys, json, shutil, tempfile, time, socket
 os.environ["CAMLINK_THU_NOI_BO"] = "1"
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/python"))

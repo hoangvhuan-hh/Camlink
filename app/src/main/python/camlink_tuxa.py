@@ -1634,44 +1634,55 @@ def _tinh_lai(kq, diem):
     return kq
 
 
-def sua_tat_ca(goc, da, ma, kq, cd, log=print, chi_diem=None):
+def sua_tat_ca(goc, da, ma, kq, cd, log=print, chi_diem=None, chi_cam=None, bo_viec=(), chi_viec=None, xep=None, tung_viec=False, truoc=None):
     """Gom MỌI vấn đề trong kết quả kiểm tra → chạy hết các cách sửa app làm được → kiểm tra lại →
-    báo cáo từng vấn đề: HOÀN THÀNH, hoặc CHƯA kèm nguyên nhân + giải pháp."""
+    báo cáo từng vấn đề: HOÀN THÀNH, hoặc CHƯA kèm nguyên nhân + giải pháp.
+    20/12 (sửa ngay trên khung cam rớt, anh Huan chốt) — các tham số thêm, mặc định = cách chạy cũ:
+    chi_cam = chỉ các cam có port web này · bo_viec / chi_viec = bỏ / chỉ chạy các lệnh này · xep = {lệnh: độ nặng} chạy nhẹ trước ·
+    tung_viec = mỗi cam một lệnh rồi kiểm lại (lệnh nhẹ đã ăn thì thôi lệnh nặng) · truoc(m, v) → câu lý do nếu KHÔNG được chạy lệnh v."""
     diem = da["diem"]
     hs_all = dict(da.get("ho_so") or {})
     for p in kq["diem"]:      # cửa modem thợ thêm tay, app thấy lúc kiểm tra
         if p.get("cua_modem") and not co_cua(hs_all.get(p["stt"])):
             hs_all[p["stt"]] = dict(hs_all.get(p["stt"]) or {}, web_modem=p["cua_modem"])
-    duoc = lambda stt, v: v in CHAY_DUOC or v in VIEC_MODEM      # việc trên modem: điểm chưa có cửa thì sua() tự nói rõ, không đăng nhập mò
+    duoc = lambda stt, v: (v in CHAY_DUOC or v in VIEC_MODEM) and v not in bo_viec and (chi_viec is None or v in chi_viec)      # việc trên modem: điểm chưa có cửa thì sua() tự nói rõ, không đăng nhập mò
+    thu_tu = lambda ds: sorted(ds, key=lambda v: xep.get(v, 5)) if xep else ds
     muc_sua, dong_diem = [], set()
     for p in kq["diem"]:
         if chi_diem and p["stt"] not in chi_diem:      # sửa đúng (các) điểm được chỉ định; điểm khác không đụng tới
             continue
         ca_diem = p["muc"] == DO and p["tong"].isupper() and not any(c["muc"] == XANH for c in p["cam"])
-        cams = [c for c in p["cam"] if c["muc"] != XANH]
+        cams = [c for c in p["cam"] if c["muc"] != XANH and (not chi_cam or c["http"] in chi_cam)]
         if ca_diem and cams and not any("them_nat" in c.get("sua", []) for c in cams):      # soát modem thì phải làm cho TỪNG cam
             cams = cams[:1]
         for c in cams:
-            chay = [v for v in c.get("sua", []) if duoc(p["stt"], v)]
+            chay = thu_tu([v for v in c.get("sua", []) if duoc(p["stt"], v)])
             muc_sua.append({"stt": p["stt"], "ten": p["ten"], "domain": p["domain"], "so": c["so"], "http": c["http"],
                             "ca_diem": ca_diem, "van_de": p["tong"] if ca_diem else c.get("nhan", ""),
                             "nguyen_nhan_truoc": c.get("nguyen_nhan", ""), "chay": chay, "da_lam": [],
                             "gw_dung": c.get("gw_dung", ""),
                             "trung": any("Cùng một cam" in x for x in c.get("canh_bao", []))})
     log((f"SỬA ĐIỂM {', '.join(chi_diem)}" if chi_diem else "SỬA TẤT CẢ") + f": {len(muc_sua)} vấn đề")
-    for vong in range(3):   # sửa → kiểm lại → còn việc sửa được (vd mất cấu hình sau khởi động) thì làm tiếp
+    for vong in range(8 if tung_viec else 3):   # sửa → kiểm lại → còn việc sửa được (vd mất cấu hình sau khởi động) thì làm tiếp
         dong_diem = set()
         for m in muc_sua:
             for v in m["chay"]:
                 if v in m.setdefault("da_chay", []):
                     continue
+                if tung_viec and m.get("vua_chay") == vong:
+                    break      # mỗi cam một lệnh mỗi vòng: kiểm lại xong mới quyết có cần lệnh nặng hơn không
                 m["da_chay"].append(v)
+                ly_do = truoc(m, v) if truoc else ""
+                if ly_do:
+                    m["da_lam"].append(f"{TEN_SUA[v]}: chưa làm — {ly_do}")
+                    continue
                 if v == "nhap_lai_ddns" and m.get("trung"):
                     m["da_lam"].append("Không nhập lại DDNS: cam này đang xuất hiện ở nhiều tên miền, phải xác định cam thuộc điểm nào trước (tránh ghi đè DDNS của điểm khác).")
                     continue
                 if v in VIEC_MODEM and not co_cua(hs_all.get(m["stt"])):      # điểm chưa có cửa modem: nói thật, không đăng nhập mò, không quét lại vô ích
                     m["da_lam"].append(f"{TEN_SUA[v]}: chưa được — {CHUA_CO_CUA}")
                     continue
+                m["vua_chay"] = vong
                 log(f"🔧 Điểm {m['stt']} cam {m['so']}: {TEN_SUA[v]} …")
                 if v == "tra_ten_mien":
                     ok, tb = tra_ten_mien(da, next(x for x in kq["diem"] if x["stt"] == m["stt"]), cd, log)
@@ -1693,8 +1704,10 @@ def sua_tat_ca(goc, da, ma, kq, cd, log=print, chi_diem=None):
         for m in muc_sua:   # việc sửa mới lộ ra sau vòng trước
             c = next((x for x in theo[m["stt"]]["cam"] if x["http"] == m["http"]), None)
             if c and c["muc"] != XANH:
-                m["chay"] = [v for v in c.get("sua", []) if duoc(m["stt"], v)]
+                m["chay"] = thu_tu([v for v in c.get("sua", []) if duoc(m["stt"], v)])
                 m["gw_dung"] = c.get("gw_dung", "")
+            elif tung_viec:
+                m["chay"] = []      # cam đã lên: không chạy nốt lệnh nặng còn lại
     theo = {p["stt"]: p for p in kq["diem"]}
     bao_cao = []
     for m in muc_sua:
