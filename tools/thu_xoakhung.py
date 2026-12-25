@@ -106,3 +106,24 @@ moi = json.loads(K.tuxa_hanh_dong(ma3, stt3, 2, 8081, "xoa_khung", json.dumps(r,
 kt("Z2: xóa khung cam 2 → còn đúng 1 khung (8080)", [c["http"] for c in moi["cam"]] == [8080])
 kt("Z3: quét lại vẫn 1 khung (sổ cấp IP không kéo số lên lại)", len(kiem3()["diem"][0]["cam"]) == 1)
 kt("Z4: lõi có nói ra từng bước cho màn hình hiện (ghi hồ sơ → đang kiểm lại → kết quả)", len(nk) >= 3 and any("kiểm lại" in s for s in nk))
+
+# ---- 25/12 19:58 (anh Huan: "điểm 42 xóa thì không mất khung thừa, lại mất view điểm 43 kế đó")
+# Màn hình mở lại (lưới Giám sát) đọc từ LỊCH SỬ: xóa khung xong lịch sử phải mang kết quả mới của điểm đó, và KHÔNG đụng điểm bên cạnh.
+da3 = K._doc_du_an(ma3)
+da3["diem"]["9"] = {"ten": "TT13", "domain": "", "so": 2, "bs": 0, "u": "", "p": "", "so_lm": "43"}      # điểm kế bên, hồ sơ không có tên miền (như file 17:49)
+da3["diem"]["8"].pop("hieu_chinh", None); da3["diem"]["8"].pop("da_xoa_port", None); da3["diem"]["8"]["so"] = 1; da3["diem"]["8"].pop("so_thuc", None)
+K._ghi_du_an(ma3, da3)
+r = kiem3()
+p43 = {"stt": "9", "ten": "TT13", "domain": "pl8.ddns.net", "muc": "xanh", "tong": "ĐẠT",
+       "cam": [{"so": 1, "http": 8080, "rtsp": 554, "muc": "xanh", "live": "rtsp://gia/1"}, {"so": 2, "http": 8081, "rtsp": 5541, "muc": "xanh", "live": "rtsp://gia/2"}]}
+def trong_ls(k):
+    ls = T.doc_lich_su(G, ma3)
+    return next((p for p in ls.get("diem", []) if str(p["stt"]) == k), None) or (ls.get("ngoai_luot") or {}).get(k)
+for cho in ("diem", "ngoai_luot"):
+    T.ghi_lich_su(G, ma3, {"du_an": "PL8", "luc": "25/12/2026 17:49", "diem": [r["diem"][0]] + ([p43] if cho == "diem" else []), "ngoai_luot": {} if cho == "diem" else {"9": p43}})
+    d = K._doc_du_an(ma3); d["diem"]["8"].pop("hieu_chinh", None); d["diem"]["8"].pop("da_xoa_port", None); d["diem"]["8"]["so"] = 1; d["diem"]["8"].pop("so_thuc", None); K._ghi_du_an(ma3, d)
+    kt(f"Z5[{cho}]: trước khi xóa lịch sử ghi điểm 42 có 2 khung", len(trong_ls("8")["cam"]) == 2)
+    K.tuxa_hanh_dong(ma3, stt3, 2, 8081, "xoa_khung", json.dumps(r, ensure_ascii=False), None)
+    kt(f"Z5[{cho}]: xóa xong, LỊCH SỬ (thứ lưới Giám sát đọc khi mở lại) ghi điểm 42 còn 1 khung", len((trong_ls("8") or {}).get("cam") or []) == 1)
+    kt(f"Z6[{cho}]: điểm 43 kế bên còn nguyên trong lịch sử, đủ 2 cam, link xem không đổi", [c["live"] for c in (trong_ls("9") or {}).get("cam") or []] == ["rtsp://gia/1", "rtsp://gia/2"])
+kt("Z6: hồ sơ điểm 43 trong file dự án không bị đụng", K._doc_du_an(ma3)["diem"]["9"] == da3["diem"]["9"])

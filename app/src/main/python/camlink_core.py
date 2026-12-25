@@ -3261,8 +3261,21 @@ def tuxa_hanh_dong(ma, stt, so, http, id_hd, json_kq, log):
     log(f"✔ Đã ghi hồ sơ điểm {sh}")
     log(f"⏳ Đang kiểm lại điểm {sh} qua mạng (cam không trả lời thì phải chờ hết giờ)…")
     kq = T.kiem_du_an(GOC, _doc_du_an(ma), ma, C.doc_cai_dat(), log, chi_diem=[stt], tu_sua=False)
-    log(f"✔ Kiểm lại xong điểm {sh}: nay {len(kq['diem'][0].get('cam') or [])} cam")
-    return json.dumps(kq["diem"][0], ensure_ascii=False)
+    p = kq["diem"][0]
+    # 25/12 19:58 (anh Huan: xóa ở điểm 42 mà khung thừa không mất): kết quả kiểm lại chỉ trả cho màn đang mở, KHÔNG ghi vào lịch sử →
+    # thoát ra mở lại Giám sát là đọc bản cũ 2 khung. Ghi đúng MỘT điểm này vào lịch sử; điểm khác không đụng.
+    def _thay(ls):
+        if any(str(x.get("stt")) == str(p["stt"]) for x in ls.get("diem", [])):
+            ls["diem"] = [p if str(x.get("stt")) == str(p["stt"]) else x for x in ls["diem"]]
+        else:
+            ls.setdefault("diem", []).append(p)
+            (ls.get("ngoai_luot") or {}).pop(str(p["stt"]), None)
+    try:
+        T.sua_lich_su(GOC, ma, _thay)
+    except (OSError, ValueError, KeyError):
+        log(f"⚠ Chưa ghi được kết quả mới của điểm {sh} vào lịch sử — bấm Kiểm lại điểm này")
+    log(f"✔ Kiểm lại xong điểm {sh}: nay {len(p.get('cam') or [])} cam")
+    return json.dumps(p, ensure_ascii=False)
 
 
 # ---------------- THEO DÕI ỔN ĐỊNH MỘT CAM ----------------
