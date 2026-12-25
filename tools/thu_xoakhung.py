@@ -1,0 +1,69 @@
+# Luồng Xóa khung an toàn (anh Huan 25/12): xóa cam "file ghi dư" → MẤT khung đó + khóa số;
+# nếu XÓA NHẦM (cam thực ra trả lời) → app phát hiện + cho THÊM LẠI, không mất luôn.
+import os, sys, json, shutil, time
+os.environ["CAMLINK_THU_NOI_BO"] = "1"
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../app/src/main/python'))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gialap_onvif as S, camlink_tuxa as T, camlink_core as K
+
+G = os.path.join(__import__("tempfile").gettempdir(), "camlink_thu", "xoakhung"); shutil.rmtree(G, True); os.makedirs(G + "/ketqua")
+K.khoi_tao(G)
+cd = {"cam_user": "admin", "cam_pw": "Abc@12345"}
+dat = 0
+def kt(ten, dk):
+    global dat
+    assert dk, "HỎNG: " + ten
+    dat += 1; print("✓", ten)
+
+def cam(ip, h, r):
+    c = S.Cam(ip, isapi=False, stt=1); c.http, c.rtsp = h, r; c.gw, c.dns = "192.168.1.1", "8.8.8.8"
+    c.model = "OR-IPC-B4"; c.mac = "78:CE:A5:%02X:%02X:%02X" % (int(ip.split(".")[3]), h // 256, h % 256); S.bat(c); return c
+
+# Điểm hiển thị "12" (so_lm), khóa nội bộ stt="4". File ghi 2 cam; cam 1 (8080) LÊN, cam 2 (8081) KHÔNG phục vụ → không trả lời.
+ma = "pl"; stt = "4"
+cam("127.0.4.4", 8080, 554)
+diem = {"4": {"ten": "Ngã ba", "domain": "pl4.ddns.net", "so": 2, "bs": 0, "u": "", "p": "", "so_lm": "12"}}
+da = {"ten": "PL", "diem": diem}
+K._ghi_du_an(ma, da)
+
+def kiem():
+    return T.kiem_du_an(G, K._doc_du_an(ma), ma, cd, log=lambda s: None, chi_diem=[stt], tu_sua=False)
+
+r = kiem(); p = r["diem"][0]
+c8081 = next((c for c in p["cam"] if c["http"] == 8081), None)
+kt("X1: trước khi xóa — điểm có 2 khung cam (cam 2 port 8081 'không trả lời')", len(p["cam"]) == 2 and c8081 is not None)
+kt("X1: cam 2 chưa từng thấy → có nút 'Thực tế KHÔNG có cam này (file ghi dư)'",
+   any(h.get("id") == "khong_co_cam" for h in (c8081.get("hanh_dong") or [])))
+
+# ---- XÓA: xác nhận không có cam 2 (file ghi dư)
+moi = json.loads(K.tuxa_hanh_dong(ma, stt, 2, 8081, "khong_co_cam", json.dumps(r, ensure_ascii=False), None))
+d_sau = K._doc_du_an(ma)["diem"][stt]
+kt("X2 (mất khung): sau khi xóa, điểm chỉ còn 1 khung cam — khung cam 2 BIẾN MẤT khỏi dữ liệu màn hình",
+   len(moi["cam"]) == 1 and all(c["http"] != 8081 for c in moi["cam"]))
+kt("X2 (khóa số): số cam người dùng chốt = 1 (không tự nâng lại)", T.so_chot(d_sau) == 1 and T.nguoi_chot_so(d_sau))
+kt("X2 (nhớ đã xóa port nào): để còn phát hiện xóa nhầm về sau", 8081 in [int(x) for x in (d_sau.get("da_xoa_port") or [])])
+
+# ---- KHÓA GIỮ QUA SCAN: cam 2 vẫn im → quét lại vẫn 1 khung, tổng không nhảy
+r2 = kiem(); p2 = r2["diem"][0]
+kt("X3 (khóa giữ qua scan): quét lại vẫn 1 khung, tổng đứng yên", len(p2["cam"]) == 1 and p2["tong"] in ("ĐẠT", "1/1 cam đạt"))
+
+# ---- XÓA NHẦM: thực ra cam 2 CÓ, giờ nó trả lời (bật cam ở 8081)
+cam("127.0.4.4", 8081, 5541)
+time.sleep(0.3)
+r3 = kiem(); p3 = r3["diem"][0]
+c_phat = next((c for c in p3["cam"] if c["http"] == 8081), None)
+kt("X4 (phát hiện xóa nhầm): cam port đã-xóa nay TRẢ LỜI → app nêu rõ 'có thể xóa nhầm', không gom thành 'cam lạ' chung",
+   c_phat is not None and "xóa nhầm" in (c_phat.get("nguyen_nhan", "") + str(c_phat.get("viec", ""))).lower())
+kt("X4 (cho thêm lại): cam đó có nút '✚ Thêm lại cam này' để khôi phục",
+   any(h.get("id") == "them_lai_cam" for h in (c_phat.get("hanh_dong") or [])))
+
+# ---- THÊM LẠI: khôi phục cam đã xóa nhầm
+moi2 = json.loads(K.tuxa_hanh_dong(ma, stt, 2, 8081, "them_lai_cam", json.dumps(r3, ensure_ascii=False), None))
+d2 = K._doc_du_an(ma)["diem"][stt]
+kt("X5 (khôi phục): thêm lại xong số chốt = 2, port 8081 không còn trong danh sách đã-xóa",
+   T.so_chot(d2) == 2 and 8081 not in [int(x) for x in (d2.get("da_xoa_port") or [])])
+kt("X5 (cam về đủ): điểm nay 2 khung, cam 8081 được tính là cam của điểm",
+   len(moi2["cam"]) == 2 and any(c["http"] == 8081 for c in moi2["cam"]))
+
+S.tat_het()
+print(f"KẾT QUẢ: {dat} mục đạt — thu_xoakhung")

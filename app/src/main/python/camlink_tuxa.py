@@ -484,6 +484,12 @@ def _kiem_diem_goc(stt, d, cd, anh_dir, ma, ho_so=None):
                      [f"Bấm Sửa từ xa để thêm luật NAT {c['rtsp']} (cần vào được web modem)."], ["them_nat"], "Thiếu NAT RTSP")
             return
         if c.get("them"):
+            if int(c["http"]) in [int(x) for x in (d.get("da_xoa_port") or [])]:      # 25/12 (anh Huan): cam ở port TỪNG bị xóa nay trả lời → xóa nhầm, cho thêm lại, không mất luôn
+                _ket(c, VANG, f"Cam ở port {c['http']} ĐANG TRẢ LỜI nhưng trước đó đã đánh dấu 'không có cam này' — có thể XÓA NHẦM.",
+                     ["Nếu đúng là cam của điểm này: bấm '✚ Thêm lại cam này' để khôi phục số cam.",
+                      "Nếu không phải cam của điểm: để nguyên, cam này không tính vào điểm."], [], "Có thể xóa nhầm — thêm lại được")
+                c["hanh_dong"] = [{"id": "them_lai_cam", "ten": "✚ Thêm lại cam này (khôi phục)"}]
+                return
             mac_hs = {x.get("mac", "").upper() for x in (ho_so or {}).get("cam", []) if x.get("mac")}
             cua_minh = bool(c.get("mac")) and c["mac"].upper() in mac_hs
             _ket(c, VANG, f"CAM LẠ: đang dùng tên miền {dom} ở port {c['http']} nhưng KHÔNG có trong hồ sơ điểm này"
@@ -1244,7 +1250,9 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
     hieu_chinh = []
     for p in kqs:
         q = p.get("quet") or {}
-        la_o_day = [c for c in p["cam"] if c.get("them")]
+        # 25/12 (anh Huan): cam ở port người dùng ĐÃ XÓA thì KHÔNG tự bổ sung lại — giữ cờ "có thể xóa nhầm" để người dùng tự bấm Thêm lại.
+        da_xoa = [int(x) for x in (diem[p["stt"]].get("da_xoa_port") or [])]
+        la_o_day = [c for c in p["cam"] if c.get("them") and int(c["http"]) not in da_xoa]
         if la_o_day and q.get("so_quet", 0) > int(diem[p["stt"]].get("so") or 0):
             so_moi = q["so_quet"]
             bs_them = sum(1 for c in la_o_day if re.search(r"ITS|ANPR|LPR", (c.get("model") or ""), re.I))

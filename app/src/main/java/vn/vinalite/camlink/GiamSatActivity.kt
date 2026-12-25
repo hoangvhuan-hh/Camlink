@@ -1123,10 +1123,14 @@ class GiamSatActivity : Activity() {
         }
     }
 
+    /** stt là KHÓA nội bộ; mọi chữ hiện cho người dùng phải là số ghim (so_hien) — bài học 2.17.8/2.35.1, lỗi 25/12 hộp xác nhận in "Điểm 51" thay vì "Điểm 12". */
+    private fun soH(stt: String): String =
+        kq.optJSONArray("diem")?.let { ds -> (0 until ds.length()).map { ds.getJSONObject(it) }.firstOrNull { it.optString("stt") == stt } }?.let { soHien(it) } ?: stt
+
     private fun xacNhanNguyenNhan(stt: String) {
         val ds = try { JSONArray(core().callAttr("chandoan_ds_nguyen_nhan").toString()) } catch (_: Exception) { return }
         val ten = (0 until ds.length()).map { ds.getJSONArray(it).getString(1) }.toTypedArray()
-        AlertDialog.Builder(this).setTitle("Điểm $stt — nguyên nhân thật là?").setItems(ten) { _, i ->
+        AlertDialog.Builder(this).setTitle("Điểm ${soH(stt)} — nguyên nhân thật là?").setItems(ten) { _, i ->
             val maSuCo = "$stt:" + java.text.SimpleDateFormat("yyyyMMddHH").format(java.util.Date())
             Thread {
                 val n = try { core().callAttr("chandoan_xac_nhan", ma, maSuCo, ds.getJSONArray(i).getString(0), "").toInt() } catch (_: Exception) { 0 }
@@ -1182,7 +1186,7 @@ class GiamSatActivity : Activity() {
     private fun xacMinhDiem(p: JSONObject, chuDong: Boolean = false) {
         val stt = p.optString("stt")
         if (!daXacMinh.add(stt) && !chuDong) return
-        Toast.makeText(this, "Điểm $stt: đang kiểm tra sâu (ONVIF, cấu hình)…", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Điểm ${soH(stt)}: đang kiểm tra sâu (ONVIF, cấu hình)…", Toast.LENGTH_SHORT).show()
         Thread {
             try {
                 val core = com.chaquo.python.Python.getInstance().getModule("camlink_core")
@@ -1200,14 +1204,14 @@ class GiamSatActivity : Activity() {
                 for (i in 0 until ds.length()) if (ds.getJSONObject(i).optString("stt") == stt) ds.put(i, moi)
                 File(intent.getStringExtra("file")!!).writeText(kq.toString())
                 runOnUiThread { if (dangMo == stt) moDiem(moi) }
-            } catch (e: Exception) { runOnUiThread { Toast.makeText(this, "Kiểm lại điểm $stt lỗi: ${e.message?.take(80)}", Toast.LENGTH_LONG).show() } }
+            } catch (e: Exception) { runOnUiThread { Toast.makeText(this, "Kiểm lại điểm ${soH(stt)} lỗi: ${e.message?.take(80)}", Toast.LENGTH_LONG).show() } }
         }.start()
     }
 
     private fun hanhDong(p: JSONObject, c: JSONObject, id: String) {
         val core = com.chaquo.python.Python.getInstance().getModule("camlink_core")
         val stt = p.optString("stt")
-        AlertDialog.Builder(this).setTitle("Xác nhận").setMessage("Điểm $stt, cam ${c.optInt("so")} (port ${c.optInt("http")}): ${(c.optJSONArray("hanh_dong")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optString("id") == id }?.optString("ten") }) ?: id}?\nApp sẽ ghi vào hồ sơ và kiểm lại điểm này.")
+        AlertDialog.Builder(this).setTitle("Xác nhận").setMessage("Điểm ${soHien(p)}, cam ${c.optInt("so")} (port ${c.optInt("http")}): ${(c.optJSONArray("hanh_dong")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optString("id") == id }?.optString("ten") }) ?: id}?\nApp sẽ ghi vào hồ sơ và kiểm lại điểm này.")
             .setPositiveButton("Đúng") { _, _ ->
                 Thread {
                     try {
@@ -1215,7 +1219,12 @@ class GiamSatActivity : Activity() {
                         val ds = kq.optJSONArray("diem")!!
                         for (i in 0 until ds.length()) if (ds.getJSONObject(i).optString("stt") == stt) ds.put(i, moi)
                         File(intent.getStringExtra("file")!!).writeText(kq.toString())
-                        runOnUiThread { moDiem(moi) }
+                        // 25/12 (anh Huan): xóa xong phải báo đã cập nhật + đã kiểm lại; lõi đã kiểm lại điểm (kiem_du_an chi_diem) nên số cam ở đây là số mới.
+                        val soCam = moi.optJSONArray("cam")?.length() ?: 0
+                        runOnUiThread {
+                            moDiem(moi)
+                            Toast.makeText(this, "✔ Đã cập nhật · đã kiểm lại điểm ${soHien(moi)} — nay $soCam cam · ${moi.optString("tong")}", Toast.LENGTH_LONG).show()
+                        }
                     } catch (e: Exception) { runOnUiThread { AlertDialog.Builder(this).setMessage("Lỗi: ${e.message}").setPositiveButton("Đóng", null).show() } }
                 }.start()
             }.setNegativeButton("Huỷ", null).show()

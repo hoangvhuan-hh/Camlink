@@ -343,6 +343,14 @@ for _t in ("GiamSatActivity", "XemLiveActivity"):
     _k = _re2.search(r'<activity android:name="\.' + _t + r'".*?>', _mf, _re2.S).group(0)
     kt(f"N33h: xoay màn không dựng lại {_t} (dựng lại là mất video đang xem)", all(x in _k for x in ("orientation", "screenSize", "smallestScreenSize", "screenLayout")))
 
+# N35 (25/12, anh Huan — lỗi hộp xác nhận in "Điểm 51" thay số ghim "Điểm 12"): Giám sát KHÔNG được in số nội bộ $stt ra màn cho người dùng
+kt("N35 (số nội bộ không lọt ra màn Giám sát): dùng soHien/soH, không in 'Điểm $stt' trong hộp/Toast → tránh tưởng thao tác nhầm điểm",
+   "Điểm $stt" not in _gs and "điểm $stt" not in _gs and "fun soH(" in _gs)
+# N36 (25/12, anh Huan — luồng Xóa khung an toàn): xóa xong báo đã cập nhật + kiểm lại; xóa nhầm cho thêm lại
+kt("N36a: xóa khung xong hiện Toast xác nhận 'Đã cập nhật · đã kiểm lại' kèm số cam mới", "✔ Đã cập nhật · đã kiểm lại điểm" in _gs)
+_core_py = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/python/camlink_core.py"), encoding="utf-8").read()
+kt("N36b: có hành động khôi phục them_lai_cam (thêm lại cam khi xóa nhầm) trong lõi", '"them_lai_cam"' in _core_py and "khôi phục sau khi xóa nhầm" in _core_py)
+
 # N34 (18/12, anh Huan): cài THỦ CÔNG thì hỏi số cam của điểm rồi mới chạy; cài TỰ ĐỘNG không hỏi (app tự quét đếm)
 _m34 = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/java/vn/vinalite/camlink/MainActivity.kt"), encoding="utf-8").read()
 _hoi = _m34[_m34.find("private fun hoiSoCam("):][:1600] if "private fun hoiSoCam(" in _m34 else ""
