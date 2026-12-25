@@ -267,6 +267,7 @@ def du_lieu(goc, ma):
                 f = f if f and os.path.exists(f) else ""
                 out[_so(c.get("so"))] = {"so": _so(c.get("so")), "http": c.get("http"), "rtsp": c.get("rtsp"), "dat": dat_,
                                          "ly_do": "" if dat_ else (c.get("nguyen_nhan") or c.get("nhan") or p.get("tong") or "chưa xem được"),
+                                         "canh_bao": c.get("ghi_canh_bao") or "",      # 25/12: cam có hình = ĐẠT nhưng ghi cảnh báo "DDNS có thể chưa đúng điểm"
                                          "anh": f, "gio": (_gio_tep(f) if f else "") or str(kq.get("luc", "")),
                                          "_tk": (c.get("user") or "", c.get("pass") or ""), "_anh_url": c.get("anh_url") or ""}
         else:
@@ -472,6 +473,8 @@ def ve_pdf(m, duong, rong_anh=RONG_ANH):
                              + (f'   ·   chụp {_xml(c["gio"])}' if c["dat"] and c["gio"] else ""), st(9))]
             if not c["dat"] and c["ly_do"]:
                 chu.append(P(c["ly_do"], 8, mau=DO))
+            if c["dat"] and c.get("canh_bao"):      # 25/12: cam vẫn ĐẠT (có hình) nhưng DDNS có thể chưa đúng điểm — báo để người đọc không hoang mang
+                chu.append(P(_xml(c["canh_bao"]), 8, mau=colors.HexColor("#B54708")))
             chu.append(P("   ·   ".join(x for x in (f"Port web {c['http']}" if c["http"] else "", f"Port video {c['rtsp']}" if c["rtsp"] else "", f"Trang cam: {c['link']}" if c.get("link") else "") if x), 8, mau=MO))
             if c.get("qr"):
                 chu += [P("Quét mã: xem ảnh cam chụp ngay lúc quét" if c.get("qr_anh") else "Quét mã: mở trang cam, tự nhập tài khoản", 8.5, dam, colors.HexColor("#1F2933"))]

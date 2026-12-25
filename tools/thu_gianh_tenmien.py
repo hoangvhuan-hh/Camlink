@@ -106,4 +106,16 @@ kt("G7: MAC thuộc một điểm KHÁC thật sự và hai tên miền đang v�
 p7 = thu7({"lm_stt": "9", "so_lm": "9", "domain": "tt-khac.ddns.net"}, ip3="14.0.0.77")
 kt("G8 (19/12, TT25 / TT43 thật): điểm kia ở IP khác → MAC nằm nhầm hồ sơ, không phải giành: giữ ĐẠT, giữ hình", "gianh" not in p7 and all(c["anh"] for c in p7["cam"]))
 
+# G9 (25/12, anh Huan chốt + hồ sơ Tân Triều 2 TT43/TT14): CAM CÓ HÌNH = ĐẠT dù DDNS nào. MAC lệch hồ sơ mà KHÔNG chứng minh được điểm khác
+#      thì chỉ là CẢNH BÁO "DDNS có thể chưa đúng điểm", KHÔNG hạ xuống CHƯA ĐẠT (trước đây hạ màu vàng → hồ sơ đếm chưa đạt).
+dung(nham=False)
+CAM[(IPA, 8081)]["mac"] = "ZZ:00:00:00:00:99"   # cam điểm 42 CÓ HÌNH nhưng MAC không nằm trong hồ sơ, không trùng điểm nào, IP riêng
+da = du_an(); r = kiem(da); d = {p["stt"]: p for p in r["diem"]}
+a = d["42"]
+print("   G9 điểm 42:", a["tong"], "·", a["cam"][1].get("nguyen_nhan", "")[:120], "· canh_bao:", a["cam"][1].get("canh_bao"))
+kt("G9: cam có hình + MAC lệch (không giành) → điểm VẪN ĐẠT, cam giữ xanh + giữ hình",
+   a["tong"] == "ĐẠT" and all(c["muc"] == "xanh" and c["anh"] for c in a["cam"]), a["tong"])
+kt("G9: vẫn CÓ cảnh báo để người đọc biết DDNS có thể chưa đúng điểm",
+   any(c.get("canh_bao") for c in a["cam"]) and "chưa" in json.dumps(a["cam"][1], ensure_ascii=False).lower(), a["cam"][1].get("canh_bao"))
+
 print(f"KẾT QUẢ: {dat[0]} mục đạt — thu_gianh_tenmien")

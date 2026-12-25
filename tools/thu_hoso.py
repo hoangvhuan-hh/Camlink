@@ -160,4 +160,15 @@ kt("H7b: dồn lại nhưng KHÔNG thiếu: đủ 100 ảnh cam, đủ link ch�
 vp = src_hs.split("def ve_pdf")[1]
 kt("H7c: mỗi cam vẫn in đủ: kết quả, giờ chụp / lý do, port web, port video, QR, tài khoản, link trang cam",
    all(x in vp for x in ('c["gio"]', 'c["ly_do"]', 'c["http"]', 'c["rtsp"]', 'c["qr"]', "User:", "Mật khẩu:", "Trang cam:", "ĐẠT")))
+# ---- Hcb (25/12, anh Huan): cam CÓ HÌNH = ĐẠT dù DDNS nào; lệch đối chiếu chỉ là cảnh báo hiện trong hồ sơ, không hạ CHƯA ĐẠT
+cb_ds = [{"stt": "1", "ten": "Cột 1", "domain": "pl1.ddns.net", "muc": "xanh", "tong": "ĐẠT",
+          "cam": [dict(cam(pl, "1", 1), ghi_canh_bao="⚠ DDNS này có thể chưa trỏ đúng điểm (cam vẫn xem được) — nên kiểm/cập nhật lại tên miền."),
+                  cam(pl, "1", 2)]}]
+with open(T._f_lich_su(G, pl), "w", encoding="utf-8") as fh:
+    json.dump({"luc": "09:00:00 25/12/2026", "diem": cb_ds}, fh, ensure_ascii=False)
+mcb = H.du_lieu(G, pl); d1 = next(d for d in mcb["diem"] if d["stt"] == "1")
+kt("Hcb: cam có hình + có cảnh báo DDNS vẫn tính ĐẠT (không rơi vào chưa đạt)", d1["cam"][0]["dat"] is True)
+kt("Hcb: cảnh báo DDNS được mang vào hồ sơ để người đọc thấy", "chưa trỏ đúng điểm" in (d1["cam"][0].get("canh_bao") or ""))
+kt("Hcb: cam bình thường không có cảnh báo", not d1["cam"][1].get("canh_bao"))
+
 print(f"\n✓ 2.12.20 hồ sơ hệ thống camera: {dat}/{dat} đạt")

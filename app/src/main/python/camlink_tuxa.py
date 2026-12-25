@@ -1165,9 +1165,11 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
                 c["canh_bao"] = cb
                 c.setdefault("viec", [])
                 c["viec"] = cb + c["viec"]
+                # 25/12 (anh Huan): CAM CÓ HÌNH LÊN = ĐẠT dù DDNS nào. Lệch đối chiếu (MAC / khác lần kiểm) chỉ là CẢNH BÁO
+                # "DDNS này có thể chưa đúng điểm" để người đọc hình dung thực tế, KHÔNG hạ xuống CHƯA ĐẠT.
+                # (Giành tên miền chứng minh được đã xử lý trước, điểm gianh bị bỏ qua ở đầu vòng — không rơi vào đây.)
                 if c["muc"] == XANH:
-                    c["muc"], c["nhan"] = VANG, "Tên miền trỏ nhầm / đổi điểm"
-                    c["nguyen_nhan"] = "Cam xem được nhưng không khớp đối chiếu: " + cb[0]
+                    c["ghi_canh_bao"] = "⚠ DDNS này có thể chưa trỏ đúng điểm (cam vẫn xem được) — nên kiểm/cập nhật lại tên miền."
         hong = [c for c in p["cam"] if c["muc"] != XANH]
         if p["cam"] and not (p["muc"] == DO and p["tong"].isupper()):
             p["muc"] = DO if any(c["muc"] == DO for c in p["cam"]) else (VANG if hong else XANH)
