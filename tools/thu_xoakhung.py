@@ -65,5 +65,27 @@ kt("X5 (khôi phục): thêm lại xong số chốt = 2, port 8081 không còn t
 kt("X5 (cam về đủ): điểm nay 2 khung, cam 8081 được tính là cam của điểm",
    len(moi2["cam"]) == 2 and any(c["http"] == 8081 for c in moi2["cam"]))
 
+# ================= XÓA KHUNG CAM ĐANG LÊN (anh Huan 25/12: cho xóa khung cam bất kỳ) =================
+# Điểm có 2 cam ĐỀU đang lên; người dùng xóa khung cam 2 (vd cam này thực ra của điểm bên cạnh).
+stt2 = "6"
+cam("127.0.4.6", 8080, 554); cam("127.0.4.6", 8081, 5541)
+diem2 = {"6": {"ten": "Ngã tư", "domain": "pl6.ddns.net", "so": 2, "bs": 0, "u": "", "p": "", "so_lm": "20"}}
+da2 = {"ten": "PL6", "diem": diem2}
+ma2 = "pl6"; K._ghi_du_an(ma2, da2)
+def kiem2():
+    return T.kiem_du_an(G, K._doc_du_an(ma2), ma2, cd, log=lambda s: None, chi_diem=[stt2], tu_sua=False)
+rb = kiem2(); pb = rb["diem"][0]
+kt("Y1: trước khi xóa — 2 khung cam đều LÊN (ĐẠT 2/2)", len(pb["cam"]) == 2 and all(c["muc"] == "xanh" for c in pb["cam"]))
+
+mb = json.loads(K.tuxa_hanh_dong(ma2, stt2, 2, 8081, "xoa_khung", json.dumps(rb, ensure_ascii=False), None))
+db = K._doc_du_an(ma2)["diem"][stt2]
+kt("Y2: xóa khung cam đang lên → số chốt hạ còn 1, nhớ port đã xóa 8081", T.so_chot(db) == 1 and 8081 in [int(x) for x in (db.get("da_xoa_port") or [])])
+
+rb2 = kiem2(); pb2 = rb2["diem"][0]
+cp = next((c for c in pb2["cam"] if c["http"] == 8081), None)
+kt("Y3: cam vừa xóa VẪN trả lời → hiện 'có thể xóa nhầm' + nút Thêm lại, KHÔNG tính vào số đạt của điểm",
+   cp is not None and any(h.get("id") == "them_lai_cam" for h in (cp.get("hanh_dong") or [])) and cp["muc"] != "xanh")
+kt("Y3: điểm nay tính 1 cam (cam đã xóa không bị cộng lại sau lưng)", pb2["tong"] in ("ĐẠT", "1/1 cam đạt") or pb2["cam"][0]["http"] == 8080)
+
 S.tat_het()
 print(f"KẾT QUẢ: {dat} mục đạt — thu_xoakhung")

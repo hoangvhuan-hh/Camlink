@@ -880,6 +880,11 @@ class GiamSatActivity : Activity() {
             }
             val vs = LinearLayout(this); vs.orientation = LinearLayout.VERTICAL      // nút Sửa từ xa / thanh trạng thái / câu kết của CHÍNH khung này
             oCam.addView(vs); vungSua[c.optInt("http")] = vs
+            // 25/12 (anh Huan): cho xóa khung cam BẤT KỲ (kể cả cam đang lên — vd cam điểm bên cạnh nhảy vào). Xóa nhầm thì cam còn trả lời sẽ hiện nút Thêm lại.
+            oCam.addView(chu("🗑 Xóa khung cam này", 12f, false, "#9AA8B5").apply {
+                setPadding(dp(4), dp(6), dp(4), dp(6))
+                setOnClickListener { hanhDong(p, c, "xoa_khung") }
+            })
             o.addView(oCam, GridLayout.LayoutParams(GridLayout.spec(GridLayout.UNDEFINED, 1f), GridLayout.spec(GridLayout.UNDEFINED, 1f)).apply { width = 0; setMargins(dp(3), dp(3), dp(3), dp(3)) })
         }
         goc.addView(o)
@@ -1211,7 +1216,9 @@ class GiamSatActivity : Activity() {
     private fun hanhDong(p: JSONObject, c: JSONObject, id: String) {
         val core = com.chaquo.python.Python.getInstance().getModule("camlink_core")
         val stt = p.optString("stt")
-        AlertDialog.Builder(this).setTitle("Xác nhận").setMessage("Điểm ${soHien(p)}, cam ${c.optInt("so")} (port ${c.optInt("http")}): ${(c.optJSONArray("hanh_dong")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optString("id") == id }?.optString("ten") }) ?: id}?\nApp sẽ ghi vào hồ sơ và kiểm lại điểm này.")
+        val tenHd = (c.optJSONArray("hanh_dong")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optString("id") == id }?.optString("ten") })
+            ?: when (id) { "xoa_khung" -> "Xóa khung cam này (hạ số cam của điểm)"; "them_lai_cam" -> "Thêm lại cam này (khôi phục)"; "khong_co_cam" -> "Thực tế KHÔNG có cam này"; else -> id }
+        AlertDialog.Builder(this).setTitle("Xác nhận").setMessage("Điểm ${soHien(p)}, cam ${c.optInt("so")} (port ${c.optInt("http")}): $tenHd?\nApp sẽ ghi vào hồ sơ và kiểm lại điểm này.")
             .setPositiveButton("Đúng") { _, _ ->
                 Thread {
                     try {
