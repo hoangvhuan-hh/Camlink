@@ -26,11 +26,13 @@ class BoPhat(private val act: Activity) {
     private val lib: LibVLC by lazy {
         LibVLC(act, arrayListOf("--rtsp-tcp", "--network-caching=600", "--no-drop-late-frames", "--no-skip-frames", "--no-audio"))
     }
-    private val dang = HashMap<String, MediaPlayer>()
+    // 25/12 (anh Huan — điểm 42/43: hình cam 42 nhảy sang khung 43 khi hai khung chung URL): player + watchdog khoá theo KHUNG,
+    // không theo URL — hai khung cùng một URL vẫn có player riêng, khung này không cướp luồng của khung kia.
+    private val dang = HashMap<FrameLayout, MediaPlayer>()
     val coHinhLuc = HashMap<String, Long>()              // url → lần cuối thấy hình (video là sự thật)
     private val ngatLuc = HashMap<String, Long>()
     private val baoXemLuc = HashMap<String, Long>()        // url → lúc luồng bắt đầu rớt (giữ tới khi có hình lại)
-    private val canh = HashMap<String, Runnable>()       // url → vòng gõ cửa / canh hình đứng
+    private val canh = HashMap<FrameLayout, Runnable>()  // khung → vòng gõ cửa / canh hình đứng
     private val oKhung = HashMap<FrameLayout, String>()
     private val ghiChuUrl = HashMap<String, String>()  // khung đang gắn url nào (đổi luồng phụ ↔ HD thì huỷ vòng của url cũ)
     @Volatile private var dungHan = false
@@ -46,12 +48,11 @@ class BoPhat(private val act: Activity) {
         if (tuGoCua) khongGoCua.remove(url) else khongGoCua.add(url)
         if (khiLoi != null) khiLoiUrl[url] = khiLoi else khiLoiUrl.remove(url)
         dungHan = false
-        oKhung[khung]?.let { cu -> if (cu != url) { canh.remove(cu)?.let { ui.removeCallbacks(it) }; dung(cu) } }
         oKhung[khung] = url
         if (ghiChu.isNotEmpty()) ghiChuUrl[url] = ghiChu
         val ghiChu = ghiChuUrl[url] ?: ""
-        canh.remove(url)?.let { ui.removeCallbacks(it) }
-        dung(url)
+        canh.remove(khung)?.let { ui.removeCallbacks(it) }   // dừng player + watchdog CỦA KHUNG NÀY (không đụng khung khác dù chung URL)
+        dungKhung(khung)
         khung.removeAllViews()
         if (url.isEmpty()) { trangThai.text = "Không có luồng video"; return }
         val layout = VLCVideoLayout(act)
@@ -87,27 +88,27 @@ class BoPhat(private val act: Activity) {
                     khung.setBackgroundColor(Color.TRANSPARENT)
                     if (nl != null) ghiLoi(url, nl, System.currentTimeMillis())
                     canhHinhDung(khung, url, trangThai, chieuCao, mp, khiLoi)
-                    ui.postDelayed({ if (dang[url] === mp) doCoHinh(khung) }, 500)
+                    ui.postDelayed({ if (dang[khung] === mp) doCoHinh(khung) }, 500)
                 }
                 MediaPlayer.Event.EncounteredError -> ui.post { loi(khung, url, trangThai, "libVLC báo lỗi luồng (sau ${(System.currentTimeMillis() - t0) / 1000}s)", chieuCao); khiLoi?.invoke() }
                 MediaPlayer.Event.EndReached -> ui.post { loi(khung, url, trangThai, "Luồng kết thúc sớm — cam ngắt kết nối", chieuCao); khiLoi?.invoke() }
             }
         }
         ui.postDelayed({
-            if (dang[url] === mp && !mp.isPlaying && mp.vlcVout?.areViewsAttached() == true && trangThai.text.startsWith("⏳")) {
+            if (dang[khung] === mp && !mp.isPlaying && mp.vlcVout?.areViewsAttached() == true && trangThai.text.startsWith("⏳")) {
                 loi(khung, url, trangThai, "Không nhận được hình sau 20 giây", chieuCao); khiLoi?.invoke()
             }
         }, 20000)
         mp.play()
-        dang[url] = mp
+        dang[khung] = mp
     }
 
     /** Đang có hình mà khung hình đứng im > 15 s (cam ngắt luồng nhưng không báo lỗi) → coi là rớt, đúng như mắt thấy. */
     private fun canhHinhDung(khung: FrameLayout, url: String, trangThai: TextView, chieuCao: Int, mp: MediaPlayer, khiLoi: (() -> Unit)?) {
-        canh.remove(url)?.let { ui.removeCallbacks(it) }
+        canh.remove(khung)?.let { ui.removeCallbacks(it) }
         var tCu = -1L; var hinhCu = -1; var dungTu = System.currentTimeMillis()
         val r = object : Runnable { override fun run() {
-            if (dungHan || dang[url] !== mp || !khung.isAttachedToWindow) return
+            if (dungHan || dang[khung] !== mp || !khung.isAttachedToWindow) return
             val t = try { mp.time } catch (_: Exception) { -1L }
             // Số khung hình ĐÃ CHIẾU: có cam phát bình thường mà mp.time đứng ở 0 → chỉ tin mp.time là báo rớt giả ở giây 15 (2.29.1)
             val hinh = try { mp.media?.let { m -> try { m.stats?.displayedPictures ?: -1 } finally { m.release() } } ?: -1 } catch (_: Throwable) { -1 }
@@ -120,15 +121,15 @@ class BoPhat(private val act: Activity) {
             else if (now - dungTu > 15000) { loi(khung, url, trangThai, "Hình đứng im — cam ngắt luồng video", chieuCao); khiLoi?.invoke(); return }
             ui.postDelayed(this, 5000)
         } }
-        canh[url] = r
+        canh[khung] = r
         ui.postDelayed(r, 5000)
     }
 
     /** Rớt → báo GIỜ RỚT, rồi gõ cửa cam 10 giây/lần (1 kết nối TCP, không kéo video). Cam trả lời là tự phát lại — không cần bấm. */
     private fun loi(khung: FrameLayout, url: String, trangThai: TextView, ly: String, chieuCao: Int = 200) {
         android.util.Log.i("CamAI", "ROT $ly")
-        dung(url)
-        if (url in khongGoCua) { canh.remove(url)?.let { ui.removeCallbacks(it) }; khung.removeAllViews(); trangThai.text = ly; return }
+        dungKhung(khung)
+        if (url in khongGoCua) { canh.remove(khung)?.let { ui.removeCallbacks(it) }; khung.removeAllViews(); trangThai.text = ly; return }
         khung.removeAllViews()
         val dau = ngatLuc[url] == null
         if (dau) { ngatLuc[url] = System.currentTimeMillis(); ghiLoi(url, ngatLuc[url]!!, 0L) }
@@ -162,7 +163,7 @@ class BoPhat(private val act: Activity) {
                     }
                 } catch (_: Exception) { false }
                 ui.post {
-                    if (dungHan || !khung.isAttachedToWindow || canh[url] !== this) return@post
+                    if (dungHan || !khung.isAttachedToWindow || canh[khung] !== this) return@post
                     if (mo) { trangThai.text = "⏳ Cam đã trả lời (rớt từ $luc) — đang lấy hình…"; phat(khung, url, trangThai, chieuCao) }
                     else {
                         trangThai.text = "✖ Cam rớt lúc $luc — vẫn chưa lên (đã kiểm $lan lần, lần cuối ${gio.format(java.util.Date())})\n$ly"
@@ -171,7 +172,7 @@ class BoPhat(private val act: Activity) {
                 }
             }.start()
         } }
-        canh[url] = r
+        canh[khung] = r
         ui.postDelayed(r, 10000)
     }
 
@@ -196,22 +197,23 @@ class BoPhat(private val act: Activity) {
         }.start()
     }
 
-    fun dung(url: String) {
-        dang.remove(url)?.let { try { it.stop(); it.detachViews(); it.release() } catch (_: Exception) {} }
+    /** Dừng player của RIÊNG khung này (không đụng khung khác dù chung URL). */
+    fun dungKhung(khung: FrameLayout) {
+        dang.remove(khung)?.let { try { it.stop(); it.detachViews(); it.release() } catch (_: Exception) {} }
     }
 
     /** Tắt hẳn khung này (ô cuộn khuất màn hình): dừng phát + huỷ vòng gõ cửa. */
     fun tat(khung: FrameLayout) {
-        val u = oKhung.remove(khung) ?: return
-        canh.remove(u)?.let { ui.removeCallbacks(it) }
-        dung(u)
+        oKhung.remove(khung) ?: return
+        canh.remove(khung)?.let { ui.removeCallbacks(it) }
+        dungKhung(khung)
         khung.removeAllViews()
     }
 
     /** Có đang phát (có hình) ở khung này không. */
-    fun dangPhat(khung: FrameLayout) = oKhung[khung]?.let { dang.containsKey(it) && vuaCoHinh(it) } ?: false
+    fun dangPhat(khung: FrameLayout) = dang.containsKey(khung) && (oKhung[khung]?.let { vuaCoHinh(it) } ?: false)
 
-    fun dungHet() { dungHan = true; canh.values.forEach { ui.removeCallbacks(it) }; canh.clear(); ArrayList(dang.keys).forEach { dung(it) } }
+    fun dungHet() { dungHan = true; canh.values.forEach { ui.removeCallbacks(it) }; canh.clear(); ArrayList(dang.keys).forEach { dungKhung(it) } }
     /** Cam này vừa có hình trong 90 giây qua (hoặc đang phát)? */
     /** Giờ luồng này bắt đầu rớt (ms), 0 = đang không rớt — màn Giám sát dùng để hiện nút Sửa từ xa khi rớt đủ lâu. */
     fun rotLuc(url: String): Long = ngatLuc[url] ?: 0L
@@ -314,7 +316,7 @@ class BoPhat(private val act: Activity) {
         val now = System.currentTimeMillis()
         if (now - (doCoLuc[url] ?: 0L) < 2000) return
         doCoLuc[url] = now
-        try { val mp = dang[url]; mp?.currentVideoTrack?.let {
+        try { val mp = dang[khung]; mp?.currentVideoTrack?.let {
             if (it.width > 0 && it.height > 0) coVideo[url] = intArrayOf(it.width, OAnh.caoThat(it.width, it.height), it.sarNum, it.sarDen) } }
         catch (e: Throwable) { android.util.Log.w("CamAI", "chưa đọc được cỡ video: ${e.message}") }
         canTi(khung)

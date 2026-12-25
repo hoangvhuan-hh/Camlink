@@ -350,6 +350,11 @@ kt("N35 (số nội bộ không lọt ra màn Giám sát): dùng soHien/soH, kh�
 kt("N36a: xóa khung xong hiện Toast xác nhận 'Đã cập nhật · đã kiểm lại' kèm số cam mới", "✔ Đã cập nhật · đã kiểm lại điểm" in _gs)
 _core_py = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/python/camlink_core.py"), encoding="utf-8").read()
 kt("N36b: có hành động khôi phục them_lai_cam (thêm lại cam khi xóa nhầm) trong lõi", '"them_lai_cam"' in _core_py and "khôi phục sau khi xóa nhầm" in _core_py)
+kt("N36c: có hành động xoa_khung (xóa khung cam bất kỳ) trong lõi", '"xoa_khung"' in _core_py)
+# N37 (25/12, anh Huan — điểm 42/43: hình cam 42 nhảy sang khung 43): bộ phát khoá player + watchdog theo KHUNG, không theo URL
+kt("N37 (hai khung cùng URL không cướp luồng nhau): BoPhat khoá dang/canh theo FrameLayout, không theo String (url)",
+   "dang = HashMap<FrameLayout, MediaPlayer>" in _bp and "canh = HashMap<FrameLayout, Runnable>" in _bp
+   and "dang = HashMap<String" not in _bp and "fun dungKhung(khung: FrameLayout)" in _bp)
 
 # N34 (18/12, anh Huan): cài THỦ CÔNG thì hỏi số cam của điểm rồi mới chạy; cài TỰ ĐỘNG không hỏi (app tự quét đếm)
 _m34 = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/java/vn/vinalite/camlink/MainActivity.kt"), encoding="utf-8").read()

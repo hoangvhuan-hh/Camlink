@@ -3223,6 +3223,22 @@ def tuxa_hanh_dong(ma, stt, so, http, id_hd, json_kq, log):
         if int(http) not in [int(x) for x in dp]:
             dp.append(int(http))
         log(f"✎ Điểm {stt}: xác nhận không có cam {so} → hồ sơ {moi} cam")
+    elif id_hd == "xoa_khung":
+        # 25/12 (anh Huan): cho xóa khung cam BẤT KỲ (kể cả cam đang lên, vd cam của điểm bên cạnh nhảy sang).
+        # Hạ số chốt 1 + nhớ port đã xóa; cam còn trả lời thì lần kiểm sau hiện "có thể xóa nhầm" + nút Thêm lại (không mất luôn).
+        cur = T.so_chot(d) or int(d.get("so") or 1)
+        moi = max(1, int(cur) - 1)
+        d.setdefault("goc", {"so": d.get("so"), "bs": d.get("bs")})
+        d["so_thuc"] = moi
+        d["so"] = moi
+        if int(d.get("bs") or 0) > moi:
+            d["bs"] = moi
+        dp = d.setdefault("da_xoa_port", [])
+        if int(http) not in [int(x) for x in dp]:
+            dp.append(int(http))
+        d.setdefault("hieu_chinh", []).append({"luc": time.strftime("%d/%m/%Y %H:%M"), "cu": cur, "moi": moi,
+                                               "ly_do": f"Người dùng xác nhận xóa khung cam {so} (port {http})"})
+        log(f"🗑 Điểm {stt}: xóa khung cam {so} (port {http}) → hồ sơ {moi} cam")
     elif id_hd == "them_lai_cam":
         # Khôi phục cam đã xóa nhầm: nâng số chốt lên 1, bỏ port khỏi danh sách đã-xóa.
         cur = T.so_chot(d) or int(d.get("so") or 1)
