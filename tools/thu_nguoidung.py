@@ -356,6 +356,13 @@ kt("N37 (hai khung cùng URL không cướp luồng nhau): BoPhat khoá dang/can
    "dang = HashMap<FrameLayout, MediaPlayer>" in _bp and "canh = HashMap<FrameLayout, Runnable>" in _bp
    and "dang = HashMap<String" not in _bp and "fun dungKhung(khung: FrameLayout)" in _bp)
 
+# N40 (25/12 21:47, anh Huan: chọn đúng tên miền của điểm 43 thì app doạ "đã cài ở một điểm… điểm kia mất tên miền", lại in "điểm 42" là số nội bộ)
+_mn = open(os.path.join(_kdir, "MainActivity.kt"), encoding="utf-8").read()
+_tm = _mn[_mn.find("private fun tatCaTenMien("):]; _tm = _tm[:_tm.find("\n    }\n") + 6]
+kt("N40a: hộp chọn tên miền không in số nội bộ của điểm ($stt / $giu) ra chữ cho người dùng", "điểm $stt" not in _tm and "điểm $giu" not in _tm and "Điểm $stt" not in _tm)
+kt("N40b: tên miền đang chạy mà CHƯA gắn điểm nào → nói đúng (thường là cam của chính điểm này), không doạ 'điểm kia mất tên miền'", "điểm kia mất tên miền" not in _tm and "chưa gắn cho điểm nào" in _tm)
+kt("N40c: có lối gắn rồi chỉ lấy hình, không bắt cài lại cam", "chỉ lấy hình" in _tm and "kiemTraTuXa(ma, stt" in _tm)
+
 # N39 (25/12 19:31, anh Huan: bấm Xóa khung → OK → khung vẫn đứng nguyên): bấm xong khung phải mất NGAY, có hộp tiến trình nghe lõi nói, không bấm chồng
 _gs = open(os.path.join(_kdir, "GiamSatActivity.kt"), encoding="utf-8").read()
 _hd = _gs[_gs.find("private fun hanhDong(p: JSONObject, c: JSONObject, id: String)"):][:4200]

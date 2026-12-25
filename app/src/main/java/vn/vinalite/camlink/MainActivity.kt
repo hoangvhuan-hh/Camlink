@@ -955,38 +955,42 @@ class MainActivity : Activity() {
                 .setPositiveButton("Quay lại") { _, _ -> xacNhanCai(ma, stt, m, canhBao) }.show()
             return
         }
+        // 25/12 21:47: mọi chữ đưa ra dùng SỐ GHIM + tên điểm (soD), không in số nội bộ — anh Huan đang ở ghim 43 mà hộp ghi "điểm 42".
+        fun soD(k: String): String = try { core.callAttr("ten_diem", ma, k).toString().substringAfter("] ").substringBefore(" (") } catch (_: Exception) { "điểm này" }
+        val day = soD(stt)
         val nhan = (0 until ds.length()).map { i ->
             val d = ds.getJSONObject(i)
             val giu = d.optString("giu")
             d.optString("domain") + "\n   " + when {
-                giu.isEmpty() && d.optString("chay_ip").isNotEmpty() -> "🔴 đã có điểm chạy tên miền này (IP ${d.optString("chay_ip")})"
+                giu.isEmpty() && d.optString("chay_ip").isNotEmpty() -> "🟢 đang chạy (IP ${d.optString("chay_ip")}) · chưa gắn cho điểm nào trong app"
                 giu.isEmpty() -> "✅ chưa dùng"
                 giu == stt -> "● đang là tên miền của điểm này"
-                else -> "⛔ đang ở điểm $giu" + (if (d.optString("ten_giu").isNotEmpty()) " (${d.optString("ten_giu")})" else "") + (if (d.optBoolean("da_cai")) " — điểm đó ĐÃ CÀI" else " — điểm đó chưa cài")
+                else -> "⛔ đang ở ${soD(giu)}" + (if (d.optBoolean("da_cai")) " — điểm đó ĐÃ CÀI" else " — điểm đó chưa cài")
             }
         }
         val chot = { i: Int ->
             try {
                 val dom = core.callAttr("chuyen_ten_mien", ma, stt, ds.getJSONObject(i).optInt("i")).toString()
-                nhatKy.ghi("Đã chọn tên miền $dom cho điểm $stt")
+                nhatKy.ghi("Đã chọn tên miền $dom cho $day")
             } catch (e: Exception) {
                 android.widget.Toast.makeText(this, "Không gán được: " + (e.message ?: ""), android.widget.Toast.LENGTH_LONG).show()
             }
             capNhatTieuDe()
-            xacNhanCaiThat(ma, stt, m, canhBao)
         }
-        AlertDialog.Builder(this).setTitle("Tất cả tên miền của dự án — chọn cho điểm $stt")
+        AlertDialog.Builder(this).setTitle("Tất cả tên miền của dự án — chọn cho $day")
             .setItems(nhan.toTypedArray()) { _, i ->
                 val d = ds.getJSONObject(i)
                 val giu = d.optString("giu")
-                if (giu.isEmpty() && d.optString("chay_ip").isNotEmpty()) AlertDialog.Builder(this).setTitle("Tên miền này đã có điểm chạy")
-                    .setMessage("${d.optString("domain")} đang trỏ về IP ${d.optString("chay_ip")}, tức là đã cài ở một điểm. Dùng lại cho điểm $stt thì điểm kia mất tên miền.")
-                    .setPositiveButton("Vẫn dùng") { _, _ -> chot(i) }.setNegativeButton("Chọn cái khác") { _, _ -> tatCaTenMien(ma, stt, m, canhBao) }.show()
-                else if (giu.isEmpty() || giu == stt) chot(i)
-                else AlertDialog.Builder(this).setTitle("Tên miền đang ở điểm $giu")
-                    .setMessage("${d.optString("domain")} đang gán cho điểm $giu" + (if (d.optBoolean("da_cai")) " và điểm đó ĐÃ CÀI cam với tên miền này" else "") +
-                        ".\n\nChuyển sang điểm $stt thì điểm $giu thành \"chưa có tên miền\" trong app (cam ở điểm $giu không bị đổi gì).\n\nChỉ chuyển khi chắc tên miền này thuộc điểm $stt.")
-                    .setPositiveButton("Chuyển sang điểm $stt") { _, _ -> chot(i) }
+                if (giu.isEmpty() && d.optString("chay_ip").isNotEmpty()) AlertDialog.Builder(this).setTitle("Tên miền đang chạy, chưa gắn điểm nào")
+                    .setMessage("${d.optString("domain")} đang trỏ về IP ${d.optString("chay_ip")} và chưa gắn cho điểm nào trong app — thường là cam của chính điểm này đã cài tay.\n\nGắn cho $day?")
+                    .setPositiveButton("Gắn, chỉ lấy hình") { _, _ -> chot(i); kiemTraTuXa(ma, stt, core.callAttr("ten_diem", ma, stt).toString()) }
+                    .setNeutralButton("Gắn rồi cài lại") { _, _ -> chot(i); xacNhanCaiThat(ma, stt, m, canhBao) }
+                    .setNegativeButton("Chọn cái khác") { _, _ -> tatCaTenMien(ma, stt, m, canhBao) }.show()
+                else if (giu.isEmpty() || giu == stt) { chot(i); xacNhanCaiThat(ma, stt, m, canhBao) }
+                else AlertDialog.Builder(this).setTitle("Tên miền đang ở ${soD(giu)}")
+                    .setMessage("${d.optString("domain")} đang gán cho ${soD(giu)}" + (if (d.optBoolean("da_cai")) " và điểm đó ĐÃ CÀI cam với tên miền này" else "") +
+                        ".\n\nChuyển sang $day thì ${soD(giu)} thành \"chưa có tên miền\" trong app (cam ở đó không bị đổi gì).\n\nChỉ chuyển khi chắc tên miền này thuộc $day.")
+                    .setPositiveButton("Chuyển sang $day") { _, _ -> chot(i); xacNhanCaiThat(ma, stt, m, canhBao) }
                     .setNegativeButton("Không") { _, _ -> tatCaTenMien(ma, stt, m, canhBao) }.show()
             }
             .setNegativeButton("Quay lại") { _, _ -> xacNhanCai(ma, stt, m, canhBao) }.show()

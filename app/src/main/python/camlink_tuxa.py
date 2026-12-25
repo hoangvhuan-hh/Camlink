@@ -754,6 +754,16 @@ def ghi_lich_su(goc, ma, obj):
         os.replace(tam, f)
 
 
+def mang_theo_diem_cu(cu, moi):
+    """Bản để GHI thay cả file lịch sử: `moi` + kết quả cũ của mọi điểm KHÔNG có trong `moi` (cất ở ngoai_luot).
+    Hình / kết quả đã có của một điểm chỉ được thay bằng kết quả mới của chính điểm đó, không bao giờ mất vì lượt này không đụng tới nó."""
+    co = {str(p.get("stt")) for p in moi.get("diem", [])}
+    giu = {str(k): v for k, v in ((cu or {}).get("ngoai_luot") or {}).items()}
+    giu.update({str(p.get("stt")): p for p in (cu or {}).get("diem", [])})
+    giu.update({str(k): v for k, v in (moi.get("ngoai_luot") or {}).items()})
+    return dict(moi, ngoai_luot={k: v for k, v in giu.items() if k not in co})
+
+
 def sua_lich_su(goc, ma, fn):
     """Đọc – sửa – ghi trong cùng một khoá (không mất cập nhật khi nhiều luồng cùng sửa). fn(ls) sửa tại chỗ; trả False để không ghi."""
     with _KHOA_LS:
@@ -1323,13 +1333,9 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
            "sua_xong": sum(1 for p in kqs for c in p["cam"] if c.get("da_sua") and c["muc"] == XANH), "rot": sum(1 for p in kqs for c in p["cam"] if c.get("vua_rot")),
            "nhom_loi": dem, "ho_so": ho_so, "diem": sorted(kqs, key=lambda p: (int(p["stt"]) if str(p["stt"]).isdigit() else 0))}
     if not chi_diem and not khong_tin_cay:   # lượt kiểm không tin cậy thì KHÔNG ghi đè lịch sử
-        luu = out
-        if bo_qua:      # 2.17.2: điểm không chọn quét giữ lại kết quả cũ ở khoá riêng — vẫn là bằng chứng "đã cài", không hiện lên bảng/giám sát
-            co = {p["stt"] for p in out["diem"]}
-            cu = dict(ls_truoc.get("ngoai_luot") or {})
-            cu.update({p["stt"]: p for p in ls_truoc.get("diem", []) if p.get("stt") not in co})
-            luu = dict(out, ngoai_luot={k: v for k, v in cu.items() if k not in co})
-        ghi_lich_su(goc, ma, luu)
+        # 2.17.2: điểm không quét lượt này giữ lại kết quả cũ ở khoá riêng. 25/12: trước đây chỉ giữ khi có danh sách "không chọn quét" —
+        # lượt quét không có danh sách đó làm rơi hình đã cài của điểm không quét (điểm 43 không có tên miền). Nay LUÔN mang theo.
+        ghi_lich_su(goc, ma, mang_theo_diem_cu(ls_truoc, out))
     if ds_la:
         log(f"⚠ CAM LẠ: theo file {tong_file} cam + {len(ds_la)} cam lạ scan thấy ở "
             + "; ".join(f"điểm {x['stt']} ({x['domain']}:{x['http']}{', MỚI' if x['moi'] else ''})" for x in ds_la))
@@ -1745,7 +1751,8 @@ def sua_tat_ca(goc, da, ma, kq, cd, log=print, chi_diem=None, chi_cam=None, bo_v
     xong = sum(1 for b in bao_cao if b["ket_qua"] == "HOÀN THÀNH")
     log(f"→ Sửa tất cả: {xong}/{len(bao_cao)} vấn đề HOÀN THÀNH")
     try:
-        ghi_lich_su(goc, ma, kq)
+        with _KHOA_LS:      # bảng kq do màn hình gửi về chỉ có điểm đang hiện → mang theo kết quả cũ của điểm khác, không ghi đè mất
+            ghi_lich_su(goc, ma, mang_theo_diem_cu(doc_lich_su(goc, ma), kq))
     except OSError:
         pass
     return kq

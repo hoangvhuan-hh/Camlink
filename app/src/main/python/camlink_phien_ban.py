@@ -3,7 +3,7 @@
 19/12/2026 (anh Huan: "sao không nâng cấp dạng file update… có sai logic không"): việc CHỌN LÕI lúc mở app nằm ở đây (chon_loi),
 chạy bằng bản trong APK: gói cập nhật chỉ được dùng khi đủ MỌI tệp lõi, đúng dấu kiểm từng tệp, mới hơn APK và không đòi màn hình mới hơn
 bản đang cài; hỏng chỗ nào thì bỏ cả gói, chạy lõi trong APK."""
-PHIEN_BAN = "2.39.1"
+PHIEN_BAN = "2.39.2"
 # Mọi tệp lõi — gói cập nhật phải mang đủ (bài thử thu_goi_loi G1 so với thư mục thật: thêm tệp lõi mới là phải thêm vào đây)
 TEP = (
     "camlink_ai.py",

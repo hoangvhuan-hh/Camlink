@@ -127,3 +127,20 @@ for cho in ("diem", "ngoai_luot"):
     kt(f"Z5[{cho}]: xóa xong, LỊCH SỬ (thứ lưới Giám sát đọc khi mở lại) ghi điểm 42 còn 1 khung", len((trong_ls("8") or {}).get("cam") or []) == 1)
     kt(f"Z6[{cho}]: điểm 43 kế bên còn nguyên trong lịch sử, đủ 2 cam, link xem không đổi", [c["live"] for c in (trong_ls("9") or {}).get("cam") or []] == ["rtsp://gia/1", "rtsp://gia/2"])
 kt("Z6: hồ sơ điểm 43 trong file dự án không bị đụng", K._doc_du_an(ma3)["diem"]["9"] == da3["diem"]["9"])
+
+# ---- 25/12 21:44 (anh Huan: 43 vẫn chưa lên sau 2.39.1): bấm Kiểm tra từ xa là lịch sử ghi lại và LÀM RƠI kết quả cũ của điểm không được quét
+# (điểm 43 không có tên miền trong hồ sơ nên không bao giờ được quét) → hình đã cài mất. Quét xong phải mang theo kết quả cũ của mọi điểm không quét.
+for che_do, nhanh in (("mặc định", True), ("đầy đủ", False)):
+    T.ghi_lich_su(G, ma3, {"du_an": "PL8", "luc": "25/12/2026 17:49", "diem": [], "ngoai_luot": {"9": p43}})
+    K.tuxa_kiem(ma3, None, nhanh, None)
+    kt(f"Z7[{che_do}]: Kiểm tra từ xa xong, kết quả cũ của điểm 43 (không quét) vẫn còn đủ 2 cam", len((trong_ls("9") or {}).get("cam") or []) == 2)
+    kt(f"Z7[{che_do}]: điểm vừa quét (42) có kết quả mới trong lịch sử", trong_ls("8") is not None)
+T.ghi_lich_su(G, ma3, {"du_an": "PL8", "luc": "x", "diem": [p43], "ngoai_luot": {}})
+K.tuxa_kiem(ma3, None, True, None)
+kt("Z7: điểm 43 đang nằm trong bảng lượt trước cũng không bị rơi khi lượt này không quét nó", len((trong_ls("9") or {}).get("cam") or []) == 2)
+kq8 = json.loads(K.tuxa_kiem(ma3, None, False, None))
+K.tuxa_sua_diem(ma3, json.dumps(kq8, ensure_ascii=False), stt3, None)
+kt("Z8: bấm Sửa điểm 42 từ màn Kiểm tra (màn hình gửi cả bảng về lõi) cũng không làm rơi điểm 43", len((trong_ls("9") or {}).get("cam") or []) == 2)
+T.ghi_lich_su(G, ma3, {"du_an": "PL8", "luc": "x", "diem": [], "ngoai_luot": {"9": p43}})
+T.kiem_du_an(G, K._doc_du_an(ma3), ma3, cd, log=lambda s: None, tu_sua=False)      # quét cả dự án, KHÔNG có danh sách "không chọn quét"
+kt("Z9: quét không kèm danh sách chọn điểm cũng giữ kết quả cũ của điểm 43", len((trong_ls("9") or {}).get("cam") or []) == 2)
