@@ -3218,7 +3218,21 @@ def tuxa_hanh_dong(ma, stt, so, http, id_hd, json_kq, log):
             d["bs"] = moi
         d.setdefault("hieu_chinh", []).append({"luc": time.strftime("%d/%m/%Y %H:%M"), "cu": d["goc"]["so"], "moi": moi,
                                                "ly_do": f"Người dùng xác nhận tại chỗ: không có cam {so} (port {http})"})
+        # 25/12 (anh Huan): nhớ port vừa xóa, để nếu sau này cam đó TRẢ LỜI thì phát hiện "xóa nhầm" và cho thêm lại — không mất luôn.
+        dp = d.setdefault("da_xoa_port", [])
+        if int(http) not in [int(x) for x in dp]:
+            dp.append(int(http))
         log(f"✎ Điểm {stt}: xác nhận không có cam {so} → hồ sơ {moi} cam")
+    elif id_hd == "them_lai_cam":
+        # Khôi phục cam đã xóa nhầm: nâng số chốt lên 1, bỏ port khỏi danh sách đã-xóa.
+        cur = T.so_chot(d) or int(d.get("so") or 1)
+        moi = min(int(cur) + 1, len(C.HTTP))
+        d["so_thuc"] = moi
+        d["so"] = moi
+        d["da_xoa_port"] = [x for x in (d.get("da_xoa_port") or []) if int(x) != int(http)]
+        d.setdefault("hieu_chinh", []).append({"luc": time.strftime("%d/%m/%Y %H:%M"), "cu": cur, "moi": moi,
+                                               "ly_do": f"Người dùng xác nhận thêm lại cam {so} (port {http}) — khôi phục sau khi xóa nhầm"})
+        log(f"✚ Điểm {stt}: thêm lại cam {so} (port {http}) → hồ sơ {moi} cam")
     elif id_hd == "cam_co_that":
         d.setdefault("cam_that", [])
         if int(http) not in d["cam_that"]:
