@@ -228,9 +228,10 @@ class TuXaActivity : Activity() {
         vlcPlayers.values.forEach { it.stop(); it.detachViews(); it.release() }; vlcPlayers.clear(); libVlc?.release(); libVlc = null
         super.onDestroy()
     }
-    override fun onPause() { boPhat.tamDung(); dangPhat.values.forEach { it.pause() }; vlcPlayers.values.forEach { it.pause() }; super.onPause() }
+    @Volatile private var dangHien = false      // người dùng có đang nhìn màn này không (quét xong lúc không nhìn thì báo một dòng)
+    override fun onPause() { dangHien = false; boPhat.tamDung(); dangPhat.values.forEach { it.pause() }; vlcPlayers.values.forEach { it.pause() }; super.onPause() }
     override fun onResume() {
-        TheoDoi.damBaoChay(this); boPhat.tiepTuc(); dangPhat.values.forEach { it.play() }; vlcPlayers.values.forEach { it.play() }; super.onResume() }
+        dangHien = true; TheoDoi.damBaoChay(this); boPhat.tiepTuc(); dangPhat.values.forEach { it.play() }; vlcPlayers.values.forEach { it.play() }; super.onResume() }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -699,9 +700,23 @@ class TuXaActivity : Activity() {
         hop.show()
     }
 
+    /** 25/12: lượt quét đang chạy nền (màn hình bị dựng lại giữa chừng) → không quét chồng; chờ xong rồi hiện kết quả lõi đã lưu. */
+    private fun choQuetNen() {
+        nk.ghi("⏳ Lượt quét trước vẫn đang chạy nền — xong sẽ hiện kết quả ở đây.")
+        val r = object : Runnable { override fun run() {
+            if (isFinishing || isDestroyed) return
+            if (QuetNen.dangChay) { ui.postDelayed(this, 2000); return }
+            val j = try { core.callAttr("tuxa_gan_nhat", ma).toString() } catch (_: Exception) { "" }
+            if (j.isNotEmpty()) try { ketQua = JSONObject(j); cheDoQuet(false); veBang("Kết quả lượt quét chạy nền lúc ${ketQua?.optString("luc")}") } catch (_: Exception) {}
+        } }
+        ui.postDelayed(r, 2000)
+    }
+
     private fun kiem(nhanh: Boolean = true, chon: String? = null) {
         if (ma.isEmpty() || dangChay) return
+        if (QuetNen.dangChay) { choQuetNen(); return }
         dangChay = true
+        var tomQuet = "Lượt quét bị lỗi — mở app để xem."
         chiTietDangQuet.clear()
         tenDa.text = "$tenDuAn · CamLink ${packageManager.getPackageInfo(packageName, 0).versionName}"
         // 2.10.1 — lúc quét chỉ có màn rada: mọi điểm mờ, điểm nào quét xong thì SÁNG LÊN; hết lượt quét mới hiện bảng kết quả
@@ -712,11 +727,14 @@ class TuXaActivity : Activity() {
         napRada()
         js("rada.batDau()")
         nk.ghi(if (nhanh) "⏳ Đang quét $tenDuAn… (giữ lâu nút Kiểm lại = quét đầy đủ mọi điểm)" else "⏳ Đang quét ĐẦY ĐỦ $tenDuAn…")
+        QuetNen.batDau(this, ma, tenDuAn)      // ngay trước luồng quét: finally của luồng chắc chắn tắt nó
         thread {
             val co4G = gan4G(true)
             try {
                 val j = core.callAttr("tuxa_kiem", ma, nk, nhanh, chon).toString()
+                tomQuet = try { JSONObject(j).let { "${it.optInt("dat")}/${it.optInt("tong_cam")} cam đạt — mở app để xem chi tiết." } } catch (_: Exception) { "Đã quét xong — mở app để xem." }
                 ui.post {
+                    if (isFinishing || isDestroyed) return@post      // màn đã đóng: kết quả lõi đã lưu, mở lại là thấy
                     val d0 = lichSu?.optInt("dat") ?: -1
                     ketQua = JSONObject(j)
                     cheDoQuet(false)
@@ -732,6 +750,7 @@ class TuXaActivity : Activity() {
                 }
             } catch (e: Exception) {
                 ui.post {
+                    if (isFinishing || isDestroyed) return@post
                     nk.ghi("✖ Lỗi kiểm tra: ${e.message}")
                     cheDoQuet(false)
                     if (lichSu != null) {      // quét lỗi: hiện lại kết quả lần trước, ghi rõ là số cũ
@@ -743,6 +762,7 @@ class TuXaActivity : Activity() {
             } finally {
                 gan4G(false)
                 dangChay = false
+                QuetNen.xong(this, tenDuAn, tomQuet, !dangHien)
             }
         }
     }

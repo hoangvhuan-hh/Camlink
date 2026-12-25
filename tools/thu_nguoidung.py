@@ -356,6 +356,16 @@ kt("N37 (hai khung cùng URL không cướp luồng nhau): BoPhat khoá dang/can
    "dang = HashMap<FrameLayout, MediaPlayer>" in _bp and "canh = HashMap<FrameLayout, Runnable>" in _bp
    and "dang = HashMap<String" not in _bp and "fun dungKhung(khung: FrameLayout)" in _bp)
 
+# N38 (25/12, anh Huan: đang kiểm tra từ xa mà rời app thì mất lượt): lượt quét có dịch vụ nền + không quét chồng + màn đã đóng thì không đụng giao diện
+_qn = open(os.path.join(_kdir, "QuetNen.kt"), encoding="utf-8").read()
+_tx = open(os.path.join(_kdir, "TuXaActivity.kt"), encoding="utf-8").read()
+_kiem = _tx[_tx.find("private fun kiem(nhanh: Boolean = true"):][:4200]
+kt("N38a: bắt đầu quét là bật dịch vụ nền, kết thúc (kể cả lỗi) là tắt — gọi trong finally", "QuetNen.batDau(this, ma, tenDuAn)" in _kiem and _kiem.find("QuetNen.xong(") > _kiem.find("} finally {") > 0)
+kt("N38b: đang có lượt quét nền thì không quét chồng, chờ rồi hiện kết quả đã lưu", "if (QuetNen.dangChay) { choQuetNen(); return }" in _kiem and 'callAttr("tuxa_gan_nhat", ma)' in _tx[_tx.find("private fun choQuetNen("):][:900])
+kt("N38c: màn đã đóng thì phần hiện kết quả không chạy (không văng app)", _kiem.count("if (isFinishing || isDestroyed) return@post") == 2)
+kt("N38d: dịch vụ khai báo trong manifest, chạy foreground + giữ máy thức, tự nhả khi xong", 'android:name=".QuetService"' in _mf and "startForeground(11" in _qn and "PARTIAL_WAKE_LOCK" in _qn and "it.release()" in _qn)
+kt("N38e: quét xong lúc người dùng không nhìn màn thì báo một dòng; đang nhìn thì không báo thừa", "QuetNen.xong(this, tenDuAn, tomQuet, !dangHien)" in _kiem and "if (!bao) return" in _qn)
+
 # N34 (18/12, anh Huan): cài THỦ CÔNG thì hỏi số cam của điểm rồi mới chạy; cài TỰ ĐỘNG không hỏi (app tự quét đếm)
 _m34 = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/java/vn/vinalite/camlink/MainActivity.kt"), encoding="utf-8").read()
 _hoi = _m34[_m34.find("private fun hoiSoCam("):][:1600] if "private fun hoiSoCam(" in _m34 else ""
