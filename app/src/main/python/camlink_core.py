@@ -3225,6 +3225,7 @@ def tuxa_hanh_dong(ma, stt, so, http, id_hd, json_kq, log):
     log = _cb(log)
     da = _doc_du_an(ma)
     d = da["diem"][stt]
+    sh = str(d.get("so_lm") or stt)      # số ghim người dùng thấy — không in số nội bộ ra nhật ký hiện trên màn hình
     if id_hd == "khong_co_cam":
         so_quet = 0
         try:
@@ -3244,7 +3245,7 @@ def tuxa_hanh_dong(ma, stt, so, http, id_hd, json_kq, log):
         dp = d.setdefault("da_xoa_port", [])
         if int(http) not in [int(x) for x in dp]:
             dp.append(int(http))
-        log(f"✎ Điểm {stt}: xác nhận không có cam {so} → hồ sơ {moi} cam")
+        log(f"✎ Điểm {sh}: xác nhận không có cam {so} → hồ sơ {moi} cam")
     elif id_hd == "xoa_khung":
         # 25/12 (anh Huan): cho xóa khung cam BẤT KỲ (kể cả cam đang lên, vd cam của điểm bên cạnh nhảy sang).
         # Hạ số chốt 1 + nhớ port đã xóa; cam còn trả lời thì lần kiểm sau hiện "có thể xóa nhầm" + nút Thêm lại (không mất luôn).
@@ -3260,7 +3261,7 @@ def tuxa_hanh_dong(ma, stt, so, http, id_hd, json_kq, log):
             dp.append(int(http))
         d.setdefault("hieu_chinh", []).append({"luc": time.strftime("%d/%m/%Y %H:%M"), "cu": cur, "moi": moi,
                                                "ly_do": f"Người dùng xác nhận xóa khung cam {so} (port {http})"})
-        log(f"🗑 Điểm {stt}: xóa khung cam {so} (port {http}) → hồ sơ {moi} cam")
+        log(f"🗑 Điểm {sh}: xóa khung cam {so} (port {http}) → hồ sơ {moi} cam")
     elif id_hd == "them_lai_cam":
         # Khôi phục cam đã xóa nhầm: nâng số chốt lên 1, bỏ port khỏi danh sách đã-xóa.
         cur = T.so_chot(d) or int(d.get("so") or 1)
@@ -3270,14 +3271,19 @@ def tuxa_hanh_dong(ma, stt, so, http, id_hd, json_kq, log):
         d["da_xoa_port"] = [x for x in (d.get("da_xoa_port") or []) if int(x) != int(http)]
         d.setdefault("hieu_chinh", []).append({"luc": time.strftime("%d/%m/%Y %H:%M"), "cu": cur, "moi": moi,
                                                "ly_do": f"Người dùng xác nhận thêm lại cam {so} (port {http}) — khôi phục sau khi xóa nhầm"})
-        log(f"✚ Điểm {stt}: thêm lại cam {so} (port {http}) → hồ sơ {moi} cam")
+        log(f"✚ Điểm {sh}: thêm lại cam {so} (port {http}) → hồ sơ {moi} cam")
     elif id_hd == "cam_co_that":
         d.setdefault("cam_that", [])
         if int(http) not in d["cam_that"]:
             d["cam_that"].append(int(http))
-        log(f"✎ Điểm {stt}: xác nhận cam {so} (port {http}) có thật — từ nay báo là cam hỏng, không nghi file")
+        log(f"✎ Điểm {sh}: xác nhận cam {so} (port {http}) có thật — từ nay báo là cam hỏng, không nghi file")
     _ghi_du_an(ma, da)
+    # 25/12 19:31 (anh Huan: bấm Xóa khung → OK → màn đứng nguyên): hồ sơ đã ghi xong ở dòng trên, phần lâu là kiểm lại điểm qua mạng
+    # (cam im thì chờ hết giờ) — phải nói ra từng bước để màn hình hiện, không chạy im.
+    log(f"✔ Đã ghi hồ sơ điểm {sh}")
+    log(f"⏳ Đang kiểm lại điểm {sh} qua mạng (cam không trả lời thì phải chờ hết giờ)…")
     kq = T.kiem_du_an(GOC, _doc_du_an(ma), ma, C.doc_cai_dat(), log, chi_diem=[stt], tu_sua=False)
+    log(f"✔ Kiểm lại xong điểm {sh}: nay {len(kq['diem'][0].get('cam') or [])} cam")
     return json.dumps(kq["diem"][0], ensure_ascii=False)
 
 

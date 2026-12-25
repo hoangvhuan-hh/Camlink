@@ -89,3 +89,20 @@ kt("Y3: điểm nay tính 1 cam (cam đã xóa không bị cộng lại sau lưn
 
 S.tat_het()
 print(f"KẾT QUẢ: {dat} mục đạt — thu_xoakhung")
+
+# ================= ĐIỂM 42 TT12 THẬT (25/12 19:31, anh Huan: bấm Xóa khung → OK → khung vẫn đứng nguyên) =================
+# File/LiteMark ghi 1 cam, nhưng sổ cấp IP lúc cài còn giữ 2 cam → app dựng 2 khung, cam 2 (8081) không trả lời.
+stt3 = "8"; ma3 = "pl8"
+cam("127.0.4.8", 8080, 554)
+da3 = {"ten": "PL8", "diem": {"8": {"ten": "TT12", "domain": "pl8.ddns.net", "so": 1, "bs": 0, "u": "", "p": "", "so_lm": "42"}},
+       "cap_ip": {"8": {"78:CE:A5:00:00:01": {"so": 0, "ip": "192.168.1.200"}, "78:CE:A5:00:00:02": {"so": 1, "ip": "192.168.1.201"}}}}
+K._ghi_du_an(ma3, da3)
+def kiem3():
+    return T.kiem_du_an(G, K._doc_du_an(ma3), ma3, cd, log=lambda s: None, chi_diem=[stt3], tu_sua=False)
+r = kiem3(); p = r["diem"][0]
+kt("Z1: tái hiện — file 1 cam + sổ cấp IP 2 cam → 2 khung, cam 2 không trả lời", len(p["cam"]) == 2 and p["cam"][1]["http"] == 8081)
+nk = []
+moi = json.loads(K.tuxa_hanh_dong(ma3, stt3, 2, 8081, "xoa_khung", json.dumps(r, ensure_ascii=False), nk.append))
+kt("Z2: xóa khung cam 2 → còn đúng 1 khung (8080)", [c["http"] for c in moi["cam"]] == [8080])
+kt("Z3: quét lại vẫn 1 khung (sổ cấp IP không kéo số lên lại)", len(kiem3()["diem"][0]["cam"]) == 1)
+kt("Z4: lõi có nói ra từng bước cho màn hình hiện (ghi hồ sơ → đang kiểm lại → kết quả)", len(nk) >= 3 and any("kiểm lại" in s for s in nk))

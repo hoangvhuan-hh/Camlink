@@ -356,6 +356,14 @@ kt("N37 (hai khung cùng URL không cướp luồng nhau): BoPhat khoá dang/can
    "dang = HashMap<FrameLayout, MediaPlayer>" in _bp and "canh = HashMap<FrameLayout, Runnable>" in _bp
    and "dang = HashMap<String" not in _bp and "fun dungKhung(khung: FrameLayout)" in _bp)
 
+# N39 (25/12 19:31, anh Huan: bấm Xóa khung → OK → khung vẫn đứng nguyên): bấm xong khung phải mất NGAY, có hộp tiến trình nghe lõi nói, không bấm chồng
+_gs = open(os.path.join(_kdir, "GiamSatActivity.kt"), encoding="utf-8").read()
+_hd = _gs[_gs.find("private fun hanhDong(p: JSONObject, c: JSONObject, id: String)"):][:4200]
+kt("N39a: xóa khung → dựng lại điểm NGAY với cam đó đã bỏ, trước khi gọi lõi kiểm lại", 0 < _hd.find("moDiem(boCam(p, c))") < _hd.find('callAttr("tuxa_hanh_dong"'))
+kt("N39b: không truyền null cho nhật ký — có hộp tiến trình hiện từng dòng lõi nói", '"tuxa_hanh_dong", ma, stt, c.optInt("so"), c.optInt("http"), id, kq.toString(), null)' not in _gs and "NkHd" in _hd and "hop.setMessage" in _hd)
+kt("N39c: đang chạy thì không nhận lần bấm thứ hai", "if (dangHd) return" in _hd and _hd.count("dangHd = false") >= 2)
+kt("N39d: lõi lỗi thì trả khung về như cũ và báo lỗi", _hd.find("moDiem(p)") > _hd.find("catch (e: Exception)") > 0)
+
 # N38 (25/12, anh Huan: đang kiểm tra từ xa mà rời app thì mất lượt): lượt quét có dịch vụ nền + không quét chồng + màn đã đóng thì không đụng giao diện
 _qn = open(os.path.join(_kdir, "QuetNen.kt"), encoding="utf-8").read()
 _tx = open(os.path.join(_kdir, "TuXaActivity.kt"), encoding="utf-8").read()

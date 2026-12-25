@@ -1213,26 +1213,59 @@ class GiamSatActivity : Activity() {
         }.start()
     }
 
+    /** Lõi gọi .ghi(dòng) trong lúc chạy → đưa ra màn hình. */
+    class NkHd(val nhan: (String) -> Unit) { fun ghi(s: String) { nhan(s) } }
+    @Volatile private var dangHd = false
+
+    /** Bản sao của điểm với một cam đã bỏ — để khung biến mất ngay lúc bấm, không chờ kiểm lại qua mạng. */
+    private fun boCam(p: JSONObject, c: JSONObject): JSONObject {
+        val q = JSONObject(p.toString())
+        val cu = q.optJSONArray("cam") ?: return q
+        val moi = JSONArray()
+        for (i in 0 until cu.length()) if (cu.getJSONObject(i).optInt("http") != c.optInt("http")) moi.put(cu.getJSONObject(i))
+        return q.put("cam", moi)
+    }
+
     private fun hanhDong(p: JSONObject, c: JSONObject, id: String) {
+        if (dangHd) return
         val core = com.chaquo.python.Python.getInstance().getModule("camlink_core")
         val stt = p.optString("stt")
         val tenHd = (c.optJSONArray("hanh_dong")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optString("id") == id }?.optString("ten") })
             ?: when (id) { "xoa_khung" -> "Xóa khung cam này (hạ số cam của điểm)"; "them_lai_cam" -> "Thêm lại cam này (khôi phục)"; "khong_co_cam" -> "Thực tế KHÔNG có cam này"; else -> id }
         AlertDialog.Builder(this).setTitle("Xác nhận").setMessage("Điểm ${soHien(p)}, cam ${c.optInt("so")} (port ${c.optInt("http")}): $tenHd?\nApp sẽ ghi vào hồ sơ và kiểm lại điểm này.")
             .setPositiveButton("Đúng") { _, _ ->
+                if (dangHd) return@setPositiveButton
+                dangHd = true
+                // 25/12 19:31 (anh Huan: bấm OK mà khung đứng nguyên): trước đây màn hình chỉ đổi SAU khi lõi kiểm lại điểm qua mạng xong, trong lúc đó không hiện gì.
+                val xoa = id == "xoa_khung" || id == "khong_co_cam"
+                if (xoa) moDiem(boCam(p, c))
+                val dau = if (xoa) "🗑 Đã bỏ khung cam ${c.optInt("so")} của điểm ${soHien(p)}." else "Điểm ${soHien(p)}, cam ${c.optInt("so")}."
+                val hop = AlertDialog.Builder(this).setTitle("Đang cập nhật…").setMessage("$dau\n⏳ Đang ghi hồ sơ…").setCancelable(false).show()
+                val mayDoc = Regex("^[A-Z0-9_]{4,} ")      // dòng dành cho máy (RADA_BD …) không đưa ra cho người đọc
+                val nk = NkHd { s -> if (!mayDoc.containsMatchIn(s)) runOnUiThread { if (hop.isShowing) hop.setMessage("$dau\n${s.take(200)}") } }
                 Thread {
                     try {
-                        val moi = JSONObject(core.callAttr("tuxa_hanh_dong", ma, stt, c.optInt("so"), c.optInt("http"), id, kq.toString(), null).toString())
+                        val moi = JSONObject(core.callAttr("tuxa_hanh_dong", ma, stt, c.optInt("so"), c.optInt("http"), id, kq.toString(), nk).toString())
                         val ds = kq.optJSONArray("diem")!!
                         for (i in 0 until ds.length()) if (ds.getJSONObject(i).optString("stt") == stt) ds.put(i, moi)
                         File(intent.getStringExtra("file")!!).writeText(kq.toString())
-                        // 25/12 (anh Huan): xóa xong phải báo đã cập nhật + đã kiểm lại; lõi đã kiểm lại điểm (kiem_du_an chi_diem) nên số cam ở đây là số mới.
                         val soCam = moi.optJSONArray("cam")?.length() ?: 0
                         runOnUiThread {
-                            moDiem(moi)
+                            dangHd = false
+                            try { hop.dismiss() } catch (_: Exception) {}
+                            if (isFinishing || isDestroyed) return@runOnUiThread
+                            if (dangMo == stt) moDiem(moi)      // người dùng đã về lưới / sang điểm khác thì không kéo họ lại
                             Toast.makeText(this, "✔ Đã cập nhật · đã kiểm lại điểm ${soHien(moi)} — nay $soCam cam · ${moi.optString("tong")}", Toast.LENGTH_LONG).show()
                         }
-                    } catch (e: Exception) { runOnUiThread { AlertDialog.Builder(this).setMessage("Lỗi: ${e.message}").setPositiveButton("Đóng", null).show() } }
+                    } catch (e: Exception) {
+                        runOnUiThread {
+                            dangHd = false
+                            try { hop.dismiss() } catch (_: Exception) {}
+                            if (isFinishing || isDestroyed) return@runOnUiThread
+                            if (xoa && dangMo == stt) moDiem(p)      // lõi chưa ghi được → trả khung về như cũ
+                            AlertDialog.Builder(this).setMessage("Lỗi: ${e.message}").setPositiveButton("Đóng", null).show()
+                        }
+                    }
                 }.start()
             }.setNegativeButton("Huỷ", null).show()
     }
