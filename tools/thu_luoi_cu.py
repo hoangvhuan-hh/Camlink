@@ -1,4 +1,7 @@
-# 25/12 (anh Huan, điểm 42 TT12 / 43 TT13 Tân Triều 2): TT13 KHÔNG còn tên miền trong dự án (tên miền đã chuyển cho TT12),
+# 25/12 19:35 — anh Huan CHỐT LẠI sau bản 2.39.0: "không được động vào dữ liệu gốc làm mất hình ảnh đã cài trước đó".
+# 2.39.0 tôi cho ẨN bản ghi kiểm cũ của điểm không còn / đã đổi tên miền → điểm 43 (2 cam đang lên) mất view. SAI: hình đã cài là của người dùng,
+# app không tự ẩn, tự bỏ; chỉ người dùng xóa (nút Xóa khung). Bài này canh: hình cũ luôn còn hiện, file lịch sử không bị ghi đè.
+# Bối cảnh cũ — 25/12 (anh Huan, điểm 42 TT12 / 43 TT13 Tân Triều 2): TT13 KHÔNG còn tên miền trong dự án (tên miền đã chuyển cho TT12),
 # nhưng lưới Giám sát vẫn hiện 2 ô cam cũ của TT13 lấy từ lịch sử 18/12 — link xem trùng link cam TT12 nên hình TT12 hiện dưới tên TT13.
 # Mẫu dựng theo file thật 25/12 17:49 (TT12 = tt-caubachdang2, TT13 cột Domain trống). Tên miền là tên giả, không gọi mạng.
 import os, sys, json, shutil, tempfile
@@ -27,20 +30,16 @@ p45 = {"stt": "45", "ten": "TT14", "domain": "tt-cu-gia.ddns.net", "muc": "xanh"
 ls = {"du_an": "TT2", "luc": "25/12/2026 17:49", "dat": 1, "tong_cam": 1, "diem": [p42, dict(p45)], "ngoai_luot": {"43": p43}}
 T.ghi_lich_su(G, ma, ls)
 
+f_ls = T._f_lich_su(G, ma)
+goc = open(f_ls, encoding="utf-8").read()
 r = json.loads(K.tuxa_gan_nhat(ma))
 stt = [p["stt"] for p in r["diem"]]
-kt("L1: điểm còn đúng tên miền (TT12) vẫn có trong kết quả gần nhất", "42" in stt)
-kt("L2: bản ghi cũ của điểm KHÔNG còn tên miền (TT13) bị loại khỏi phần ngoài lượt — không hiện cam cũ dưới tên điểm này",
-   "43" not in (r.get("ngoai_luot") or {}) and "43" not in stt)
-kt("L3: bản ghi mang tên miền CŨ của điểm (điểm đã đổi tên miền) cũng bị loại — chờ kiểm lại theo tên miền mới", "45" not in stt)
-live = [c["live"] for p in r["diem"] + list((r.get("ngoai_luot") or {}).values()) for c in p["cam"]]
-kt("L4: không còn hai ô cam của hai điểm khác nhau dùng chung một link xem", len(live) == len(set(live)))
-
-# điểm vẫn giữ tên miền nhưng nằm ở phần ngoài lượt (không quét lần gần nhất) thì GIỮ
-ls2 = {"du_an": "TT2", "luc": "x", "dat": 0, "tong_cam": 0, "diem": [], "ngoai_luot": {"42": p42, "43": p43}}
-T.ghi_lich_su(G, ma, ls2)
-r2 = json.loads(K.tuxa_gan_nhat(ma))
-kt("L5: điểm ngoài lượt mà tên miền còn đúng thì giữ nguyên (không lọc oan)", "42" in (r2.get("ngoai_luot") or {}) and "43" not in (r2.get("ngoai_luot") or {}))
-g = K.giam_sat_ds(ma)
-kt("L6: lưới Giám sát không còn điểm TT13", '"TT13"' not in g)
+kt("L1: điểm còn đúng tên miền (TT12) có trong kết quả gần nhất", "42" in stt)
+kt("L2: hình đã cài của điểm KHÔNG còn tên miền trong hồ sơ (TT13) vẫn được giữ, đủ 2 cam", len(((r.get("ngoai_luot") or {}).get("43") or {}).get("cam") or []) == 2)
+kt("L3: hình đã cài của điểm đã đổi tên miền (TT14) vẫn được giữ", "45" in stt)
+T.ghi_lich_su(G, ma, dict(ls, diem=[p42, p43, dict(p45)], ngoai_luot={}))      # TT13 nằm trong lượt kiểm gần nhất
+goc = open(f_ls, encoding="utf-8").read()
+g = json.loads(K.giam_sat_ds(ma))
+kt("L4: lưới Giám sát vẫn hiện TT13 với 2 ô cam có link xem", any(p["ten"] == "TT13" and sum(1 for c in p["cam"] if c.get("live")) == 2 for p in g["diem"]))
+kt("L5: đọc để hiện KHÔNG ghi đè file lịch sử gốc", open(f_ls, encoding="utf-8").read() == goc)
 print(f"KẾT QUẢ: {dat} mục đạt — thu_luoi_cu")

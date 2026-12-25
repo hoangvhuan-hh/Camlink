@@ -2730,34 +2730,12 @@ def _nho_cam_len(ma, ds, lan_dau=False):
         pass
 
 
-def _bo_diem_lech_ten_mien(da, ls):
-    """25/12 (điểm 42 TT12 / 43 TT13): tên miền của TT13 đã chuyển cho TT12, nhưng bản ghi kiểm cũ của TT13 vẫn nằm trong lịch sử
-    → Giám sát hiện cam TT12 dưới tên TT13 (hai ô chung một link xem). Bản ghi chỉ còn giá trị khi tên miền nó dùng lúc kiểm
-    vẫn là tên miền của chính điểm đó; điểm hết tên miền / đã đổi tên miền thì bỏ bản ghi cũ, chờ kiểm lại. Ghim dùng chung modem không đụng."""
-    diem = da.get("diem", {})
-    def con(p):
-        d = diem.get(str(p.get("stt")))
-        if d is None or (d.get("chung") or {}).get("stt"):
-            return True
-        nay = str(d.get("domain") or "").strip().lower()
-        return bool(nay) and str(p.get("domain") or "").strip().lower() in ("", nay)
-    if ls.get("diem"):
-        ls["diem"] = [p for p in ls["diem"] if con(p)]
-    if ls.get("ngoai_luot"):
-        ls["ngoai_luot"] = {k: p for k, p in ls["ngoai_luot"].items() if con(p)}
-    return ls
-
-
 def tuxa_gan_nhat(ma):
     """2.17.3: trả JSON đã đọc được (file hỏng thì cất .hong, trả "") — không bao giờ đưa chuỗi hỏng sang màn Giám sát."""
     import camlink_tuxa as T
     ls = T.doc_lich_su(GOC, ma)
     if not ls:
         return ""
-    try:
-        _bo_diem_lech_ten_mien(_doc_du_an(ma), ls)
-    except Exception:
-        pass
     gan_so_hien(ma, ls)
     try:      # 2.17.7: Giám sát ghi đúng phạm vi "đã quét X/Y điểm có tên miền"
         ls["so_diem_tm"] = sum(1 for d in _doc_du_an(ma).get("diem", {}).values() if d.get("domain") and not (d.get("chung") or {}).get("stt"))
