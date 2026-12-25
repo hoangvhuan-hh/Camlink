@@ -144,3 +144,14 @@ kt("Z8: bấm Sửa điểm 42 từ màn Kiểm tra (màn hình gửi cả bản
 T.ghi_lich_su(G, ma3, {"du_an": "PL8", "luc": "x", "diem": [], "ngoai_luot": {"9": p43}})
 T.kiem_du_an(G, K._doc_du_an(ma3), ma3, cd, log=lambda s: None, tu_sua=False)      # quét cả dự án, KHÔNG có danh sách "không chọn quét"
 kt("Z9: quét không kèm danh sách chọn điểm cũng giữ kết quả cũ của điểm 43", len((trong_ls("9") or {}).get("cam") or []) == 2)
+
+# ---- 25/12 21:47–22:01 (anh Huan: tên miền thật của điểm 43 đang sống mà app chưa gắn; "muốn add lại phải vào modem?") — KHÔNG:
+# gắn tên miền chỉ ghi vào hồ sơ app, rồi lấy hình qua Internet; không đăng nhập modem, không đổi gì trên cam.
+d = K._doc_du_an(ma3); d["diem"]["9"]["domain"] = ""; K._ghi_du_an(ma3, d)
+T.ghi_lich_su(G, ma3, {"du_an": "PL8", "luc": "x", "diem": [], "ngoai_luot": {}})
+cam("127.0.4.2", 8080, 554); cam("127.0.4.2", 8081, 5541); time.sleep(0.3)
+K.luu_cai_dat("admin", "Abc@12345", "", "")
+kt("Z10: gắn tay tên miền đang sống cho điểm chưa có tên miền → nhận", K.dat_ten_mien_tay(ma3, "9", "pl2.ddns.net") == "")
+p9 = json.loads(K.tuxa_kiem_diem(ma3, "9", None))
+kt("Z10: lấy hình qua tên miền xong, điểm 43 có 2 cam lên kèm link xem", sum(1 for c in p9["cam"] if c["muc"] == "xanh" and c.get("live")) == 2)
+kt("Z10: và nằm trong lịch sử (thứ lưới Giám sát đọc) — mở Giám sát là thấy", sum(1 for c in (trong_ls("9") or {}).get("cam") or [] if c.get("live")) == 2)

@@ -983,7 +983,7 @@ class MainActivity : Activity() {
                 val giu = d.optString("giu")
                 if (giu.isEmpty() && d.optString("chay_ip").isNotEmpty()) AlertDialog.Builder(this).setTitle("Tên miền đang chạy, chưa gắn điểm nào")
                     .setMessage("${d.optString("domain")} đang trỏ về IP ${d.optString("chay_ip")} và chưa gắn cho điểm nào trong app — thường là cam của chính điểm này đã cài tay.\n\nGắn cho $day?")
-                    .setPositiveButton("Gắn, chỉ lấy hình") { _, _ -> chot(i); kiemTraTuXa(ma, stt, core.callAttr("ten_diem", ma, stt).toString()) }
+                    .setPositiveButton("Gắn, chỉ lấy hình") { _, _ -> chot(i); ganRoiLayHinh(ma, stt, day) }
                     .setNeutralButton("Gắn rồi cài lại") { _, _ -> chot(i); xacNhanCaiThat(ma, stt, m, canhBao) }
                     .setNegativeButton("Chọn cái khác") { _, _ -> tatCaTenMien(ma, stt, m, canhBao) }.show()
                 else if (giu.isEmpty() || giu == stt) { chot(i); xacNhanCaiThat(ma, stt, m, canhBao) }
@@ -1451,6 +1451,22 @@ class MainActivity : Activity() {
                 if (j.isEmpty()) nhatKy.ghi("Chưa có lần chạy nào có sơ đồ.")
                 else startActivity(Intent(this, SoDoActivity::class.java).putExtra("du_lieu", j))
             }
+        }
+    }
+
+    /** 25/12: tên miền đang sống vừa gắn cho điểm → vào cam qua Internet lấy hình và ghi vào lịch sử để Giám sát hiện. Chỉ đọc: không vào modem, không đổi gì trên cam. */
+    private fun ganRoiLayHinh(ma: String, stt: String, ten: String) {
+        log.text = ""
+        chayNen("LẤY HÌNH QUA TÊN MIỀN · $ten", coTomTat = false) {
+            if (!ganDiDong(true)) nhatKy.ghi("⚠ Không bật được 4G — đang lấy hình qua WiFi.")
+            try {
+                nhatKy.ghi("Chỉ đọc qua Internet — không vào modem, không đổi gì trên cam.")
+                val p = org.json.JSONObject(core.callAttr("tuxa_kiem_diem", ma, stt, nhatKy).toString())
+                val cs = p.optJSONArray("cam"); var len = 0
+                if (cs != null) for (i in 0 until cs.length()) if (cs.getJSONObject(i).optString("muc") == "xanh") len++
+                nhatKy.ghi(if (len > 0) "✔ $ten: $len cam có hình — mở Giám sát để xem." else "✖ $ten: chưa lấy được hình qua tên miền này (${p.optString("tong")}).")
+            } catch (e: Exception) { nhatKy.ghi("✖ Lấy hình lỗi: ${e.message?.take(120)}") } finally { ganDiDong(false) }
+            null
         }
     }
 

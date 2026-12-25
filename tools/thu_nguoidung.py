@@ -361,7 +361,8 @@ _mn = open(os.path.join(_kdir, "MainActivity.kt"), encoding="utf-8").read()
 _tm = _mn[_mn.find("private fun tatCaTenMien("):]; _tm = _tm[:_tm.find("\n    }\n") + 6]
 kt("N40a: hộp chọn tên miền không in số nội bộ của điểm ($stt / $giu) ra chữ cho người dùng", "điểm $stt" not in _tm and "điểm $giu" not in _tm and "Điểm $stt" not in _tm)
 kt("N40b: tên miền đang chạy mà CHƯA gắn điểm nào → nói đúng (thường là cam của chính điểm này), không doạ 'điểm kia mất tên miền'", "điểm kia mất tên miền" not in _tm and "chưa gắn cho điểm nào" in _tm)
-kt("N40c: có lối gắn rồi chỉ lấy hình, không bắt cài lại cam", "chỉ lấy hình" in _tm and "kiemTraTuXa(ma, stt" in _tm)
+_lh = _mn[_mn.find("private fun ganRoiLayHinh("):][:900]
+kt("N40c: có lối gắn rồi chỉ lấy hình, không bắt cài lại cam — và hình phải vào lịch sử cho Giám sát (tuxa_kiem_diem), có nhật ký", "chỉ lấy hình" in _tm and "ganRoiLayHinh(ma, stt" in _tm and '"tuxa_kiem_diem", ma, stt, nhatKy' in _lh)
 
 # N39 (25/12 19:31, anh Huan: bấm Xóa khung → OK → khung vẫn đứng nguyên): bấm xong khung phải mất NGAY, có hộp tiến trình nghe lõi nói, không bấm chồng
 _gs = open(os.path.join(_kdir, "GiamSatActivity.kt"), encoding="utf-8").read()
