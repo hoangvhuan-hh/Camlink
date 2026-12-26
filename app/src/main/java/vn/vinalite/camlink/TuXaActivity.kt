@@ -835,6 +835,10 @@ class TuXaActivity : Activity() {
             h.addView(chu("Bấm \"Xuất Excel + gửi\" để nhận kèm file khảo sát đã hiệu chỉnh.", 12f, mau = "#5B6776"))
             tt.addView(h)
         }
+        try {      // 26/12: điểm đã bỏ / dời — không tính vào báo cáo, xem và khôi phục ở đây
+            val bo = JSONArray(core.callAttr("ds_diem_da_bo", ma).toString())
+            if (bo.length() > 0) tt.addView(link("♻ Điểm đã bỏ / dời (${bo.length()}) — không tính vào báo cáo · bấm để xem, khôi phục") { xemDiemDaBo(bo) })
+        } catch (_: Exception) {}
         val dsLa = k.optJSONArray("cam_la")
         if (dsLa != null && dsLa.length() > 0) {
             val la = the("#7A1FA2", "#F3E8FA")
@@ -892,7 +896,8 @@ class TuXaActivity : Activity() {
         val wm = p.optString("web_modem")
         if (wm.isNotEmpty()) t.addView(link("🌐 Web modem: $wm") { moLink(wm) })
         t.addView(chu(p.optString("ghi_so"), 12f, mau = "#5B6776"))
-        t.addView(link("✎ Sửa số cam của điểm này") { suaSoCam(p) })      // 19/12: số cam thực tế do người dùng chốt, ngồi ở đâu cũng sửa được
+        t.addView(link("✎ Sửa số cam của điểm này") { suaSoCam(p) })
+        t.addView(link("🚫 Điểm đã bỏ / dời — đưa ra khỏi báo cáo") { boDiem(p) })      // 26/12: điểm không còn (dời chỗ, cấp tên miền khác) không được nằm lại làm "cam không lên"      // 19/12: số cam thực tế do người dùng chốt, ngồi ở đâu cũng sửa được
         val cb = p.optJSONArray("canh_bao")
         if (cb != null) for (i in 0 until cb.length()) t.addView(chu("⚠ ${cb.getString(i)}", 13f, true, "#B42318"))
         if (muc != "xanh") theChanDoan(p)?.let { t.addView(it) }
@@ -1224,6 +1229,63 @@ class TuXaActivity : Activity() {
             val dc = JSONObject(core.callAttr("doi_chieu_json", ma, (k.optJSONArray("diem") ?: JSONArray()).toString()).toString())
             for (ten in listOf("tong_kh", "dat_kh", "lech", "chua_ghi", "diem_mat")) if (dc.has(ten)) k.put(ten, dc.get(ten))
         } catch (_: Exception) { }
+    }
+
+    /** Nạp lại bảng từ kết quả lõi đang lưu (sau khi bỏ / khôi phục một điểm): danh sách điểm, số cam đạt và tổng đổi ngay. */
+    private fun napLaiBang(ghiChu: String) {
+        try {
+            val j = core.callAttr("tuxa_gan_nhat", ma).toString()
+            if (j.isEmpty()) return
+            val k = JSONObject(j)
+            val ds = k.optJSONArray("diem") ?: JSONArray()
+            var tong = 0; var dat = 0
+            for (i in 0 until ds.length()) {
+                val cs = ds.getJSONObject(i).optJSONArray("cam") ?: continue
+                for (c in 0 until cs.length()) { tong++; if (cs.getJSONObject(c).optString("muc") == "xanh") dat++ }
+            }
+            k.put("tong_cam", tong); k.put("dat", dat)
+            ketQua = k
+            tinhLaiTong()
+            veBang(ghiChu)
+        } catch (e: Exception) { nk.ghi("✖ ${e.message}") }
+    }
+
+    private fun boDiem(p: JSONObject) {
+        val stt = p.optString("stt")
+        val dom = p.optString("domain")
+        AlertDialog.Builder(this)
+            .setTitle("Điểm ${soHien(p)}. ${p.optString("ten")} đã bỏ / dời?")
+            .setMessage("Đưa điểm này" + (if (dom.isNotEmpty()) " và tên miền $dom" else "") + " ra khỏi báo cáo: không quét, không tính vào tổng cam, hồ sơ, Excel, danh sách tên miền.\n\nKhông xoá dữ liệu — bấm nhầm thì khôi phục ở dòng \"Điểm đã bỏ / dời\" đầu bảng.")
+            .setPositiveButton("Đúng, đã bỏ") { _, _ ->
+                try {
+                    val r = core.callAttr("bo_diem", ma, stt).toString()
+                    nk.ghi("🚫 $r")
+                    napLaiBang(r)
+                } catch (e: Exception) { nk.ghi("✖ ${e.message}") }
+            }
+            .setNegativeButton("Huỷ", null)
+            .show()
+    }
+
+    private fun xemDiemDaBo(bo: JSONArray) {
+        val nhan = (0 until bo.length()).map { i -> bo.getJSONObject(i).let { "Điểm ${it.optString("so_hien")}. ${it.optString("ten")} · ${it.optInt("so")} cam" + (if (it.optString("domain").isNotEmpty()) "\n${it.optString("domain")}" else "") } }
+        AlertDialog.Builder(this)
+            .setTitle("Điểm đã bỏ / dời — bấm một điểm để khôi phục")
+            .setItems(nhan.toTypedArray()) { _, i ->
+                val x = bo.getJSONObject(i)
+                AlertDialog.Builder(this)
+                    .setMessage("Khôi phục điểm ${x.optString("so_hien")}. ${x.optString("ten")} vào báo cáo như trước?")
+                    .setPositiveButton("Khôi phục") { _, _ ->
+                        try {
+                            val r = core.callAttr("khoi_phuc_diem", ma, x.optString("stt")).toString()
+                            nk.ghi("♻ $r")
+                            napLaiBang(r)
+                        } catch (e: Exception) { nk.ghi("✖ ${e.message}") }
+                    }
+                    .setNegativeButton("Huỷ", null).show()
+            }
+            .setNegativeButton("Đóng", null)
+            .show()
     }
 
     private fun thayDiem(moi: JSONObject) {

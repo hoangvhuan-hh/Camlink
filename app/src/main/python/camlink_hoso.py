@@ -304,8 +304,8 @@ def du_lieu(goc, ma):
     ds = []
     for k in sorted(diem, key=_so):
         d = diem[k]
-        if lm and d.get("lm_mat"):
-            continue      # điểm không còn trên LiteMark: không thuộc hệ thống hiện tại
+        if (lm and d.get("lm_mat")) or d.get("da_bo"):
+            continue      # điểm không còn trên LiteMark / người dùng đánh dấu đã bỏ: không thuộc hệ thống hiện tại
         c = K._chung(d)
         a = str(c["stt"]) if c else k
         tat_ca = cam_cua_modem(a) if a in diem else {}

@@ -356,6 +356,14 @@ kt("N37 (hai khung cùng URL không cướp luồng nhau): BoPhat khoá dang/can
    "dang = HashMap<FrameLayout, MediaPlayer>" in _bp and "canh = HashMap<FrameLayout, Runnable>" in _bp
    and "dang = HashMap<String" not in _bp and "fun dungKhung(khung: FrameLayout)" in _bp)
 
+# N41 (26/12, anh Huan: tt-duongso7kcn là điểm đã bỏ mà vẫn nằm trong báo cáo): nút "Điểm đã bỏ / dời" ở thẻ điểm màn Kiểm tra + mục khôi phục
+_tx = open(os.path.join(_kdir, "TuXaActivity.kt"), encoding="utf-8").read()
+kt("N41a: thẻ điểm có nút 'Điểm đã bỏ / dời', bấm là HỎI xác nhận (số ghim + tên + tên miền) rồi mới gọi lõi", "Điểm đã bỏ / dời" in _tx and 0 < _tx.find("private fun boDiem(") and _tx[_tx.find("private fun boDiem("):][:1500].find("AlertDialog.Builder") < _tx[_tx.find("private fun boDiem("):][:1500].find('callAttr("bo_diem"'))
+_bd = _tx[_tx.find("private fun boDiem("):][:1500]
+kt("N41b: hộp xác nhận dùng số ghim, nói rõ không xoá dữ liệu và khôi phục được", "soHien(p)" in _bd and "Điểm $stt" not in _bd and "khôi phục" in _bd.lower())
+kt("N41c: đầu bảng có mục 'Điểm đã bỏ' để xem và khôi phục (chỉ hiện khi có)", '"ds_diem_da_bo"' in _tx and '"khoi_phuc_diem"' in _tx)
+kt("N41d: bỏ / khôi phục xong màn hình nạp lại bảng và tổng ngay", _tx.count("napLaiBang(") >= 3)
+
 # N40 (25/12 21:47, anh Huan: chọn đúng tên miền của điểm 43 thì app doạ "đã cài ở một điểm… điểm kia mất tên miền", lại in "điểm 42" là số nội bộ)
 _mn = open(os.path.join(_kdir, "MainActivity.kt"), encoding="utf-8").read()
 _tm = _mn[_mn.find("private fun tatCaTenMien("):]; _tm = _tm[:_tm.find("\n    }\n") + 6]

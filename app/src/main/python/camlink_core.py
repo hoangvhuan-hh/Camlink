@@ -2099,7 +2099,7 @@ def tuxa_chon_diem(ma):
     out = []
     for k in sorted(da.get("diem", {}), key=lambda x: int(x) if str(x).isdigit() else 9999):
         d = da["diem"][k]
-        if not d.get("domain") or (d.get("chung") or {}).get("stt"):
+        if not d.get("domain") or (d.get("chung") or {}).get("stt") or d.get("da_bo"):
             continue
         ly = diem_da_cai(da, k, ls)
         moi_cai = bool((da.get("da_xong") or {}).get(k) or ((da.get("ho_so") or {}).get(k) or {}).get("cam"))
@@ -2355,6 +2355,8 @@ def tat_ca_ten_mien(ma, stt):
     out = []
     for i, k in enumerate(da.get("kho_ddns", [])):
         giu = str(k.get("dung") or "")
+        if k.get("da_bo") or (giu and (da["diem"].get(giu) or {}).get("da_bo")):
+            continue      # tên miền của điểm đã bỏ / dời: không đưa ra cho điểm khác chọn (khôi phục điểm thì có lại)
         da_cai = ""
         if giu and giu != str(stt):
             try:
@@ -2629,7 +2631,7 @@ def do_ddns(ma, ep=False):
         except Exception:
             pass
         da, ls = _doc_du_an(ma), _lich_su_kiem(ma)
-        diem = {k: d for k, d in da.get("diem", {}).items() if d.get("domain") and not _chung(d) and not d.get("lm_mat")}
+        diem = {k: d for k, d in da.get("diem", {}).items() if d.get("domain") and not _chung(d) and not d.get("lm_mat") and not d.get("da_bo")}
         if not diem:
             return khong
         with ThreadPoolExecutor(24) as ex:
@@ -2704,6 +2706,8 @@ def giam_sat_ds(ma):
         ls["diem"] = ls.get("diem", []) + [p for k, p in (ls.get("ngoai_luot") or {}).items() if k not in co and any(c.get("live") for c in p.get("cam", []))]
         ls["diem"] = [p for p in ls["diem"] if r.get(str(p.get("stt")), {}).get("thay") and not r[str(p["stt"])]["mat"]]
         gan_so_hien(ma, ls)
+    bo = {k for k, d in da.get("diem", {}).items() if d.get("da_bo")}
+    ls["diem"] = [p for p in ls.get("diem", []) if str(p.get("stt")) not in bo]
     so = lambda p: str(p.get("so_hien") or p.get("stt"))
     ls["diem"] = sorted(ls.get("diem", []), key=lambda p: int(so(p)) if so(p).isdigit() else 9999)
     return json.dumps(ls, ensure_ascii=False) if ls["diem"] else ""
@@ -2771,6 +2775,65 @@ def tuxa_excel(json_kq):
 def ten_sua(viec):
     import camlink_tuxa as T
     return T.TEN_SUA.get(viec, viec)
+
+
+# ---------------- ĐIỂM ĐÃ BỎ / DỜI (26/12/2026, anh Huan: TT50 tt-duongso7kcn, TT42 tt-congquandoi vẫn nằm trong báo cáo) ----------------
+# Chỉ ĐÁNH DẤU, không xoá: hồ sơ điểm, tên miền, kết quả kiểm cũ còn nguyên trong file → khôi phục được y nguyên.
+# Điểm có dấu này ra khỏi: quét, tổng cam, lưới Giám sát, hồ sơ, Excel, danh sách tên miền, dò DDNS lúc mở app.
+
+def _chuyen_lich_su_diem(ma, stt, an):
+    import camlink_tuxa as T
+    stt = str(stt)
+    def _lam(ls):
+        nl = ls.setdefault("ngoai_luot", {})
+        if an:
+            for p in [x for x in ls.get("diem", []) if str(x.get("stt")) == stt]:
+                nl[stt] = p
+            ls["diem"] = [x for x in ls.get("diem", []) if str(x.get("stt")) != stt]
+        elif stt in nl and not any(str(x.get("stt")) == stt for x in ls.get("diem", [])):
+            ls.setdefault("diem", []).append(nl.pop(stt))
+    try:
+        T.sua_lich_su(GOC, ma, _lam)
+    except (OSError, ValueError, KeyError):
+        pass
+
+
+def bo_diem(ma, stt):
+    """Người dùng xác nhận điểm này đã bỏ / dời đi. Trả câu báo (dùng số ghim)."""
+    stt = str(stt)
+    da = _doc_du_an(ma)
+    d = da["diem"][stt]
+    d["da_bo"] = {"luc": time.strftime("%d/%m/%Y %H:%M")}
+    for k in da.get("kho_ddns") or []:
+        if str(k.get("dung") or "") == stt or (d.get("domain") and str(k.get("domain") or "").lower() == str(d["domain"]).lower()):
+            k["da_bo"] = True
+    if isinstance(da.get("chon_quet"), list):
+        da["chon_quet"] = [k for k in da["chon_quet"] if str(k) != stt]
+    _ghi_du_an(ma, da)
+    _chuyen_lich_su_diem(ma, stt, an=True)
+    return (f"Đã đưa điểm {_so_hien(d, stt)}: {d.get('ten', '')}" + (f" ({d['domain']})" if d.get("domain") else "") +
+            f" ra khỏi báo cáo — bớt {int(d.get('so') or 0)} cam trong tổng. Không xoá dữ liệu: khôi phục ở mục \"Điểm đã bỏ\".")
+
+
+def khoi_phuc_diem(ma, stt):
+    stt = str(stt)
+    da = _doc_du_an(ma)
+    d = da["diem"][stt]
+    d.pop("da_bo", None)
+    for k in da.get("kho_ddns") or []:
+        if str(k.get("dung") or "") == stt or (d.get("domain") and str(k.get("domain") or "").lower() == str(d["domain"]).lower()):
+            k.pop("da_bo", None)
+    _ghi_du_an(ma, da)
+    _chuyen_lich_su_diem(ma, stt, an=False)
+    return f"Đã khôi phục điểm {_so_hien(d, stt)}: {d.get('ten', '')} — tính lại vào báo cáo như trước."
+
+
+def ds_diem_da_bo(ma):
+    da = _doc_du_an(ma)
+    ra = [{"stt": k, "so_hien": str(_so_hien(d, k)), "ten": d.get("ten", ""), "domain": d.get("domain", ""), "so": int(d.get("so") or 0),
+           "luc": (d["da_bo"] or {}).get("luc", "") if isinstance(d.get("da_bo"), dict) else ""} for k, d in da.get("diem", {}).items() if d.get("da_bo")]
+    ra.sort(key=lambda x: int(x["so_hien"]) if x["so_hien"].isdigit() else 9999)
+    return json.dumps(ra, ensure_ascii=False)
 
 
 def sua_so_cam(ma, stt, n):
@@ -3685,7 +3748,7 @@ def _tien_do_tung_diem(ma, da, ls):
         tay = (da.get("cai_tay") or {}).get(k)
         if tay is not None:
             cai, can_cu = int(tay), "sửa tay"
-        mat = bool(lm and d.get("lm_mat"))
+        mat = bool((lm and d.get("lm_mat")) or d.get("da_bo"))      # 26/12: điểm người dùng đánh dấu "đã bỏ / dời" cũng không thuộc hệ thống hiện tại
         ra.append({"stt": k, "so_hien": _so_hien(d, k), "ten": d.get("ten", ""), "tong": tong, "cai": cai if mat else min(tong, cai), "thay": cai, "can_cu": can_cu, "mat": mat, "chua_ghi": not tong and not mat})
     return ra
 

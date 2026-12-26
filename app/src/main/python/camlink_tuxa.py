@@ -970,6 +970,8 @@ def kiem_du_an(goc, da, ma, cd, log=print, chi_diem=None, tu_sua=True, nhanh=Fal
     os.makedirs(anh_dir, exist_ok=True)
     diem = da["diem"]
     ds = [k for k in diem if not chi_diem or k in chi_diem]
+    if not chi_diem:      # 26/12: điểm người dùng đánh dấu đã bỏ / dời — không quét, không báo "không lên" (kiểm riêng đúng điểm đó thì vẫn cho)
+        ds = [k for k in ds if not diem[k].get("da_bo")]
     chung = [k for k in ds if (diem[k].get("chung") or {}).get("stt")]      # ghim không có modem riêng: cam của nó nằm trên modem điểm khác → không quét riêng
     ds = [k for k in ds if k not in chung]
     chua_cai = [k for k in ds if not diem[k].get("domain")]   # dự án tạo từ LiteMark: điểm chưa cài thì chưa có tên miền
@@ -1833,6 +1835,8 @@ def xuat_khao_sat_hieu_chinh(goc, da, kq):
         hc.setdefault(h["stt"], []).append(h)
     theo = {p["stt"]: p for p in kq["diem"]}
     for stt, d in xep_so(da["diem"].items(), lambda x: so_diem(dict(x[1], stt=x[0]))):
+        if d.get("da_bo"):
+            continue      # điểm đã bỏ / dời: không thuộc hệ thống hiện tại
         p = theo.get(stt, {})
         so_f, bs_f = int(d.get("so") or 0), int(d.get("bs") or 0)
         hs = hc.get(stt, [])
