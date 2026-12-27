@@ -2382,6 +2382,7 @@ def chuyen_ten_mien(ma, stt, i):
         k["dung"] = ""
     dom = L.gan_ten_mien(da, stt, int(i), "người dùng chọn")
     _ghi_du_an(ma, da)
+    _bao_lm_ten_mien(ma, stt, giu if giu != str(stt) else "")
     return dom
 
 
@@ -2448,6 +2449,7 @@ def gan_ten_mien(ma, stt, i):
     da = _doc_du_an(ma)
     d = L.gan_ten_mien(da, stt, i)
     _ghi_du_an(ma, da)
+    _bao_lm_ten_mien(ma, stt)
     return d
 
 
@@ -2811,6 +2813,10 @@ def _bao_lm_sau_bo(ma):
             import camlink_litemark as L
             if not L.lien_ket(ma).get("id"):
                 return
+            try:
+                L.gui_bu_gan(ma, lambda *_: None)      # dòng "Tên miền" của ghim (xếp hàng ở _bao_lm_ten_mien)
+            except Exception:
+                pass
             ls = T.doc_lich_su(GOC, ma)
             if ls:
                 L.goi_canh_bao(ma, dict(ls, diem=list(ls.get("diem", []))), PHIEN_BAN_LOI, lambda *_: None, _doc_du_an(ma))
@@ -2818,6 +2824,22 @@ def _bao_lm_sau_bo(ma):
             pass
     _LM_BO = threading.Thread(target=_lam, daemon=True)
     _LM_BO.start()
+
+
+def _bao_lm_ten_mien(ma, *cac_stt):
+    """2.40.2 — sau khi người dùng đổi / gắn tên miền, bỏ / khôi phục điểm: ghim LiteMark của các điểm đó mang đúng tên miền hiện tại (trống nếu không còn),
+    và cảnh báo đo theo tên miền cũ được xoá ngay. Chạy nền; không có mạng thì nằm hàng đợi, lượt sau gửi bù."""
+    try:
+        import camlink_litemark as L
+        if not L.lien_ket(ma).get("id"):
+            return
+        da = _doc_du_an(ma)
+        for s in cac_stt:
+            if s:
+                L.xep_ten_mien(ma, da, str(s))
+        _bao_lm_sau_bo(ma)
+    except Exception:
+        pass
 
 
 def bo_diem(ma, stt):
@@ -2833,7 +2855,7 @@ def bo_diem(ma, stt):
         da["chon_quet"] = [k for k in da["chon_quet"] if str(k) != stt]
     _ghi_du_an(ma, da)
     _chuyen_lich_su_diem(ma, stt, an=True)
-    _bao_lm_sau_bo(ma)
+    _bao_lm_ten_mien(ma, stt)
     return (f"Đã đưa điểm {_so_hien(d, stt)}: {d.get('ten', '')}" + (f" ({d['domain']})" if d.get("domain") else "") +
             f" ra khỏi báo cáo — bớt {int(d.get('so') or 0)} cam trong tổng. Không xoá dữ liệu: khôi phục ở mục \"Điểm đã bỏ\".")
 
@@ -2848,7 +2870,7 @@ def khoi_phuc_diem(ma, stt):
             k.pop("da_bo", None)
     _ghi_du_an(ma, da)
     _chuyen_lich_su_diem(ma, stt, an=False)
-    _bao_lm_sau_bo(ma)
+    _bao_lm_ten_mien(ma, stt)
     return f"Đã khôi phục điểm {_so_hien(d, stt)}: {d.get('ten', '')} — tính lại vào báo cáo như trước."
 
 
@@ -3982,6 +4004,7 @@ def dat_ten_mien_tay(ma, stt, domain, u="", p=""):
     k["dung"] = str(stt)
     x.update(domain=dom, u=u, p=p, dom_nguon=f"nhập tay tại cột {time.strftime('%d/%m %H:%M')}")
     _ghi_du_an(ma, da)
+    _bao_lm_ten_mien(ma, stt)
     return ""
 
 

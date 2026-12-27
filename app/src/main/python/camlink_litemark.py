@@ -425,6 +425,17 @@ def goi_canh_bao(ma, kq, phien_ban, log=print, da=None):
     import camlink_tuxa as T
     diem_dat, diem_loi = [], []
     for p in kq.get("diem", []):
+        d0 = dm.get(str(p["stt"]), {})
+        if not p.get("lm_stt_that"):
+            # 27/12: điểm KHÔNG CÒN GHIM trên LiteMark vẫn nhớ số ghim cũ, số đó nay là của ghim khác (TT42 nhớ số 20 = ghim TT32) → không gửi gì thay nó.
+            if d0.get("lm_mat"):
+                continue
+            # Kết quả đo theo tên miền CŨ (điểm vừa được đổi / gỡ tên miền): không còn nói gì về điểm → xoá cảnh báo cũ trên ghim, lượt quét sau báo theo tên miền mới.
+            tm_do, tm_nay = str(p.get("domain") or "").lower(), str(d0.get("domain") or "").lower()
+            da_chuyen = not tm_nay and "đã chuyển sang điểm" in str(d0.get("dom_nguon") or "")      # tên miền của điểm này người dùng vừa chuyển cho điểm khác
+            if da and tm_do and tm_do != tm_nay and (tm_nay or da_chuyen) and not (d0.get("chung") or {}).get("stt"):
+                diem_dat.append(lm(p))
+                continue
         mp = T.cam_chung(da, p["stt"]) if da else {}      # {số cam: ghim khác đang mang cam đó}
         if not mp:      # điểm thường (mọi cam ở đúng ghim đặt modem): bản tin giữ nguyên như trước
             if p["muc"] == "xanh":
@@ -453,10 +464,14 @@ def goi_canh_bao(ma, kq, phien_ban, log=print, da=None):
                                  "chua_chac_ghim": not dm.get(g, {}).get("lm_chac", True), "cam": [cam_gui(c) for c in cs]})
     # 27/12: điểm người dùng đánh dấu ĐÃ BỎ / DỜI không còn được quét nên không có trong bản tin → cảnh báo cũ nằm lại trên ghim LiteMark mãi.
     # Đưa ghim của nó vào danh sách "xoá cảnh báo cũ" ở MỌI bản tin; không bao giờ báo lỗi cho ghim đó.
-    bo = {str(d.get("lm_stt") or k) for k, d in dm.items() if d.get("da_bo")}
+    # 27/12 (2.40.2): chỉ ghim CÒN THẬT của điểm đã bỏ; số ghim mà một điểm đang chạy cũng mang thì là của điểm đó (không che lỗi thật của nó).
+    song = {str(d.get("lm_stt") or k) for k, d in dm.items() if not d.get("da_bo") and not d.get("lm_mat")}
+    bo = {str(d.get("lm_stt") or k) for k, d in dm.items() if d.get("da_bo") and not d.get("lm_mat")} - song
     if bo:
         diem_loi = [x for x in diem_loi if str(x["stt"]) not in bo]
         diem_dat = list(dict.fromkeys([*diem_dat, *sorted(bo)]))
+    co_loi = {str(x["stt"]) for x in diem_loi}
+    diem_dat = [g for g in dict.fromkeys(diem_dat) if g not in co_loi]      # một ghim không vừa "xoá cảnh báo" vừa "có lỗi"
     than = {"luc": time.strftime("%Y-%m-%dT%H:%M:%S%z")[:-2] + ":" + time.strftime("%z")[-2:], "nguon": "camlink", "phien_ban": phien_ban,
             "khong_tin_cay": kq.get("khong_tin_cay", ""), "tong": {"dat": kq.get("dat", 0), "tong": kq.get("tong_cam", 0)},
             "chi_bao_loi": True, "diem_dat": diem_dat, "diem": diem_loi}
@@ -941,6 +956,21 @@ def gan_ten_mien(da, stt, i, ly_do="chốt tại cột"):
     x.update(domain=d["domain"], u=d["u"], p=d["p"], dom_nguon=f"{ly_do} {time.strftime('%d/%m %H:%M')}: file dòng {d['no']} «{d['ten']}»")
     d["dung"] = str(stt)
     return d["domain"]
+
+
+def xep_ten_mien(ma, da, stt):
+    """2.40.2 — tên miền của điểm vừa đổi / gỡ, hoặc điểm vừa bỏ / khôi phục: xếp hàng ghi lại dòng "Tên miền" của ghim LiteMark theo hiện trạng.
+    Điểm đã bỏ hoặc không còn tên miền → ghi trống. Điểm không còn ghim trên LiteMark → không ghi (số ghim nó nhớ nay là của ghim khác)."""
+    d = (da.get("diem") or {}).get(str(stt)) or {}
+    if not lien_ket(ma).get("id") or not d.get("lm_stt") or d.get("lm_mat"):
+        return False
+    dom = "" if d.get("da_bo") else str(d.get("domain") or "")
+    hs = ((da.get("ho_so") or {}).get(str(stt)) or {}) if dom else {}
+    cho = _doc(f"gan_{ma}.json", {})
+    cho[str(d["lm_stt"])] = {"domain": dom, "mac": [c.get("mac", "") for c in hs.get("cam", []) if c.get("mac")], "ip": hs.get("wan", ""), "so_cam_thuc": len(hs.get("cam", [])),
+                             "luc": time.strftime("%Y-%m-%dT%H:%M:%S%z")[:-2] + ":" + time.strftime("%z")[-2:], "nguon": "camlink"}
+    _ghi(f"gan_{ma}.json", cho)
+    return True
 
 
 def gan_nguoc(ma, da, stt, ho_so, log=print):
