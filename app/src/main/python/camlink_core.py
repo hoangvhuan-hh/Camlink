@@ -2798,6 +2798,28 @@ def _chuyen_lich_su_diem(ma, stt, an):
         pass
 
 
+_LM_BO = None      # luồng báo LiteMark sau khi bỏ / khôi phục điểm (bài thử chờ nó xong)
+
+
+def _bao_lm_sau_bo(ma):
+    """Báo LiteMark ngay (luồng nền, không chặn màn hình): ghim của điểm đã bỏ hết cảnh báo; khôi phục thì trạng thái theo lần kiểm gần nhất.
+    Không gửi được thì đã nằm trong hàng đợi, lượt sau gửi bù."""
+    global _LM_BO
+    def _lam():
+        try:
+            import camlink_tuxa as T
+            import camlink_litemark as L
+            if not L.lien_ket(ma).get("id"):
+                return
+            ls = T.doc_lich_su(GOC, ma)
+            if ls:
+                L.goi_canh_bao(ma, dict(ls, diem=list(ls.get("diem", []))), PHIEN_BAN_LOI, lambda *_: None, _doc_du_an(ma))
+        except Exception:
+            pass
+    _LM_BO = threading.Thread(target=_lam, daemon=True)
+    _LM_BO.start()
+
+
 def bo_diem(ma, stt):
     """Người dùng xác nhận điểm này đã bỏ / dời đi. Trả câu báo (dùng số ghim)."""
     stt = str(stt)
@@ -2811,6 +2833,7 @@ def bo_diem(ma, stt):
         da["chon_quet"] = [k for k in da["chon_quet"] if str(k) != stt]
     _ghi_du_an(ma, da)
     _chuyen_lich_su_diem(ma, stt, an=True)
+    _bao_lm_sau_bo(ma)
     return (f"Đã đưa điểm {_so_hien(d, stt)}: {d.get('ten', '')}" + (f" ({d['domain']})" if d.get("domain") else "") +
             f" ra khỏi báo cáo — bớt {int(d.get('so') or 0)} cam trong tổng. Không xoá dữ liệu: khôi phục ở mục \"Điểm đã bỏ\".")
 
@@ -2825,6 +2848,7 @@ def khoi_phuc_diem(ma, stt):
             k.pop("da_bo", None)
     _ghi_du_an(ma, da)
     _chuyen_lich_su_diem(ma, stt, an=False)
+    _bao_lm_sau_bo(ma)
     return f"Đã khôi phục điểm {_so_hien(d, stt)}: {d.get('ten', '')} — tính lại vào báo cáo như trước."
 
 

@@ -67,7 +67,24 @@ K._ghi_du_an(ma, da_)
 kt("B12: LiteMark đồng bộ lại (ghim còn bên đó) không tự đưa điểm đã bỏ trở lại, không sinh điểm mới", tong()["tong_kh"] == 1 and len(K._doc_du_an(ma)["diem"]) == 2 and K._doc_du_an(ma)["diem"]["4"].get("da_bo"))
 kt("B12: hồ sơ dự án LiteMark cũng không tính điểm đã bỏ", [x["ten"] for x in H.du_lieu(G, ma)["diem"]] == ["TT31"])
 
-r = K.khoi_phuc_diem(ma, "4")
+# ---- 27/12 (anh Huan mở LiteMark: ghim 46 TT50 và ghim của tt-congquandoi vẫn báo đỏ "TÊN MIỀN CHƯA GẮN LÊN CAM" từ lượt CamLink 10:15)
+# Điểm đã bỏ không còn được quét nên không nằm trong bản tin gửi LiteMark → cảnh báo cũ nằm lại mãi. Phải báo LiteMark xoá cảnh báo của ghim đó:
+# ngay lúc bấm "Điểm đã bỏ" và ở mọi bản tin sau. Không gọi mạng thật: thay hàm gửi bằng hàm ghi lại.
+gui = []
+L._goi = lambda duong, than=None, *a, **k: (gui.append((duong, json.loads(json.dumps(than)))), {"ok": True})[1]
+L.noi(ma, {"id": "ct1", "ten": "BD"})
+K.khoi_phuc_diem(ma, "4"); K._LM_BO and K._LM_BO.join(10); gui.clear()
+K.bo_diem(ma, "4"); K._LM_BO.join(10)
+cb = [x[1] for x in gui if x[0].endswith("/canh-bao")]
+kt("B15: vừa bấm 'Điểm đã bỏ' là CamLink gửi LiteMark bản tin xoá cảnh báo của ghim 46 (không chờ lượt quét sau)", len(cb) == 1 and "46" in cb[0]["diem_dat"] and all(str(x["stt"]) != "46" for x in cb[0]["diem"]))
+kt("B15: ghim còn lại (31) vẫn được báo đúng trạng thái của nó, không bị đụng", "31" in cb[0]["diem_dat"] or any(str(x["stt"]) == "31" for x in cb[0]["diem"]))
+gui.clear()
+kq3 = json.loads(K.tuxa_kiem(ma, None, False, None))
+cb = [x[1] for x in gui if x[0].endswith("/canh-bao")]
+kt("B16: mọi bản tin sau lượt quét cũng mang ghim 46 trong danh sách xoá cảnh báo", cb and "46" in cb[-1]["diem_dat"] and all(str(x["stt"]) != "46" for x in cb[-1]["diem"]))
+gui.clear()
+
+r = K.khoi_phuc_diem(ma, "4"); K._LM_BO and K._LM_BO.join(10)
 kt("B13: khôi phục → trả lời dùng số ghim; hồ sơ điểm y như trước khi bỏ", "46" in r and not K._doc_du_an(ma)["diem"]["4"].get("da_bo") and K._doc_du_an(ma)["diem"]["4"]["domain"] == "pl4.ddns.net")
 kt("B13: tổng về 3 cam, hộp chọn quét có lại, kết quả kiểm cũ hiện lại ngay", tong()["tong_kh"] == 3 and "4" in [x["stt"] for x in json.loads(K.tuxa_chon_diem(ma))] and stt_quet(json.loads(K.tuxa_gan_nhat(ma))) == ["2", "4"])
 kt("B13: tên miền của nó có lại trong danh sách, vẫn gắn đúng điểm", any(x["domain"] == "pl4.ddns.net" and x["giu"] == "4" for x in json.loads(K.tat_ca_ten_mien(ma, "2"))))

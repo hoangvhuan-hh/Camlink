@@ -451,6 +451,12 @@ def goi_canh_bao(ma, kq, phien_ban, log=print, da=None):
                 diem_loi.append({"stt": so_lm, "stt_camlink": p["stt"], "ten": dm.get(g, {}).get("ten", p["ten"]), "domain": p.get("domain", ""), "muc": muc,
                                  "tong": f"{dat_n}/{len(cs)} cam đạt" if cs else p["tong"],
                                  "chua_chac_ghim": not dm.get(g, {}).get("lm_chac", True), "cam": [cam_gui(c) for c in cs]})
+    # 27/12: điểm người dùng đánh dấu ĐÃ BỎ / DỜI không còn được quét nên không có trong bản tin → cảnh báo cũ nằm lại trên ghim LiteMark mãi.
+    # Đưa ghim của nó vào danh sách "xoá cảnh báo cũ" ở MỌI bản tin; không bao giờ báo lỗi cho ghim đó.
+    bo = {str(d.get("lm_stt") or k) for k, d in dm.items() if d.get("da_bo")}
+    if bo:
+        diem_loi = [x for x in diem_loi if str(x["stt"]) not in bo]
+        diem_dat = list(dict.fromkeys([*diem_dat, *sorted(bo)]))
     than = {"luc": time.strftime("%Y-%m-%dT%H:%M:%S%z")[:-2] + ":" + time.strftime("%z")[-2:], "nguon": "camlink", "phien_ban": phien_ban,
             "khong_tin_cay": kq.get("khong_tin_cay", ""), "tong": {"dat": kq.get("dat", 0), "tong": kq.get("tong_cam", 0)},
             "chi_bao_loi": True, "diem_dat": diem_dat, "diem": diem_loi}
