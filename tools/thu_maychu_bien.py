@@ -40,6 +40,8 @@ class NguonGia(M.Nguon):
 class MatGia:
     def quet(self, anh):
         i = int(anh[0, 0, 0])
+        if isinstance(BIEN.get(i), list):      # bãi đông xe: xe thứ k nằm ở hàng k, càng về sau càng nhỏ dần (vẫn đủ to để đọc)
+            return [{"lop": "motorcycle", "do_tin": .8, "x1": 10, "x2": 10 + 300 - 20 * k, "y1": 30 * k, "y2": 30 * k + 28} for k in range(len(BIEN[i]))]
         xe = [{"lop": "car", "do_tin": .8, "x1": 60, "x2": 60 + XE_RONG.get(i, 200), "y1": 60, "y2": 140}] if BIEN.get(i) else []
         return xe + [{"lop": "person", "do_tin": .9, "x1": 10, "x2": 30, "y1": 60, "y2": 140}]
 class DocGia:
@@ -47,6 +49,7 @@ class DocGia:
         GOI[0] += 1; i = int(anh[0, 0, 0])
         if i in HONG: raise RuntimeError("máy đọc biển hỏng")
         b = BIEN.get(i)
+        if isinstance(b, list): b = b[int(round((hop[1]) / 30))]
         return [dict({"tin": .97, "rong": 120, "hop": [130, 110, 190, 130]}, **(b if isinstance(b, dict) else {"chu": b}))] if b else []
 LAN = [{"vung": [[0, .3], [1, .3], [1, .9], [0, .9]], "huong": [[.8, .45], [.2, .45]]}]
 luat = V.tao("duong", [{"loai": "nguoc_chieu"}], LAN)
@@ -106,6 +109,10 @@ BIEN[2] = ""; time.sleep(.6); XE_RONG[2] = 90; BIEN[2] = "30A33918"; s.cam["duan
 c2 = next(x for x in S.goi(ma, "GET", "/cam")["ds"] if x["diem"] == "TT02")
 kt("U1: xe nhỏ trong hình (ô xe 90 điểm ảnh → biển chừng 27) → KHÔNG gọi máy đọc, vẫn nói rõ 'biển quá nhỏ'", GOI[0] == n and c2["bien"]["ma"] == "bien_nho" and "27" in c2["bien"]["chu"])
 BIEN[2] = ""; XE_RONG.clear()
+BIEN[3] = ["51F11111", "51F22222", "51F33333", "51F44444", "30A33918"]; s.cam["duan|3|1"].theo.bao.clear(); n = len([x for x in s.nhat_ky if x["diem"] == "TT03"])
+g = cho(lambda: len([x for x in s.nhat_ky if x["diem"] == "TT03" and x["bien"] == "30A33918" and x["loai"] == "bien_trung"]) == 1, 10)
+kt(f"U1b: bãi 5 xe cùng lúc, xe đang theo dõi là xe NHỎ NHẤT → vẫn tới lượt đọc và báo trong 10 giây (đo {g and round(g, 1)} giây)", g is not None)
+BIEN[3] = ""
 cu = S.goi(ma, "GET", "/bien")["ds"]; S.goi(ma, "POST", "/bien", {"ds": []}); cho(lambda: set(RONG.values()) == {1280}, 15)
 s.chua_co_dinh, s.nmc, s.t_bien, s.nhan = None, 0.4, 0.2, 2
 e = loi(S.goi, ma, "POST", "/bien", {"ds": cu})

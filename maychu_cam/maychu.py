@@ -36,7 +36,7 @@ NHIP = 4              # số lần quét mỗi giây mỗi cam
 XE = ("car", "motorcycle", "bus", "truck")
 BIEN_TREN_XE = 0.3    # biển rộng cỡ 3/10 bề ngang ô xe (ô tô lẫn xe máy nhìn thẳng)
 XE_NHO_NHAT = 150     # điểm ảnh bề ngang ô xe: nhỏ hơn thì biển dưới 45 điểm ảnh, chắc chắn không đọc nổi → không đem đi tìm biển
-XE_MOI_KHUNG = 2      # mỗi khung hình chỉ đọc 2 xe to nhất
+XE_MOI_KHUNG = 2      # mỗi khung hình đọc 2 xe, xoay vòng qua các xe đủ to
 MAT_HINH = 60         # giây không có hình → báo mất hình
 GIU_ANH = 7 * 86400
 log = logging.getLogger("canhcam")
@@ -201,6 +201,7 @@ class Cam:
         self.khoa = threading.Lock()
         self.dong_co = V.CanhViec(o["luat"])
         self.theo = B.TheoDoi(mc.ds_bien())
+        self.luot = 0
         self.mo_lai = False         # đổi cỡ hình (bật / tắt đọc biển) → nối lại ngay, không tính là cam hỏng
         self.moi = None             # (lúc, ảnh) chưa quét
         self.dang_quet = False
@@ -410,7 +411,9 @@ class MayChu:
                     try:
                         doc = doc or self.lop_bien()
                         het = [b for b in vat if b["lop"] in XE]
-                        xe = sorted((b for b in het if b["x2"] - b["x1"] >= XE_NHO_NHAT), key=lambda b: -(b["x2"] - b["x1"]) * (b["y2"] - b["y1"]))[:XE_MOI_KHUNG]
+                        du = sorted((b for b in het if b["x2"] - b["x1"] >= XE_NHO_NHAT), key=lambda b: (b["y1"], b["x1"]))
+                        xe = [du[(c.luot + k) % len(du)] for k in range(min(XE_MOI_KHUNG, len(du)))]      # đông xe thì xoay vòng: xe nào cũng tới lượt, không chỉ xe to nhất
+                        c.luot += len(xe)
                         if het and not xe:
                             c.theo.xe_nho(luc, BIEN_TREN_XE * max(b["x2"] - b["x1"] for b in het))
                         ds = [r for b in xe for r in doc.doc(anh, [b["x1"], b["y1"], b["x2"], b["y2"]])]
