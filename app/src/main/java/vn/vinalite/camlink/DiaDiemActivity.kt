@@ -144,9 +144,27 @@ class DiaDiemActivity : Activity() {
 
     private fun mangWifi(): Pair<String, String> {
         val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-        val d = wm.dhcpInfo ?: return Pair("", "")
         fun ip(v: Int) = if (v == 0) "" else "${v and 255}.${v shr 8 and 255}.${v shr 16 and 255}.${v shr 24 and 255}"
-        return Pair(ip(d.ipAddress), ip(d.gateway))
+        val d = wm.dhcpInfo
+        var may = if (d == null) "" else ip(d.ipAddress)
+        // 30/12 · mạng không có modem (đầu ghi + switch) thường phải đặt IP tay cho điện thoại → máy không báo qua DHCP: tự đọc IP đang có của cổng WiFi / dây
+        if (may.isEmpty()) may = ipNoiBo()
+        return Pair(may, if (d == null) "" else ip(d.gateway))
+    }
+
+    private fun ipNoiBo(): String {
+        try {
+            val ds = java.net.NetworkInterface.getNetworkInterfaces() ?: return ""
+            for (ni in java.util.Collections.list(ds)) {
+                if (!ni.isUp || ni.isLoopback) continue
+                val ten = ni.name.lowercase()
+                if (!(ten.startsWith("wlan") || ten.startsWith("eth"))) continue
+                for (a in java.util.Collections.list(ni.inetAddresses)) {
+                    if (a is java.net.Inet4Address && a.isSiteLocalAddress) return a.hostAddress ?: ""
+                }
+            }
+        } catch (_: Exception) {}
+        return ""
     }
 
     private fun nen(viec: () -> String, xong: (String) -> Unit) {
@@ -229,16 +247,21 @@ class DiaDiemActivity : Activity() {
         }
     }
 
-    private fun guiHoSo() {
-        nen({ dd().callAttr("dd_ho_so", ma).toString() }) { r ->
+    private fun guiHoSo() = guiTep("dd_ho_so", "application/pdf", "Gửi hồ sơ hệ thống camera", "Chưa lập được hồ sơ", "Hồ sơ đã lưu")
+
+    // 30/12 · danh sách bàn giao: kênh, IP, model, số seri từng cam (không có mật khẩu)
+    private fun guiDanhSach() = guiTep("dd_danh_sach", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Gửi danh sách camera", "Chưa xuất được danh sách", "Danh sách đã lưu")
+
+    private fun guiTep(ham: String, kieu: String, tieuDe: String, cauLoi: String, cauLuu: String) {
+        nen({ dd().callAttr(ham, ma).toString() }) { r ->
             val f = File(r)
-            if (r.startsWith("LOI:") || !f.exists()) { Toast.makeText(this, "Chưa lập được hồ sơ: " + r.removePrefix("LOI:"), Toast.LENGTH_LONG).show(); return@nen }
+            if (r.startsWith("LOI:") || !f.exists()) { Toast.makeText(this, cauLoi + ": " + r.removePrefix("LOI:"), Toast.LENGTH_LONG).show(); return@nen }
             try {
-                val i = Intent(Intent.ACTION_SEND); i.type = "application/pdf"
+                val i = Intent(Intent.ACTION_SEND); i.type = kieu
                 i.putExtra(Intent.EXTRA_STREAM, androidx.core.content.FileProvider.getUriForFile(this, BuildConfig.APPLICATION_ID + ".files", f))
                 i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                startActivity(Intent.createChooser(i, "Gửi hồ sơ hệ thống camera"))
-            } catch (e: Exception) { Toast.makeText(this, "Hồ sơ đã lưu: ${f.name}", Toast.LENGTH_LONG).show() }
+                startActivity(Intent.createChooser(i, tieuDe))
+            } catch (e: Exception) { Toast.makeText(this, "$cauLuu: ${f.name}", Toast.LENGTH_LONG).show() }
         }
     }
 
@@ -304,8 +327,8 @@ class DiaDiemActivity : Activity() {
     // ---------------------------------------------------------------- 3 · quét (tự chạy)
     private fun batDauQuet() {
         val (may, gw) = mangWifi()
-        if (may.isEmpty() || gw.isEmpty()) { manDung("wifi", "Điện thoại chưa vào WiFi của điểm này") { batDauQuet() }; return }
-        dau("Mạng $gw", "Đang quét mạng…")
+        if (may.isEmpty()) { manDung("wifi", "Điện thoại chưa vào WiFi của điểm này") { batDauQuet() }; return }
+        dau(if (gw.isEmpty()) "Mạng nội bộ — không có modem" else "Mạng $gw", "Đang quét mạng…")
         val pb = ProgressBar(this); khung.addView(pb)
         chuNhatKy = chu("", 13f, MO); khung.addView(chuNhatKy)
         khung.addView(chu("Không cần bấm gì. Quét xong app tự lập phương án. Lúc quét app chỉ đọc, chưa đổi gì trên thiết bị.", 13f, MO))
@@ -361,12 +384,20 @@ class DiaDiemActivity : Activity() {
         })
         khung.addView(nut("Quét lại", "#2C3A47") { batDauQuet() })
         khung.addView(nut("Thêm cam hãng lạ (nhập tay)", "#2C3A47") { themCamTay() })
+        // 30/12 · điểm không ra Internet: chỉ cài cam + đầu ghi, bỏ modem / tên miền / mở cổng
+        if (!pa.optBoolean("noi_bo")) khung.addView(nut("Điểm này không ra Internet → chỉ cài cam và đầu ghi", "#2C3A47") { datNoiBo(true) })
+        else if (mangWifi().second.isNotEmpty()) khung.addView(nut("Điểm này CÓ modem ra Internet → lập lại phương án", "#2C3A47") { datNoiBo(false) })
+    }
+
+    private fun datNoiBo(bat: Boolean) {
+        try { dd().callAttr("dd_dat", ma, "noi_bo", if (bat) "1" else "0") } catch (_: Exception) {}
+        batDauQuet()
     }
 
     // ---------------------------------------------------------------- 5 · đang cài (không hỏi gì, trừ WiFi / modem)
     private fun batDauCai() {
         val (may, gw) = mangWifi()
-        if (may.isEmpty() || gw.isEmpty()) { manDung("wifi", "Điện thoại chưa vào WiFi của điểm này") { batDauCai() }; return }
+        if (may.isEmpty()) { manDung("wifi", "Điện thoại chưa vào WiFi của điểm này") { batDauCai() }; return }
         dau("Có thể cất điện thoại, xong app báo", "Đang cài…")
         val pb = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
         pb.max = 100; pb.progress = 2
@@ -412,6 +443,7 @@ class DiaDiemActivity : Activity() {
                 chayTiep()
             })
         }
+        if (mangWifi().first.isNotEmpty()) khung.addView(nut("Điểm này không có modem / không ra Internet → chỉ cài cam và đầu ghi", "#2C3A47") { datNoiBo(true) })
         khung.addView(chu("Chỉ 2 lỗi làm app dừng hỏi: WiFi và modem. Lỗi ở cam thì app tự xử lý.", 13f, MO))
     }
 
@@ -438,7 +470,9 @@ class DiaDiemActivity : Activity() {
         hang.addView(oSo(kq.optInt("chua_duoc"), "chưa được", "#3A1512", "#F29A92"))
         hang.addView(oSo(kq.optInt("thieu"), "không thấy", "#23303C", "#C9D3DC"))
         khung.addView(hang)
-        if (!kq.optBoolean("ngoai_ok")) khung.addView(chu("⚠ Kiểm từ ngoài chưa đạt đủ cổng — xem nhật ký, hoặc bấm Cài tiếp sau vài phút.", 14f, "#F5B860"))
+        val noiBo = kq.optBoolean("noi_bo")
+        if (noiBo) khung.addView(chu("Điểm không ra Internet: số cam lên hình là số kênh app đã đọc lại thấy hình trên đầu ghi.", 13f, MO))
+        else if (!kq.optBoolean("ngoai_ok")) khung.addView(chu("⚠ Kiểm từ ngoài chưa đạt đủ cổng — xem nhật ký, hoặc bấm Cài tiếp sau vài phút.", 14f, "#F5B860"))
         val con = kq.optJSONArray("con") ?: JSONArray()
         if (con.length() > 0 || kq.optInt("thieu") > 0) {
             khung.addView(chu("Còn lại (không bắt buộc xử lý ngay)", 13f, MO).apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(14) })
@@ -456,8 +490,11 @@ class DiaDiemActivity : Activity() {
             })
         }
         if (len > 0) khung.addView(nut("Xem $len cam đang lên", LUC) { moGiamSat() })
-        khung.addView(nut("Hồ sơ theo kênh (PDF)") { guiHoSo() })
-        khung.addView(nut("Nhà mạng thay modem → mở lại cổng", "#2C3A47") { moLaiCong() })
+        khung.addView(nut("Danh sách cam: kênh · IP · model · số seri (Excel)") { guiDanhSach() })
+        if (!noiBo) {
+            khung.addView(nut("Hồ sơ theo kênh (PDF)") { guiHoSo() })
+            khung.addView(nut("Nhà mạng thay modem → mở lại cổng", "#2C3A47") { moLaiCong() })
+        }
         khung.addView(nut("Về danh sách", "#2C3A47") { ma = ""; manDanhSach() })
     }
 

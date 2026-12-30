@@ -50,6 +50,11 @@ class DauGhiGia:
         if p.startswith("/ISAPI/System/capabilities"):
             return (f'<DeviceCap version="2.0" {NS}><SysCap><VideoCap><videoInputPortNums>{self.analog}</videoInputPortNums></VideoCap></SysCap>'
                     f'<RacmCap><inputProxyNums>{self.toi_da}</inputProxyNums></RacmCap></DeviceCap>')
+        if p.rstrip("/") == "/ISAPI/ContentMgmt/InputProxy/channels/status":      # ⚠ theo tài liệu ISAPI, chưa có mẫu thật
+            roi = getattr(self, "roi", set())
+            return (f'<InputProxyChannelStatusList version="1.0" {NS}>' + "".join(
+                f'<InputProxyChannelStatus version="1.0" {NS}><id>{k["id"]}</id><online>{"false" if k["id"] in roi else "true"}</online></InputProxyChannelStatus>'
+                for k in self.kenh) + "</InputProxyChannelStatusList>")
         if p.rstrip("/") == "/ISAPI/ContentMgmt/InputProxy/channels":
             return f'<InputProxyChannelList version="1.0" {NS} size="{len(self.kenh)}">' + "".join(_kenh_ip(k) for k in self.kenh) + "</InputProxyChannelList>"
         if p.startswith("/ISAPI/System/Network/interfaces/1/ipAddress"):

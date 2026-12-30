@@ -10,6 +10,8 @@ class TrinhThat:
     def __init__(self, gw, hang_dau_ghi="hik", cho_dns=300):
         self.gw, self.hang_dg, self.cho_dns = gw, hang_dau_ghi, cho_dns
         self.host_ngoai = ""
+        self.noi_bo = False          # 30/12: điểm không modem / không Internet (bộ điều phối bật) → không hỏi IP ngoài, không chờ tên miền
+        self.cho_kenh = 40           # giây chờ kênh vừa thêm nối xong trên đầu ghi
 
     # ---- bước 1, 2
     def wifi_ok(self, gw):
@@ -87,6 +89,8 @@ class TrinhThat:
             DG.dat_ip_isapi(ip, port, user, pw, ip_moi, self.gw)
         if not C.cho_len(ip_moi, port, 90):
             return False
+        if self.noi_bo:      # mạng không có modem: không có cổng mạng / DNS nào để khai
+            return True
         try:
             C.Onvif(ip_moi, port, user, pw).dat_gw_dns(self.gw)
         except Exception:
@@ -142,6 +146,8 @@ class TrinhThat:
 
     # ---- kiểm từ ngoài (quy tắc 11: tên miền vừa đặt thì chờ về đúng IP, tối đa 5 phút)
     def _host(self, dom, log=None):
+        if self.noi_bo:
+            return dom
         if self.host_ngoai:
             return self.host_ngoai
         ngoai = C.hoi_ip_ngoai()
@@ -182,11 +188,31 @@ class TrinhThat:
             duong.reverse()
         return any(T.rtsp_describe(h, rtsp_ngoai, d, user, pw)[0] == 200 for d in duong[:1]) or T.rtsp_describe(h, rtsp_ngoai, duong[1], user, pw)[0] == 200
 
+    def kenh_len_noi_bo(self, dg_ip, dg_http, dg_rtsp, kenh, user, pw):
+        """30/12 — xác nhận kênh CÓ HÌNH ngay trên đầu ghi trong mạng nội bộ: đầu ghi báo kênh đang nối (đọc lại từ đầu ghi) VÀ luồng hình của kênh mở được.
+        Kênh vừa thêm cần vài giây để nối → hỏi lại tới `cho_kenh` giây. Đầu ghi không trả trạng thái kênh thì chỉ dựa vào luồng hình.
+        ⚠ Chưa thử trên đầu ghi thật."""
+        kenh = int(kenh)
+        duong = [f"/Streaming/Channels/{kenh}02", f"/cam/realmonitor?channel={kenh}&subtype=1"]
+        if DG._la_dahua(dg_ip, dg_http):
+            duong.reverse()
+        het = time.time() + self.cho_kenh
+        while True:
+            st = DG.kenh_noi(dg_ip, dg_http, user, pw)
+            if not st or st.get(kenh) is True:
+                if any(T.rtsp_describe(dg_ip, dg_rtsp, d, user, pw)[0] == 200 for d in duong):
+                    return True
+                if not st:
+                    return False
+            if time.time() >= het:
+                return False
+            time.sleep(5)
+
     def cam_len(self, dom, rtsp_ngoai, user, pw):
         h = self._host(dom)
         return any(T.rtsp_describe(h, rtsp_ngoai, d, user, pw)[0] == 200 for d in ("/Streaming/Channels/102", "/cam/realmonitor?channel=1&subtype=1", "/"))
 
     def quet_moi(self, da_biet, user, pw):
         import camlink_diadiem as D
-        tb = D.quet_mang(user, pw, lambda s: None, gw=self.gw)
+        tb = D.quet_mang(user, pw, lambda s: None, gw=self.gw, noi_bo=self.noi_bo)
         return [c for c in tb["cam"] if c["ip"] not in da_biet]

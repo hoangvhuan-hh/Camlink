@@ -399,4 +399,38 @@ kt("N34b: chọn số → ghi số vừa nhập vào lõi TRƯỚC khi chạy l�
 kt("N34c: cài tự động (theo GPS) không hỏi số cam", "hoiSoCam" not in _m34[_m34.find("Tự cài: $ten") - 400:_m34.find("Tự cài: $ten") + 400] and _m34.count("hoiSoCam(") == 2)
 kt("N34d: hộp hỏi chỉ một chạm (danh sách 1…tối đa, dòng đang ghi được đánh dấu), bấm ra ngoài = không cài", "setItems(" in _hoi and "đang ghi" in _hoi and "setNegativeButton" in _hoi)
 
+# N42 (30/12, anh Huan chốt 7 tiêu chí cài qua đầu ghi, điểm không Internet): đi qua các màn của dự án "một địa điểm" ở cả hai chế độ
+import camlink_diadiem as _D
+_dd = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/java/vn/vinalite/camlink/DiaDiemActivity.kt"), encoding="utf-8").read()
+_tb42 = {"modem": {"ip": "192.168.1.1", "dhcp": [2, 150]}, "sau_dau_ghi": 0,
+         "dau_ghi": [{"id": "dg", "ip": "192.168.1.64", "http": 80, "rtsp": 554, "hang": "hik", "model": "DS-7616", "kenh_tong": 16, "kenh_dung": 0, "kenh_cua": {}}],
+         "cam": [{"id": f"c{i}", "ip": f"192.168.1.{110 + i}", "http": 80, "rtsp": 554, "hang": "hik", "trang_thai": "ok"} for i in range(3)]}
+class _T42:
+    khong_modem = False
+    def quet_gia(self):
+        return json.loads(json.dumps(_tb42))
+_D._TRINH = _T42()
+_ma_a = _D.dd_tao("N42 có modem", "B", "mk", 3)
+_pa_a = json.loads(_D.dd_quet(_ma_a, "192.168.1.50", "192.168.1.1", None))
+_ma_b = _D.dd_tao("N42 không modem", "B", "mk", 3)
+_D._TRINH.khong_modem = True
+_pa_b = json.loads(_D.dd_quet(_ma_b, "192.168.1.50", "", None))
+_D._TRINH = None
+print("   MÀN PHƯƠNG ÁN (có modem):", [d[0] + ": " + d[1] for d in _pa_a["dong"]])
+print("   MÀN PHƯƠNG ÁN (không modem):", [d[0] + ": " + d[1] for d in _pa_b["dong"]])
+kt("N42a: điểm có modem — màn Phương án vẫn đúng 4 dòng như trước (Khách xem, IP tĩnh, Tên miền, Mở trên modem 3 cổng)",
+   [d[0] for d in _pa_a["dong"]] == ["Khách xem", "IP tĩnh", "Tên miền", "Mở trên modem"] and _pa_a["dong"][3][1] == "3 cổng" and not _pa_a.get("noi_bo"))
+kt("N42b: điện thoại không có cổng mạng → app tự lập phương án nội bộ: không dòng Tên miền / Mở trên modem, có dòng nói rõ không ra Internet",
+   _pa_b.get("noi_bo") is True and [d[0] for d in _pa_b["dong"]] == ["Khách xem", "IP tĩnh", "Ra Internet"])
+kt("N42c: không có cổng mạng không còn chặn quét / cài (chỉ chặn khi điện thoại chưa vào mạng nào)", "gw.isEmpty()) { manDung" not in _dd[_dd.find("private fun batDauQuet("):_dd.find("private fun manDung(")] and _dd.count('if (may.isEmpty()) { manDung("wifi"') >= 3)
+_pa42 = _dd[_dd.find("private fun manPhuongAn("):_dd.find("private fun datNoiBo(")]
+kt("N42d: nút 'không ra Internet' chỉ hiện khi phương án CHƯA là nội bộ; đã nội bộ thì chỉ hiện lối quay lại khi máy thấy có cổng mạng",
+   'if (!pa.optBoolean("noi_bo")) khung.addView(nut("Điểm này không ra Internet' in _pa42 and 'else if (mangWifi().second.isNotEmpty())' in _pa42)
+_kq42 = _dd[_dd.find("private fun manKetQua("):_dd.find("private fun moGiamSat(")]
+kt("N42e: kết quả nội bộ không hiện cảnh báo 'Kiểm từ ngoài', không hiện nút mở lại cổng modem / hồ sơ cổng ngoài",
+   'if (noiBo) khung.addView(chu("Điểm không ra Internet' in _kq42 and "if (!noiBo) {" in _kq42 and _kq42.find("if (!noiBo) {") < _kq42.find("moLaiCong()"))
+kt("N42f: có nút xuất danh sách kênh · IP · model · số seri, gọi đúng hàm lõi và gửi file Excel", "guiDanhSach()" in _kq42 and 'guiTep("dd_danh_sach"' in _dd and "callAttr(ham, ma)" in _dd and "spreadsheetml.sheet" in _dd)
+_md42 = _dd[_dd.find("private fun manDung("):_dd.find("private fun oSo(")]
+kt("N42g: màn dừng WiFi / modem có lối 'điểm này không có modem' (chỉ khi điện thoại đã vào một mạng)", "if (mangWifi().first.isNotEmpty()) khung.addView(nut(\"Điểm này không có modem" in _md42 and "datNoiBo(true)" in _md42)
+
 print(f"\n✓ đi thử như người dùng: {dat}/{dat} đạt")
