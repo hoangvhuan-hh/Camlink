@@ -13,7 +13,13 @@ cb = S.goi(ma, "GET", "/canhbao")["ds"]; print("CẢNH BÁO:", sorted({(x["diem"
 anh = S.goi(ma, "GET", "/anh/" + cb[0]["anh"], tho=True) if cb else b""
 if {(x["diem"], x["loai"]) for x in cb} != {("TT1", "nguoc_chieu")} or len(anh) < 5000 or q["quet"] < 3.6: sys.exit("✖ TRƯỢT")
 # 2.42.0 — bật theo dõi biển số trên server THẬT (model thật, đúng chip này): máy đọc phải có, và server vẫn phải quét đủ nhịp
-r = S.goi(ma, "POST", "/bien", {"ds": [{"bien": "59F-234.78", "ghi_chu": "xe thử"}]}); time.sleep(60); q2 = S.goi(ma, "GET", "/suc")
+BS = {"ds": [{"bien": "59F-234.78", "ghi_chu": "xe thử"}]}
+try: r = S.goi(ma, "POST", "/bien", BS)
+except S.LoiServer as e:      # máy yếu: server phải TỪ CHỐI rõ ràng chứ không nhận rồi đuối → rút bớt một cam rồi bật lại
+    print("SERVER TỪ CHỐI (đúng thiết kế):", e)
+    if "bỏ bớt cam hoặc nâng server" not in str(e): sys.exit("✖ TRƯỢT: từ chối không rõ lý do")
+    S.goi(ma, "POST", "/cam/tat", {"ma": ["d|2|1"]}); r = S.goi(ma, "POST", "/bien", BS)
+time.sleep(75); q2 = S.goi(ma, "GET", "/suc")
 print("ĐỌC BIỂN: có máy đọc", r["co_may_doc"], "· quét", q2["quet"], "lần/giây · đuối", q2["duoi"], "·", [x.get("bien") for x in S.goi(ma, "GET", "/cam")["ds"]])
 if not r["co_may_doc"] or q2["quet"] < 3.0 or q2["duoi"] or [x for x in S.goi(ma, "GET", "/canhbao")["ds"] if x["loai"].startswith("bien")]: sys.exit("✖ TRƯỢT: đọc biển số")
 print(f"KẾT QUẢ: đạt — {q['nhan']} nhân, quét {q['quet']} lần/giây, canh được {q['chua']} cam")

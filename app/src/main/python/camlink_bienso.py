@@ -102,6 +102,10 @@ class TheoDoi:
             ra.append({"loai": k[0], "bien": k[1], "doc": chu, "luc": luc, "tin": float(d.get("tin") or 0), "rong": int(rong), "hop": d.get("hop")})
         return ra
 
+    def xe_nho(self, luc, rong_bien):
+        """Thấy xe nhưng nhỏ tới mức biển chắc chắn dưới ngưỡng: ghi nhận để nói với người dùng, khỏi tốn công đem đi đọc."""
+        self.so.append((luc, "nho", rong_bien))
+
     def tinh_trang(self, luc):
         so = [x for x in self.so if luc - x[0] <= NHO_TT]
         if not so:

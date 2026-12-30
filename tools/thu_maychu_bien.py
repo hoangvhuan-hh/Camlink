@@ -30,6 +30,7 @@ BIEN = {}        # số cam → biển xe đang chạy qua cam đó ("" = không
 RONG = {}        # số cam → bề rộng hình server xin
 HONG = set()     # số cam mà máy đọc biển sẽ văng lỗi
 GOI = [0]
+XE_RONG = {}     # số cam → bề ngang ô xe (mặc định 200 điểm ảnh)
 class NguonGia(M.Nguon):
     def mo(self):
         self.i = int(self.url.split("@cam")[1].split(".")[0]); RONG[self.i] = self.rong; return 320, 180
@@ -39,7 +40,7 @@ class NguonGia(M.Nguon):
 class MatGia:
     def quet(self, anh):
         i = int(anh[0, 0, 0])
-        xe = [{"lop": "car", "do_tin": .8, "x1": 100, "x2": 220, "y1": 60, "y2": 140}] if BIEN.get(i) else []
+        xe = [{"lop": "car", "do_tin": .8, "x1": 60, "x2": 60 + XE_RONG.get(i, 200), "y1": 60, "y2": 140}] if BIEN.get(i) else []
         return xe + [{"lop": "person", "do_tin": .9, "x1": 10, "x2": 30, "y1": 60, "y2": 140}]
 class DocGia:
     def doc(self, anh, hop):
@@ -99,6 +100,20 @@ c2 = next(x for x in S.goi(ma, "GET", "/cam")["ds"] if x["diem"] == "TT02")
 kt("Q11: danh sách cam nói rõ tình trạng đọc biển của từng cam", "bien" in c2 and c2["bien"]["ma"] in ("bien_nho", "doc_duoc") and c2["bien"]["chu"])
 r = S.goi(ma, "GET", "/bien")["ds"]
 kt("Q12: danh sách theo dõi kèm lần thấy gần nhất", next(x for x in r if x["bien"] == "59U116124")["lan_cuoi"]["diem"] == "TT03" and next(x for x in r if x["bien"] == "30A33918")["lan_cuoi"] is None)
+
+# ---- U: tốn sức server (CI máy Intel 30/12: bật đọc biển là server đuối — ô xe nhỏ cũng đem đi tìm biển, và sức chứa không tính phần đọc biển)
+BIEN[2] = ""; time.sleep(.6); XE_RONG[2] = 90; BIEN[2] = "30A33918"; s.cam["duan|2|1"].theo.so.clear(); n = GOI[0]; time.sleep(1.5)
+c2 = next(x for x in S.goi(ma, "GET", "/cam")["ds"] if x["diem"] == "TT02")
+kt("U1: xe nhỏ trong hình (ô xe 90 điểm ảnh → biển chừng 27) → KHÔNG gọi máy đọc, vẫn nói rõ 'biển quá nhỏ'", GOI[0] == n and c2["bien"]["ma"] == "bien_nho" and "27" in c2["bien"]["chu"])
+BIEN[2] = ""; XE_RONG.clear()
+cu = S.goi(ma, "GET", "/bien")["ds"]; S.goi(ma, "POST", "/bien", {"ds": []}); cho(lambda: set(RONG.values()) == {1280}, 15)
+s.chua_co_dinh, s.nmc, s.t_bien, s.nhan = None, 0.4, 0.2, 2
+e = loi(S.goi, ma, "POST", "/bien", {"ds": cu})
+kt(f"U2: server không đủ sức vừa canh 3 cam vừa đọc biển → TỪ CHỐI bật, nói kham được mấy cam — {e}", "đọc biển số" in e and "1 cam" in e and "bỏ bớt cam hoặc nâng server" in e and S.goi(ma, "GET", "/bien")["ds"] == [] and set(RONG.values()) == {1280})
+s.t_bien = 0.001; RONG.clear()
+r = S.goi(ma, "POST", "/bien", {"ds": cu})
+kt("U3: đủ sức → nhận, và số cam canh được tính lại có phần đọc biển (4)", len(r["ds"]) == 2 and S.goi(ma, "GET", "/suc")["chua"] == 4 and cho(lambda: len(RONG) == 3 and set(RONG.values()) == {1920}, 15) is not None)
+s.chua_co_dinh = s.chua = 5
 
 # ---- T: app (lõi thật) nói chuyện với server
 import camlink_core as K, camlink_aiserver as R

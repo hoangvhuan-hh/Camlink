@@ -34,7 +34,9 @@ PHIEN_BAN = "1.1"
 TELE = "https://api.telegram.org"
 NHIP = 4              # số lần quét mỗi giây mỗi cam
 XE = ("car", "motorcycle", "bus", "truck")
-XE_NHO_NHAT = 60      # điểm ảnh bề ngang ô xe: nhỏ hơn thì biển chắc chắn không đọc nổi, khỏi tốn công
+BIEN_TREN_XE = 0.3    # biển rộng cỡ 3/10 bề ngang ô xe (ô tô lẫn xe máy nhìn thẳng)
+XE_NHO_NHAT = 150     # điểm ảnh bề ngang ô xe: nhỏ hơn thì biển dưới 45 điểm ảnh, chắc chắn không đọc nổi → không đem đi tìm biển
+XE_MOI_KHUNG = 2      # mỗi khung hình chỉ đọc 2 xe to nhất
 MAT_HINH = 60         # giây không có hình → báo mất hình
 GIU_ANH = 7 * 86400
 log = logging.getLogger("canhcam")
@@ -303,6 +305,8 @@ class MayChu:
         self.hang = queue.Queue(500)
         self.sai, self.nhan_khoa = {}, 0
         self.khoi_dong = 10      # giây đầu sau khi nối cam, chưa chấm tốc độ
+        self.nmc = None          # nhân CPU cho một cam, đo lúc KHÔNG đọc biển
+        self.t_bien = 0.1        # giây cho một lần tìm + đọc biển trên một xe (đo lúc khởi động)
         self.do_moi = 30      # cửa sổ đo tốc độ, giây
         self.duoi = None      # lúc bắt đầu không theo kịp
         self.tot_tu = 0.0
@@ -338,12 +342,27 @@ class MayChu:
         [x.start() for x in ls]
         [x.join() for x in ls]
         moi_lan = self.nhan / max(sum(dem), 1e-6)      # nhân-giây cho một lần quét
+        if self.co_doc:
+            try:
+                d, t0 = self.lop_bien(), time.time()
+                for _ in range(4):
+                    d.doc(anh, [300, 150, 900, 650])
+                self.t_bien = (time.time() - t0) / 4
+            except Exception:      # noqa: BLE001
+                log.exception("đo sức đọc biển")
         self._chot_chua(NHIP * moi_lan + 0.15)          # 0,15 nhân để giải mã luồng HD; chạy thật rồi thì thay bằng số đo thật
         log.info("Đo sức: %.0f ms một lần quét → canh được %d cam", moi_lan * 1000, self.chua)
 
-    def _chot_chua(self, nhan_moi_cam):
+    def _chot_chua(self, nhan_moi_cam, do_that=False):
+        """nhan_moi_cam: số đo lúc khởi động (chưa gồm đọc biển) hoặc số đo thật đang chạy (do_that: đã gồm mọi thứ đang bật)."""
+        if not (do_that and self.doc_bien()):
+            self.nmc = nhan_moi_cam
+        self.chua = self._chua_neu(self.doc_bien() and not do_that, nhan_moi_cam)
+
+    def _chua_neu(self, them_bien, nmc=None):
+        """Số cam kham được; them_bien: cộng thêm phần đọc biển (mỗi khung chừng một xe) vào số đo chưa gồm nó."""
         ram = self.psutil.virtual_memory().available / 180e6 + len(self.cam)
-        self.chua = max(0, int(min(0.85 * self.nhan / nhan_moi_cam, ram)))
+        return max(0, int(min(0.85 * self.nhan / ((nmc or self.nmc or 0.5) + (NHIP * self.t_bien if them_bien else 0)), ram)))
 
     # ---- vòng đời ----
     def chay(self, cong):
@@ -390,7 +409,10 @@ class MayChu:
                 if self.doc_bien():
                     try:
                         doc = doc or self.lop_bien()
-                        xe = sorted((b for b in vat if b["lop"] in XE and b["x2"] - b["x1"] >= XE_NHO_NHAT), key=lambda b: -(b["x2"] - b["x1"]) * (b["y2"] - b["y1"]))[:4]
+                        het = [b for b in vat if b["lop"] in XE]
+                        xe = sorted((b for b in het if b["x2"] - b["x1"] >= XE_NHO_NHAT), key=lambda b: -(b["x2"] - b["x1"]) * (b["y2"] - b["y1"]))[:XE_MOI_KHUNG]
+                        if het and not xe:
+                            c.theo.xe_nho(luc, BIEN_TREN_XE * max(b["x2"] - b["x1"] for b in het))
                         ds = [r for b in xe for r in doc.doc(anh, [b["x1"], b["y1"], b["x2"], b["y2"]])]
                         for sk in c.theo.nhan(ds, luc):
                             self._bao_bien(c, sk, anh)
@@ -471,8 +493,12 @@ class MayChu:
             moi[b] = {"bien": b, "ghi_chu": str(x.get("ghi_chu") or moi.get(b, {}).get("ghi_chu") or "")[:100]}
         with self.k_bat:
             truoc = self.doc_bien()
+            if moi and not truoc and self.chua_co_dinh is None and len(self.cam) > self._chua_neu(True):
+                raise ValueError(f"Server đang canh {len(self.cam)} cam; bật thêm đọc biển số thì chỉ kham được {self._chua_neu(True)} cam: bỏ bớt cam hoặc nâng server rồi thêm biển lại.")
             self.kho["bien"] = [moi[b] for b in sorted(moi)]
             self.luu()
+            if truoc != self.doc_bien() and self.chua_co_dinh is None:
+                self.chua = self._chua_neu(self.doc_bien())
             for c in list(self.cam.values()):
                 cu, c.theo = c.theo, B.TheoDoi(self.ds_bien())
                 c.theo.bao = {k: v for k, v in cu.bao.items() if k in moi}
@@ -548,7 +574,7 @@ class MayChu:
                 do, dung = nay, self.psutil.cpu_percent() / 100 * self.psutil.cpu_count()
                 co = [c for c in self.cam.values() if c.hinh_cuoi and nay - c.hinh_cuoi < 5 and nay - c.bat_dau > 90]
                 if self.chua_co_dinh is None and co and len(co) == len(self.cam) and not self.duoi:
-                    self._chot_chua(max(0.05, dung / len(co)))
+                    self._chot_chua(max(0.05, dung / len(co)), do_that=True)
             if nay - don > 3600:
                 don = nay
                 self.don_dep()
