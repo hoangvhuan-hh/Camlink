@@ -736,6 +736,9 @@ _LY_DO = {"sai_mk": "sai mật khẩu", "khong_thay": "không thấy trên mạn
           "chua_vao_dau_ghi": "chưa thêm được vào đầu ghi", "loi_ip": "chưa đổi được IP", "loi": "lỗi khác", "cho": "chưa xử lý"}
 
 
+_TEN_HANG = {"hik": "Hikvision", "dahua": "Dahua", "unv": "Uniview", "oryza": "Oryza", "onvif": "ONVIF"}
+
+
 def dd_danh_sach_du_lieu(ma):
     """30/12 — danh sách bàn giao: mỗi cam / mỗi kênh một dòng (kênh, IP, hãng, model, số seri, MAC, trạng thái). KHÔNG chứa mật khẩu.
     Nguồn: lượt quét (model / seri / MAC đọc qua mạng), kết quả cài (IP sau khi cài, kênh thật), đầu ghi (model / seri cam sau cổng PoE — đầu ghi nào trả thì có)."""
@@ -755,17 +758,18 @@ def dd_danh_sach_du_lieu(ma):
         else:
             trang = "chưa cài" if g.get("trang_thai") in (None, "ok") else "chưa cài: " + _LY_DO.get(g.get("trang_thai"), str(g.get("trang_thai")))
         ip = r.get("ip") or p.get("ip") or g.get("ip", "")
-        kenh = r.get("kenh") or p.get("kenh")
+        can_them = "them_vao_dau_ghi" in (p.get("viec") or [])
+        kenh = (r.get("kenh") or p.get("kenh")) if (tt == "ok" or not can_them) else None      # chỉ ghi số kênh khi cam ĐANG nằm trong kênh đó (kênh dự kiến chưa thêm được thì để trống)
         co_ip.add(ip)
-        dong.append({"kenh": (f"{ten_dg.get(r.get('dg') or p.get('dau_ghi'), '')} " if nhieu and kenh else "") + (str(kenh) if kenh else ""), "ip": ip, "hang": g.get("hang", "") or r.get("hang", ""),
+        dong.append({"kenh": (f"{ten_dg.get(r.get('dg') or p.get('dau_ghi'), '')} " if nhieu and kenh else "") + (str(kenh) if kenh else ""), "ip": ip, "hang": _TEN_HANG.get(g.get("hang", ""), g.get("hang", "")),
                      "model": g.get("model", ""), "serial": g.get("serial", ""), "mac": g.get("mac", ""), "trang_thai": trang, "_k": int(kenh or 9999)})
     for d in tb.get("dau_ghi") or []:      # cam cắm cổng PoE sau đầu ghi / kênh có sẵn mà app không thấy trên mạng
         for k in d.get("kenh_ct") or []:
             if k.get("ip") and k["ip"] not in co_ip:
-                dong.append({"kenh": (f"{ten_dg.get(d['id'], '')} " if nhieu else "") + str(k["kenh"]), "ip": k["ip"], "hang": d.get("hang", ""), "model": k.get("model", ""),
+                dong.append({"kenh": (f"{ten_dg.get(d['id'], '')} " if nhieu else "") + str(k["kenh"]), "ip": k["ip"], "hang": "", "model": k.get("model", ""),
                              "serial": k.get("serial", ""), "mac": k.get("mac", ""), "trang_thai": "có sẵn trong đầu ghi (app không đổi gì)", "_k": int(k["kenh"])})
     dong.sort(key=lambda x: (x["_k"], x["ip"]))
-    dg = [f"Đầu ghi {d.get('model', '')} · {next((p['ip_moi'] for p in pa.get('dau_ghi') or [] if p['id'] == d['id']), d['ip'])} · {d.get('kenh_tong', 0)} kênh" for d in tb.get("dau_ghi") or []]
+    dg = [f"Đầu ghi {_TEN_HANG.get(d.get('hang', ''), '')} {d.get('model', '')} · {next((p['ip_moi'] for p in pa.get('dau_ghi') or [] if p['id'] == d['id']), d['ip'])} · {d.get('kenh_tong', 0)} kênh" for d in tb.get("dau_ghi") or []]
     return {"du_an": da.get("ten", ""), "lap_luc": __import__("time").strftime("%d/%m/%Y %H:%M"), "cai_luc": da.get("cai_luc", ""), "dau_ghi": dg,
             "cot": ["STT", "Kênh", "IP", "Hãng", "Model", "Số seri", "MAC", "Trạng thái"],
             "dong": [[n, x["kenh"], x["ip"], x["hang"], x["model"], x["serial"], x["mac"], x["trang_thai"]] for n, x in enumerate(dong, 1)]}
