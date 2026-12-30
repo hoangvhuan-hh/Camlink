@@ -8,6 +8,7 @@ PHIEN_BAN = "2.41.0"
 TEP = (
     "camlink_ai.py",
     "camlink_aiserver.py",
+    "camlink_bienso.py",
     "camlink_caixa.py",
     "camlink_chandoan.py",
     "camlink_core.py",

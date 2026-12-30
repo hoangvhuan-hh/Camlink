@@ -26,12 +26,15 @@ import numpy as np
 
 GOC = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(GOC, "../app/src/main/python"))
+import camlink_bienso as B      # noqa: E402
 import camlink_server as S      # noqa: E402
 import camlink_viec as V      # noqa: E402
 
-PHIEN_BAN = "1.0"
+PHIEN_BAN = "1.1"
 TELE = "https://api.telegram.org"
 NHIP = 4              # số lần quét mỗi giây mỗi cam
+XE = ("car", "motorcycle", "bus", "truck")
+XE_NHO_NHAT = 60      # điểm ảnh bề ngang ô xe: nhỏ hơn thì biển chắc chắn không đọc nổi, khỏi tốn công
 MAT_HINH = 60         # giây không có hình → báo mất hình
 GIU_ANH = 7 * 86400
 log = logging.getLogger("canhcam")
@@ -46,6 +49,8 @@ def _che(s):
 class Nguon:
     """Một luồng cam qua ffmpeg. Luôn đưa về đúng tỉ lệ cảnh, rộng 1280."""
 
+    rong = 1280      # có theo dõi biển số thì server xin 1920 để biển đủ to
+
     def __init__(self, url):
         self.url, self.p = url, None
 
@@ -55,8 +60,8 @@ class Nguon:
         m = re.search(r"(\d+),(\d+)", r.stdout)
         if not m:
             raise OSError(_che(r.stderr.strip()[-200:]) or "cam không trả luồng hình")
-        self.w = 1280
-        self.h = int(round(1280 / V.ti_that(int(m[1]), int(m[2])) / 2)) * 2
+        self.w = 1280 if self.rong <= 1280 else max(1280, min(self.rong, int(m[1]) // 2 * 2))      # không phóng to quá cỡ gốc của cam
+        self.h = int(round(self.w / V.ti_that(int(m[1]), int(m[2])) / 2)) * 2
         self.p = subprocess.Popen(["ffmpeg", "-nostdin", "-v", "error", "-rtsp_transport", "tcp", "-timeout", "10000000", "-threads", "1", "-i", self.url, "-an",
                                    "-vf", f"fps={NHIP},scale={self.w}:{self.h}:flags=fast_bilinear", "-pix_fmt", "rgb24", "-f", "rawvideo", "-"],
                                   stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0)
@@ -116,6 +121,53 @@ class Mat:
         return ra
 
 
+class DocBien:
+    """Tìm biển trong ô xe rồi đọc chữ. Hai model ONNX giấy phép MIT: open-image-models (YOLOv9-t 384) và fast-plate-ocr (CCT-S v2 global, có học biển Việt Nam).
+    Chỉ đưa ra chữ + độ chắc + bề rộng; bỏ hay báo là việc của camlink_bienso."""
+
+    def __init__(self):
+        import onnxruntime as ort
+        from fast_plate_ocr import LicensePlateRecognizer
+        from open_image_models.detection.core.yolo_v9.inference import YoloV9Detector
+        t = os.environ.get("CAMLINK_BIEN", os.path.join(GOC, "bien"))
+        o = ort.SessionOptions()
+        o.intra_op_num_threads = o.inter_op_num_threads = 1
+        self.tim = YoloV9Detector(os.path.join(t, "tim.onnx"), ["License Plate"], conf_thresh=0.4, providers=["CPUExecutionProvider"], sess_options=o)
+        self.chu = LicensePlateRecognizer(onnx_model_path=os.path.join(t, "chu.onnx"), plate_config_path=os.path.join(t, "chu.yaml"), providers=["CPUExecutionProvider"], sess_options=o)
+
+    def doc(self, anh, hop):
+        """anh: RGB cả khung; hop: ô xe [x1, y1, x2, y2] điểm ảnh → [{chu, tin, rong, hop}] (hop của biển, theo khung gốc)."""
+        H, W = anh.shape[:2]
+        dx, dy = 0.1 * (hop[2] - hop[0]), 0.1 * (hop[3] - hop[1])
+        x0, y0, x1, y1 = max(0, int(hop[0] - dx)), max(0, int(hop[1] - dy)), min(W, int(hop[2] + dx)), min(H, int(hop[3] + dy))
+        if x1 - x0 < 16 or y1 - y0 < 16:
+            return []
+        xe = np.ascontiguousarray(anh[y0:y1, x0:x1])
+        ra = []
+        for d in self.tim.predict(np.ascontiguousarray(xe[:, :, ::-1])):      # model tìm biển nhận ảnh BGR
+            b = d.bounding_box
+            a, c, e, f = max(0, int(b.x1)), max(0, int(b.y1)), min(xe.shape[1], int(b.x2)), min(xe.shape[0], int(b.y2))
+            if e - a < 8 or f - c < 6:
+                continue
+            k = self.chu.run_one(np.ascontiguousarray(xe[c:f, a:e]), return_confidence=True)
+            chu = B.chuan(k.plate)
+            xs = [float(x) for x in (k.char_probs.tolist() if k.char_probs is not None else [])][:len(chu)]
+            ra.append({"chu": chu, "tin": min(xs) if xs else 0.0, "rong": e - a, "hop": [x0 + a, y0 + c, x0 + e, y0 + f]})
+        return ra
+
+
+def tu_kiem_bien(doc=None):
+    """Vẽ một biển số rồi cho máy đọc thật đọc: bộ cài gọi để chắc model tải đúng và chạy được trên chip của server này."""
+    from PIL import Image, ImageDraw, ImageFont
+    im = Image.new("RGB", (640, 360), (70, 90, 70))
+    d = ImageDraw.Draw(im)
+    d.rectangle([150, 60, 490, 330], fill=(40, 60, 130))
+    d.rectangle([220, 230, 420, 282], fill=(245, 245, 245), outline=(20, 20, 20), width=3)
+    d.text((320, 256), "59F-234.78", fill=(15, 15, 15), font=ImageFont.load_default(size=34), anchor="mm")
+    ra = (doc or DocBien()).doc(np.asarray(im), [150, 60, 490, 330])
+    return [r["chu"] for r in ra if r["rong"] >= B.RONG_IT_NHAT and r["tin"] >= B.TIN_IT_NHAT]
+
+
 # ---------------- Telegram ----------------
 class LoiTele(Exception):
     def __init__(self, t, cho=0):
@@ -146,6 +198,8 @@ class Cam:
         self.mc, self.o, self.ma = mc, o, o["ma"]
         self.khoa = threading.Lock()
         self.dong_co = V.CanhViec(o["luat"])
+        self.theo = B.TheoDoi(mc.ds_bien())
+        self.mo_lai = False         # đổi cỡ hình (bật / tắt đọc biển) → nối lại ngay, không tính là cam hỏng
         self.moi = None             # (lúc, ảnh) chưa quét
         self.dang_quet = False
         self.quet_xong = []         # mốc các lần quét xong
@@ -163,10 +217,15 @@ class Cam:
     def _doc(self):
         while self.song:
             self.nguon = n = self.mc.lop_nguon(self.o["rtsp"])
+            n.rong = 1920 if self.mc.doc_bien() else 1280
+            self.mo_lai = doi = False
             try:
                 n.mo()
                 mo_luc = time.time()
                 while self.song:
+                    if self.mo_lai:
+                        doi = True
+                        break
                     a = n.doc()
                     if a is None:
                         raise OSError("cam ngắt luồng hình")
@@ -185,7 +244,7 @@ class Cam:
                     n.dong()
                 except Exception:      # noqa: BLE001
                     pass
-            for _ in range(50):
+            for _ in range(0 if doi else 50):
                 if not self.song:
                     return
                 time.sleep(min(0.1, MAT_HINH / 50))
@@ -206,7 +265,7 @@ class Cam:
 
 # ---------------- Server ----------------
 class MayChu:
-    def __init__(self, thu_muc, khoa, lop_mat=Mat, lop_nguon=Nguon, so_luong=None, chua=None):
+    def __init__(self, thu_muc, khoa, lop_mat=Mat, lop_nguon=Nguon, so_luong=None, chua=None, lop_bien=None):
         if len(khoa or "") < 20:
             raise SystemExit("Thiếu khoá chung (CAMLINK_KHOA, từ 20 ký tự)")
         import psutil
@@ -219,7 +278,14 @@ class MayChu:
         os.makedirs(os.path.join(self.d, "anh"), mode=0o700, exist_ok=True)
         self.fer = Fernet(base64.urlsafe_b64encode(hashlib.sha256(b"camlink-kho|" + khoa.encode()).digest()))
         self.viec, self.k_kho, self.k_bat = threading.Condition(), threading.RLock(), threading.Lock()
-        self.kho = {"cam": {}, "tele": {}}
+        self.kho = {"cam": {}, "tele": {}, "bien": []}
+        self.lop_bien = lop_bien or DocBien
+        try:
+            self.lop_bien()
+            self.co_doc = True
+        except Exception as e:      # noqa: BLE001 — server cài từ bản cũ chưa có phần đọc biển: vẫn canh cam như trước
+            self.co_doc = False
+            log.info("Chưa có phần đọc biển số: %s", str(e)[:150])
         try:
             with open(self._f("kho.bin"), "rb") as f:
                 self.kho.update(json.loads(self.fer.decrypt(f.read())))
@@ -303,6 +369,7 @@ class MayChu:
     def _tho(self):
         """Một luồng quét: luôn lấy cam chờ lâu nhất."""
         mat = self.lop_mat()
+        doc, loi_doc = None, 0.0
         while self.song:
             with self.viec:
                 ds = [c for c in self.cam.values() if c.moi is not None and not c.dang_quet]
@@ -313,12 +380,24 @@ class MayChu:
                 (luc, anh), c.moi, c.dang_quet = c.moi, None, True
             try:
                 h, w = anh.shape[:2]
-                kq = c.dong_co.khung(mat.quet(anh), w, h, luc)
+                vat = mat.quet(anh)
+                kq = c.dong_co.khung(vat, w, h, luc)
                 c.quet_xong.append(time.time())
                 for cb in kq["canh_bao"]:
                     if luc - c.vua_bao.get(cb["loai"], -1e12) >= 10:
                         c.vua_bao[cb["loai"]] = luc
                         self._bao(c, cb, anh, kq)
+                if self.doc_bien():
+                    try:
+                        doc = doc or self.lop_bien()
+                        xe = sorted((b for b in vat if b["lop"] in XE and b["x2"] - b["x1"] >= XE_NHO_NHAT), key=lambda b: -(b["x2"] - b["x1"]) * (b["y2"] - b["y1"]))[:4]
+                        ds = [r for b in xe for r in doc.doc(anh, [b["x1"], b["y1"], b["x2"], b["y2"]])]
+                        for sk in c.theo.nhan(ds, luc):
+                            self._bao_bien(c, sk, anh)
+                    except Exception:      # noqa: BLE001 — đọc biển hỏng không được kéo theo 10 việc đang canh
+                        if time.time() - loi_doc > 60:
+                            loi_doc = time.time()
+                            log.exception("đọc biển %s", c.ma)
             except Exception:      # noqa: BLE001
                 log.exception("quét %s", c.ma)
             finally:
@@ -339,6 +418,72 @@ class MayChu:
         n = c.don.pop(cb["loai"], 0)
         c.gui_luc[cb["loai"]] = cb["luc"]
         self.nhan_tin(V.soan_tin(cb, c.o["ten"], c.o["diem"], c.o.get("ban_do", "")) + (f"\n➕ thêm {n} lần nữa kể từ tin trước, xem trong app" if n else ""), b)
+
+    # ---- biển số ----
+    def ds_bien(self):
+        return [x["bien"] for x in self.kho.get("bien") or []]
+
+    def doc_bien(self):
+        return bool(self.co_doc and self.kho.get("bien"))
+
+    def _bao_bien(self, c, sk, anh):
+        import io
+        from PIL import Image, ImageDraw
+        im = Image.fromarray(anh)
+        if sk.get("hop"):
+            x1, y1, x2, y2 = sk["hop"]
+            ImageDraw.Draw(im).rectangle([x1 - 6, y1 - 6, x2 + 6, y2 + 6], outline=(226, 40, 40), width=max(3, im.size[0] // 320))
+        b = io.BytesIO()
+        im.save(b, "JPEG", quality=88)
+        ten = f"{int(sk['luc'] * 1000)}_{secrets.token_hex(4)}.jpg"
+        with open(self._f("anh/" + ten), "wb", opener=lambda p, k: os.open(p, k, 0o600)) as f:
+            f.write(b.getvalue())
+        gc = next((x.get("ghi_chu", "") for x in self.kho["bien"] if x["bien"] == sk["bien"]), "")
+        trung = sk["loai"] == "trung"
+        nd = B.hien(sk["bien"]) + (f" · {gc}" if gc else "") if trung else f"Cam đọc {B.hien(sk['doc'])} — gần giống {B.hien(sk['bien'])}, cần người xem ảnh"
+        with self.k_kho:
+            self.nhat_ky.insert(0, {"ma": c.ma, "cam": c.o["ten"], "diem": c.o["diem"], "loai": "bien_" + sk["loai"], "ten": "Xe đang theo dõi" if trung else "Gần giống biển đang theo dõi",
+                                    "noi_dung": nd, "luc": sk["luc"], "anh": ten, "bien": sk["bien"], "doc": sk["doc"]})
+            del self.nhat_ky[2000:]
+            self._ghi("nhatky.json", json.dumps(self.nhat_ky, ensure_ascii=False).encode())
+        self.nhan_tin(B.soan_tin(sk, c.o["ten"], c.o["diem"], c.o.get("ban_do", ""), gc), b.getvalue())
+
+    def xem_bien(self):
+        with self.k_kho:
+            cuoi = {}
+            for x in self.nhat_ky:
+                if x.get("loai") == "bien_trung":
+                    cuoi.setdefault(x["bien"], {k: x[k] for k in ("diem", "cam", "luc", "anh")})
+        return {"ds": [{"bien": x["bien"], "hien": B.hien(x["bien"]), "ghi_chu": x.get("ghi_chu", ""), "lan_cuoi": cuoi.get(x["bien"])} for x in self.kho["bien"]], "co_may_doc": self.co_doc}
+
+    def dat_bien(self, o):
+        ds = o.get("ds") or []
+        if ds and not self.co_doc:
+            raise ValueError("Server này chưa cài phần đọc biển số: chạy lại lệnh cài server (trong app, mục Server canh cam) rồi thử lại.")
+        if len(ds) > 200:
+            raise ValueError("Theo dõi tối đa 200 biển số một lúc.")
+        moi = {}
+        for x in ds:
+            loi = B.loi_bien(x.get("bien"))
+            if loi:
+                raise ValueError(loi)
+            b = B.chuan(x["bien"])
+            moi[b] = {"bien": b, "ghi_chu": str(x.get("ghi_chu") or moi.get(b, {}).get("ghi_chu") or "")[:100]}
+        with self.k_bat:
+            truoc = self.doc_bien()
+            self.kho["bien"] = [moi[b] for b in sorted(moi)]
+            self.luu()
+            for c in list(self.cam.values()):
+                cu, c.theo = c.theo, B.TheoDoi(self.ds_bien())
+                c.theo.bao = {k: v for k, v in cu.bao.items() if k in moi}
+                c.theo.so = cu.so
+                if truoc != self.doc_bien():
+                    c.mo_lai = True
+        return self.xem_bien()
+
+    def lo_trinh(self, bien):
+        with self.k_kho:
+            return {"ds": [{k: x.get(k) for k in ("diem", "cam", "luc", "anh", "loai", "doc", "ma")} for x in B.lo_trinh([x for x in self.nhat_ky if x.get("bien")], bien)]}
 
     def nhan_tin(self, chu, anh=None):
         if not (self.kho["tele"].get("token") and self.kho["tele"].get("chat")):
@@ -430,6 +575,8 @@ class MayChu:
             im = time.time() - (c.hinh_cuoi or c.bat_dau)
             tt = "canh" if c.hinh_cuoi and im < 5 else ("mat_hinh" if im > MAT_HINH else "dang_noi")
             ra.append({"ma": c.ma, "ten": c.o["ten"], "diem": c.o["diem"], "tt": tt, "im": int(im), "loi": c.loi, "viec": [v["ten"] for v in c.dong_co.viec]})
+            if self.doc_bien():
+                ra[-1]["bien"] = c.theo.tinh_trang(time.time())
         return {"ds": ra}
 
     def bat(self, o):
@@ -550,6 +697,12 @@ class MayChu:
                     return self.tra(mc.dat_tele(o))
                 if viec == ("POST", "/tele/thu"):
                     return self.tra(mc.thu_tele())
+                if viec == ("GET", "/bien"):
+                    return self.tra(mc.xem_bien())
+                if viec == ("POST", "/bien"):
+                    return self.tra(mc.dat_bien(o))
+                if viec == ("GET", "/bien/lotrinh"):
+                    return self.tra(mc.lo_trinh(q.get("b", [""])[0][:40]))
                 if viec == ("GET", "/canhbao"):
                     tu = float(q.get("tu", ["0"])[0])
                     return self.tra({"ds": [x for x in mc.nhat_ky if x["luc"] > tu][:200]})

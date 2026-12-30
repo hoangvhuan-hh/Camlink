@@ -73,6 +73,7 @@ class ServerAiActivity : Activity() {
             else if (day) h.addView(u.chu("Hết chỗ. Muốn thêm cam thì bỏ bớt cam khác hoặc nâng server.", 13f, false, "#FFD27A"))
             u.them(goc, h)
             telegram(suc)
+            u.them(goc, u.nut("🚘 Theo dõi biển số") { startActivity(Intent(this, BienSoActivity::class.java)) }, 14)
             cam(t)
             u.them(goc, u.nut("↻ Làm mới") { tai() }, 18)
         }
@@ -113,6 +114,7 @@ class ServerAiActivity : Activity() {
             val (tt, mau) = when (c.optString("tt")) { "canh" -> "✔ đang canh" to "#36D399"; "mat_hinh" -> "✖ mất hình ${im / 60} phút" to "#FF8A80"; else -> "⏳ đang nối cam" to "#FFD27A" }
             h.addView(u.chu("${c.optString("diem")} · ${c.optString("ten")}", 14f, true)); h.addView(u.chu(tt, 13f, false, mau))
             val v = c.optJSONArray("viec") ?: JSONArray(); h.addView(u.chu((0 until v.length()).joinToString(" · ") { v.getString(it) }, 12f, false, UiToi.MO))
+            c.optJSONObject("bien")?.let { b -> h.addView(u.chu("🚘 " + b.optString("chu"), 12f, false, if (b.optString("ma") == "doc_duoc") "#36D399" else "#FFD27A")) }
             u.them(h, u.nut("Rút khỏi server") {
                 val p = k.split("|"); if (p.size != 3) return@nut
                 u.goi("camlink_aiserver", "tat_json", p[0], JSONArray().put(JSONObject().put("stt", p[1]).put("cam", p[2].toInt())).toString()) { r -> if (r.optBoolean("ok")) tai() else u.bao("Chưa rút được", r.optString("loi")) }

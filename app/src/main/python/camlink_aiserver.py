@@ -5,6 +5,7 @@ import re
 import time
 
 import camlink_core as K
+import camlink_bienso as B
 import camlink_server as S
 import camlink_viec as V
 
@@ -217,6 +218,63 @@ def _keo():
         d["keo_tu"] = max(x["luc"] for x in ds)
     _ghi(d)
     return {"moi": moi, "bao_lai": "Server canh cam đã chạy lại." if lai else ""}
+
+
+# ---- biển số đang theo dõi (2.42.0) ----
+def _gio(t):
+    return time.strftime("%H:%M:%S %d/%m", time.localtime(t))
+
+
+def _goi_bien(*a):
+    try:
+        return S.goi(*a)
+    except S.LoiServer as e:
+        if "404" in str(e):
+            raise S.LoiServer("Server đang chạy bản cũ, chưa có đọc biển số. Chép lại lệnh cài ở màn Server canh cam, chạy lại trên server rồi thử lại.") from None
+        raise
+
+
+def _bien_ra(q):
+    for x in q["ds"]:
+        if x.get("lan_cuoi"):
+            x["lan_cuoi"]["gio"] = _gio(x["lan_cuoi"]["luc"])
+    return {"noi": True, "ds": q["ds"], "co_may_doc": q.get("co_may_doc", False)}
+
+
+def _bien():
+    d = _doc()
+    return _bien_ra(_goi_bien(d["ma"], "GET", "/bien")) if d.get("ma") else {"noi": False}
+
+
+def _bien_doi(them=None, bot=""):
+    d = _doc()
+    if not d.get("ma"):
+        return {"ok": False, "loi": "Chưa nối server canh cam."}
+    ds = [{"bien": x["bien"], "ghi_chu": x.get("ghi_chu", "")} for x in _goi_bien(d["ma"], "GET", "/bien")["ds"] if x["bien"] != B.chuan(bot)]
+    return _bien_ra(_goi_bien(d["ma"], "POST", "/bien", {"ds": ds + ([them] if them else [])}))
+
+
+def _bien_them(bien, ghi_chu):
+    loi = B.loi_bien(bien)
+    return {"ok": False, "loi": loi} if loi else _bien_doi(them={"bien": B.chuan(bien), "ghi_chu": str(ghi_chu or "").strip()[:100]})
+
+
+def _bien_xoa(bien):
+    return _bien_doi(bot=bien)
+
+
+def _bien_lo_trinh(bien):
+    d = _doc()
+    if not d.get("ma"):
+        return {"ok": False, "loi": "Chưa nối server canh cam."}
+    ds = _goi_bien(d["ma"], "GET", "/bien/lotrinh?b=" + B.chuan(bien))["ds"]
+    for x in ds:
+        x["gio"] = _gio(x["luc"])
+        x["chu"] = f"{x['gio']} · {x['diem']} · {x['cam']}" + ("" if x["loai"] == "bien_trung" else f" · gần giống (cam đọc {B.hien(x.get('doc'))}), cần xem ảnh")
+    return {"hien": B.hien(bien), "ds": ds}
+
+
+bien_json, bien_them_json, bien_xoa_json, bien_lo_trinh_json = _ra(_bien), _ra(_bien_them), _ra(_bien_xoa), _ra(_bien_lo_trinh)
 
 
 def co_server():

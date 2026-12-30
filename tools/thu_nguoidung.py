@@ -433,4 +433,15 @@ kt("N42f: có nút xuất danh sách kênh · IP · model · số seri, gọi đ
 _md42 = _dd[_dd.find("private fun manDung("):_dd.find("private fun oSo(")]
 kt("N42g: màn dừng WiFi / modem có lối 'điểm này không có modem' (chỉ khi điện thoại đã vào một mạng)", "if (mangWifi().first.isNotEmpty()) khung.addView(nut(\"Điểm này không có modem" in _md42 and "datNoiBo(true)" in _md42)
 
+# ---- N43 (2.42.0): theo dõi biển số — nút phải dẫn tới màn thật, màn gọi đúng hàm lõi có thật, không in mã nội bộ
+_bs = open(os.path.join(_kdir, "BienSoActivity.kt"), encoding="utf-8").read()
+_mf = open(os.path.join(_kdir, "../../../../AndroidManifest.xml"), encoding="utf-8").read()
+import camlink_aiserver as _R43
+kt("N43a: màn Server canh cam có nút 'Theo dõi biển số' mở đúng màn, màn đã khai báo trong app", 'u.nut("🚘 Theo dõi biển số") { startActivity(Intent(this, BienSoActivity::class.java)) }' in _sv and 'android:name=".BienSoActivity"' in _mf)
+_goi43 = re.findall(r'u\.goi\("camlink_aiserver", "(\w+)"', _bs)
+kt("N43b: mọi hàm lõi màn biển số gọi đều có thật: " + ", ".join(sorted(set(_goi43))), set(_goi43) == {"bien_json", "bien_them_json", "bien_xoa_json", "bien_lo_trinh_json"} and all(callable(getattr(_R43, h, None)) for h in _goi43))
+kt("N43c: chưa nối server / server bản cũ thì nói rõ việc cần làm, KHÔNG hiện ô nhập biển", _bs.find('if (!r.optBoolean("noi"))') < _bs.find('if (!r.optBoolean("co_may_doc"))') < _bs.find('u.oNhap("Biển số') and _bs[:_bs.find('u.oNhap("Biển số')].count("return") >= 3)
+kt("N43d: bỏ theo dõi phải hỏi lại; hiện biển in đẹp (hien), không hiện chuỗi nội bộ", "Thôi theo dõi biển $hien?" in _bs and 'h.addView(u.chu(hien, 18f, true))' in _bs and "$bien" not in _bs)
+kt("N43e: màn Server canh cam hiện tình trạng đọc biển của từng cam (đọc được / biển quá nhỏ / nhoè)", 'c.optJSONObject("bien")?.let' in _sv)
+
 print(f"\n✓ đi thử như người dùng: {dat}/{dat} đạt")

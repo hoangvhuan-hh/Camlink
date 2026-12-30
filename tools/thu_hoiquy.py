@@ -69,6 +69,7 @@
 #   65 Giám sát: cam rớt phải tìm nút sửa ở thẻ dưới, qua hộp xác nhận, chạy im lặng, phải tự bấm Kiểm tra sâu; hai đường sửa khác nhau ..... thu_sua_khung.py (S1–S13)
 #   66 LiteMark lệch CamLink: tên miền trên ghim không đổi theo khi đổi / bỏ điểm; điểm không còn ghim gửi nhầm lên số ghim cũ; 2.40.1 che lỗi thật của ghim trùng số ..... thu_lm_dongnhat.py (D1–D12)
 #   67 Cài qua đầu ghi: không modem là dừng; kênh dự kiến đang có cam thì ghi đè; đầu ghi Dahua chưa đọc / thêm kênh được; không có danh sách seri ..... thu_noibo_dd.py (P1–U6) + thu_nguoidung N42
+#   68 Cam AI chưa đọc được biển số, chưa theo dõi được một biển cụ thể qua các cam (đọc một lần đã tin / đoán biển nhỏ là sai) ..... thu_bienso.py (A1–E3) + thu_maychu_bien.py (P1–S2) + thu_nguoidung N43
 import os, sys, json, shutil, tempfile, time, socket
 os.environ["CAMLINK_THU_NOI_BO"] = "1"
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/python"))
