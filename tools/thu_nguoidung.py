@@ -444,4 +444,8 @@ kt("N43c: chưa nối server / server bản cũ thì nói rõ việc cần làm,
 kt("N43d: bỏ theo dõi phải hỏi lại; hiện biển in đẹp (hien), không hiện chuỗi nội bộ", "Thôi theo dõi biển $hien?" in _bs and 'h.addView(u.chu(hien, 18f, true))' in _bs and "$bien" not in _bs)
 kt("N43e: màn Server canh cam hiện tình trạng đọc biển của từng cam (đọc được / biển quá nhỏ / nhoè)", 'c.optJSONObject("bien")?.let' in _sv)
 
+# N43f (2.42.1): anh Huan mở màn Server lúc CHƯA nối → không thấy "Theo dõi biển số" ở đâu. Màn chưa nối phải nói mục đó nằm sau bước nối.
+_cn = _sv[_sv.find("private fun chuaNoi()"):_sv.find("private fun daNoi(")]
+kt("N43f: màn chưa nối server ghi rõ nối xong mới có mục Theo dõi biển số (không đặt nút bấm vào chỗ chưa dùng được)", "Theo dõi biển số" in _cn and "Nối xong" in _cn and "BienSoActivity" not in _cn)
+
 print(f"\n✓ đi thử như người dùng: {dat}/{dat} đạt")

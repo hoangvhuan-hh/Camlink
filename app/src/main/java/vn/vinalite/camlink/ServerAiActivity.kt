@@ -55,6 +55,7 @@ class ServerAiActivity : Activity() {
             u.goi("camlink_aiserver", "noi_json", o.text.toString()) { r -> goc.removeView(b)
                 if (r.optBoolean("ok")) { CanhServerJob.dat(this); tai() } else u.bao("Chưa nối được", r.optString("loi")) }
         })
+        goc.addView(u.chu("Nối xong, màn này có thêm: Telegram nhận tin, danh sách cam đang canh và 🚘 Theo dõi biển số.", 13f, false, UiToi.MO))
     }
 
     // ---- đã nối ----
